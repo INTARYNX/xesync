@@ -11,8 +11,6 @@
   <div id="main-container">
     <div id="wrapper">
       <canvas id="glCanvas"></canvas>
-      <canvas id="sceneryCanvas"></canvas>
-      <canvas id="koiCanvas"></canvas>
       <div id="gl-loading"></div>
       <div id="phase-strip"></div>
 
@@ -27,6 +25,20 @@
             <line id="run-chain-par" class="run-ring-par" x1="32" y1="9" x2="32" y2="3"></line>
           </svg>
           <div id="run-chain-mult">&times;1</div>
+        </div>
+        <!-- The koi: the hold, filling. It is there while a koi swims
+             alongside, and it stays - gold - once one has been landed.
+             Drawn by run_view.js, no words. -->
+        <div class="run-koi-wrap" id="run-koi-wrap">
+          <svg class="run-koi-ring-svg" viewBox="0 0 64 64" aria-hidden="true">
+            <circle class="run-koi-track" cx="32" cy="32" r="26"></circle>
+            <circle id="run-koi-ring" class="run-koi-fill" cx="32" cy="32" r="26"></circle>
+          </svg>
+          <svg class="run-koi-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.4 12c3.7-4.5 11.8-4.5 15.5 0-3.7 4.5-11.8 4.5-15.5 0z"/>
+            <path d="M17.9 12l3.7-3.4v6.8L17.9 12z"/>
+          </svg>
         </div>
         <div class="run-score-block">
           <div id="run-score-value">0</div>
@@ -135,6 +147,18 @@
     uniform float u_ghostX;      // its offset from the player, in scene units
     uniform float u_ghostPhase;  // its own stroke phase
     uniform float u_ghostOn;     // 0 when there is no ghost to draw
+    // The koi: the creature the chain calls. It swims in the water,
+    // in the scene itself - so the boat and its oar are in front of
+    // it, the way they are in front of anything under the boat.
+    uniform float u_koiOn;       // 0 when there is no koi in the water
+    uniform float u_koiX;        // where she is, in scene units
+    uniform float u_koiY;        // her height on the water
+    uniform float u_koiScale;    // her size, in scene units per her own unit
+    uniform float u_koiHold;     // 0..1, how full the hold is
+    uniform float u_koiFade;     // 0..1, how visible she is
+    uniform float u_koiYaw;      // her sway, in radians
+    uniform float u_koiSwim;     // her swimming clock
+    uniform float u_koiBurst;    // 0..1, the catch's burst, as she vanishes
     uniform vec3  u_hullA;       // the top of the hull's colour (the livery)
     uniform vec3  u_hullB;       // the bottom of the hull's colour (the livery)
     uniform vec3  u_shirt;       // the rower's jersey (the kit)
@@ -181,8 +205,171 @@
       float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
       return length(pa - ba * h);
     }
-
-    const float TAU = 6.2831853;
+    // A triangle, for the koi's fins.
+    float sdTriangle(vec2 p, vec2 p0, vec2 p1, vec2 p2){
+      vec2 e0 = p1 - p0, e1 = p2 - p1, e2 = p0 - p2;
+      vec2 v0 = p - p0, v1 = p - p1, v2 = p - p2;
+      vec2 pq0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);
+      vec2 pq1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);
+      vec2 pq2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);
+      float s = sign(e0.x * e2.y - e0.y * e2.x);
+      vec2 d = min(min(vec2(dot(pq0, pq0), s * (v0.x * e0.y - v0.y * e0.x)),
+                       vec2(dot(pq1, pq1), s * (v1.x * e1.y - v1.y * e1.x))),
+                       vec2(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x)));
+      return -sqrt(d.x) * sign(d.y);
+    }
+    // A soft blotch with no hard edge: the kohaku markings are
+    // blotches, not stencilled ovals (the 2D canvas's softPatch()).
+    float koiBlotch(vec2 p, vec2 c, vec2 r){
+      return 1.0 - smoothstep(0.0, 1.0, length((p - c) / r));
+    }
+    // A cone with round ends: a segment that tapers from one radius
+    // to another. The koi's body is a chain of them.
+    float sdRoundCone(vec2 p, vec2 a, vec2 b, float r1, float r2){
+      vec2 ba = b - a;
+      float l2 = dot(ba, ba);
+      float rr = r1 - r2;
+      float a2 = l2 - rr * rr;
+      float il2 = 1.0 / l2;
+      vec2 pa = p - a;
+      float y = dot(pa, ba);
+      float z = y - l2;
+      vec2 x = pa * l2 - ba * y;
+      float x2 = dot(x, x);
+      float y2 = y * y * l2;
+      float z2 = z * z * l2;
+      float k = sign(rr) * rr * rr * x2;
+      if (sign(z) * a2 * z2 > k) return sqrt(x2 + z2) * il2 - r2;
+      if (sign(y) * a2 * y2 < k) return sqrt(x2 + y2) * il2 - r1;
+      return (sqrt(x2 * a2 * il2) + y * rr) * il2 - r1;
+    }
+    // A mote of light: a soft core with four points on it (the 2D
+    // canvas's drawKoiSparkle()).
+    float koiSparkle(vec2 p, vec2 c, float size, float a){
+      vec2 d = p - c;
+      float core = smoothstep(size, 0.0, length(d));
+      float arms = smoothstep(size * 0.30, 0.0, abs(d.y)) * smoothstep(size, 0.0, abs(d.x)) +
+                   smoothstep(size * 0.30, 0.0, abs(d.x)) * smoothstep(size, 0.0, abs(d.y));
+      return (core * 0.8 + arms * 0.45) * a;
+    }
+    // A cubic curve, sampled: the koi's tail edges are cubics.
+    vec2 koiCubic(vec2 a, vec2 b, vec2 c, vec2 d, float t){
+      float u = 1.0 - t;
+      return u*u*u*a + 3.0*u*u*t*b + 3.0*u*t*t*c + t*t*t*d;
+    }
+    // The flutter of a veil (the 2D canvas's veilPoint()): the beat and
+    // a faster secondary ripple, both growing from nothing at the root
+    // to their full swing at the tip, so the fin pivots and ripples like
+    // silk instead of swinging as one rigid flag.
+    float koiFlutter(float x, float beat, float swim, float phase){
+      float t = clamp((-0.040 - x) / 0.108, 0.0, 1.0);
+      return beat * t + 0.007 * t * sin(swim * 3.3 + t * 3.0 + phase);
+    }
+    // A fin: three curves, closed - the dorsal (a sail that leans back)
+    // and the pectoral (a thin sliver, curving back). The signed
+    // distance to the polygon they make: negative inside.
+    float koiFin(vec2 p, vec2 p0, vec2 c0, vec2 p1, vec2 c1, vec2 p2, vec2 c2, vec2 p3){
+      vec2 v[10];
+      v[0] = p0;
+      for (int k = 1; k <= 3; k++) {
+        float t = float(k) / 3.0;
+        v[k] = (1.0-t)*(1.0-t)*p0 + 2.0*(1.0-t)*t*c0 + t*t*p1;
+      }
+      for (int k = 1; k <= 3; k++) {
+        float t = float(k) / 3.0;
+        v[3+k] = (1.0-t)*(1.0-t)*p1 + 2.0*(1.0-t)*t*c1 + t*t*p2;
+      }
+      for (int k = 1; k <= 3; k++) {
+        float t = float(k) / 3.0;
+        v[6+k] = (1.0-t)*(1.0-t)*p2 + 2.0*(1.0-t)*t*c2 + t*t*p3;
+      }
+      float d = 1e9;
+      float s = 1.0;
+      for (int i = 0; i < 9; i++) {
+        vec2 a = v[i], b = v[i+1];
+        vec2 e = b - a;
+        vec2 w = p - a;
+        vec2 q = w - e * clamp(dot(w, e) / dot(e, e), 0.0, 1.0);
+        d = min(d, dot(q, q));
+        bvec3 c = bvec3(p.y >= a.y, p.y < b.y, e.x * w.y > e.y * w.x);
+        if (all(c) || all(not(c))) s = -s;
+      }
+      {
+        vec2 a = v[9], b = v[0];
+        vec2 e = b - a;
+        vec2 w = p - a;
+        vec2 q = w - e * clamp(dot(w, e) / dot(e, e), 0.0, 1.0);
+        d = min(d, dot(q, q));
+        bvec3 c = bvec3(p.y >= a.y, p.y < b.y, e.x * w.y > e.y * w.x);
+        if (all(c) || all(not(c))) s = -s;
+      }
+      return s * sqrt(d);
+    }
+    // The tail: one ribbon - the region between an outer edge and an
+    // inner edge, two cubics that flutter on their own phase. The two
+    // edges moving apart and together is what makes the tail twist like
+    // silk instead of swinging as one rigid flag. Signed distance to
+    // the polygon they make: negative inside.
+    float koiRibbon(vec2 p, float side, float beat, float swim){
+      vec2 o0 = vec2(-0.040, 0.009 * side);
+      vec2 o1 = vec2(-0.078, 0.036 * side);
+      vec2 o2 = vec2(-0.112, 0.028 * side);
+      vec2 o3 = vec2(-0.148, 0.013 * side);
+      vec2 i0 = vec2(-0.040, 0.002 * side);
+      vec2 i1 = vec2(-0.082, 0.010 * side);
+      vec2 i2 = vec2(-0.118, 0.006 * side);
+      vec2 i3 = vec2(-0.148, 0.013 * side);
+      vec2 v[10];
+      // the outer edge, from the root to the tip
+      for (int k = 0; k <= 5; k++) {
+        float t = float(k) / 5.0;
+        vec2 o = koiCubic(o0, o1, o2, o3, t);
+        o.y += koiFlutter(o.x, beat, swim, 0.0);
+        v[k] = o;
+      }
+      // the inner edge, from the tip back to the root - the tip is
+      // already the last point of the outer edge, the root closes it
+      for (int k = 1; k <= 4; k++) {
+        float t = 1.0 - float(k) / 5.0;
+        vec2 i = koiCubic(i0, i1, i2, i3, t);
+        i.y += koiFlutter(i.x, beat, swim, 0.5);
+        v[5+k] = i;
+      }
+      float d = 1e9;
+      float s = 1.0;
+      for (int i = 0; i < 9; i++) {
+        vec2 a = v[i], b = v[i+1];
+        vec2 e = b - a;
+        vec2 w = p - a;
+        vec2 q = w - e * clamp(dot(w, e) / dot(e, e), 0.0, 1.0);
+        d = min(d, dot(q, q));
+        bvec3 c = bvec3(p.y >= a.y, p.y < b.y, e.x * w.y > e.y * w.x);
+        if (all(c) || all(not(c))) s = -s;
+      }
+      {
+        vec2 a = v[9], b = v[0];
+        vec2 e = b - a;
+        vec2 w = p - a;
+        vec2 q = w - e * clamp(dot(w, e) / dot(e, e), 0.0, 1.0);
+        d = min(d, dot(q, q));
+        bvec3 c = bvec3(p.y >= a.y, p.y < b.y, e.x * w.y > e.y * w.x);
+        if (all(c) || all(not(c))) s = -s;
+      }
+      return s * sqrt(d);
+    }
+    // A curve, sampled: the koi's barbels, the whiskers at her mouth.
+    float koiCurveDist(vec2 p, vec2 a, vec2 c, vec2 b){
+      float d = 1e9;
+      vec2 s = a;
+      for (int k = 1; k <= 4; k++) {
+        float t = float(k) / 4.0;
+        vec2 e = (1.0-t)*(1.0-t)*a + 2.0*(1.0-t)*t*c + t*t*b;
+        d = min(d, sdSegment(p, s, e));
+        s = e;
+      }
+      return d;
+    }
+const float TAU = 6.2831853;
 
     // The shape of a range.
     //
@@ -197,6 +384,216 @@
       float rounded = sin(x);
       float tri = abs(fract((x + 1.5707963) / TAU + 0.5) - 0.5) * 4.0 - 1.0;
       return mix(rounded, tri, sharp);
+    }
+
+    // ================= THE LAND, AND THE VILLAGE ON IT =================
+    //
+    // One band of the range: where it sits above the horizon, how much
+    // it breathes, the shape of its crest, and how fast this depth
+    // scrolls.
+    struct Band {
+        float baseY;      // the band's own line, above the horizon
+        float amp;        // how much the swell moves it
+        float freq;       // the shape of its crest
+        float phase;
+        float sharp;      // how angular the crest is
+        float agitation;  // how hard the swell is working it
+        float spd;        // how fast this depth scrolls
+    };
+
+    // The crest of a band, at one point of its own scroll space. The
+    // one formula the land is made of: the band paints itself with it,
+    // and the village standing on it is planted with it.
+    float bandCrest(Band b, float sc) {
+        float n = noise(vec2(sc * 8.0, b.baseY * 5.0)) * 0.5 - 0.25;
+        float s = peakProfile(sc * b.freq + b.phase, b.sharp);
+        return b.baseY + (s + n) * b.amp * b.agitation;
+    }
+
+    // The village on a band.
+    //
+    // Every building is drawn in its own frame: across runs from -0.5
+    // to 0.5 (the whole width of the building) and up runs from 0 (the
+    // ground it stands on) to 1 (its own height). The frame is the
+    // same size in both directions - one unit across is one unit up -
+    // so a cottage keeps its proportions and a mill's sails stay
+    // round, whatever the shape of the screen.
+    //
+    // Every shape is a body that goes down as far as the ground allows
+    // (a wall keeps going below the building's own base) and a roof on
+    // top of it. That is what lets the ground cut the building off
+    // along the crest: the ground decides where the bottom of the
+    // building is, so the building follows the slope instead of
+    // balancing on a peak or floating over a dip.
+    //
+    // One colour for the whole building - walls and roof alike - and
+    // the colour of the slope it stands on: a village is part of the
+    // hill it is on, not a sticker on it.
+
+    // One hamlet every VILLAGE_FREQ of the band's own scroll space.
+    #define VILLAGE_FREQ 3.2
+    // How many of those slots carry a village at all: the rest are open
+    // ground, and a village with gaps in it is a village.
+    #define VILLAGE_DENSITY 0.72
+    // The softness of an edge, in frame units: a roof line is a line,
+    // not a staircase.
+    #define VILLAGE_SOFT 0.035
+
+    float softEdge(float d, float soft) {
+        return smoothstep(-soft, soft, d);
+    }
+
+    // A cottage: a wall, and a roof over it that overhangs the wall.
+    // The eave is the whole difference between a house and a shed -
+    // without it, a roof on a box is only a slope.
+    //
+    // The wall goes up past the roof's own foot, and the roof sits on
+    // top of the wall: the two shapes overlap, so the line where they
+    // meet is covered by one of them and never shows as a gap.
+    float villageHouse(vec2 p) {
+        float wallHW = 0.38;
+        float wallH = 0.50;
+        float eaveHW = 0.50;
+        float apex = 0.90;
+        float wall = softEdge(wallHW - abs(p.x), VILLAGE_SOFT) *
+                     softEdge(wallH + 0.06 - p.y, VILLAGE_SOFT);
+        float roofHW = eaveHW * (apex - p.y) / (apex - wallH);
+        float roof = softEdge(roofHW - abs(p.x), VILLAGE_SOFT) *
+                     softEdge(p.y - wallH, VILLAGE_SOFT) *
+                     softEdge(apex - p.y, VILLAGE_SOFT);
+        return max(wall, roof);
+    }
+
+    // A mill: a tapered tower, and four sails turning on the real clock.
+    // The tower is tall on purpose: a mill whose tower is hidden behind
+    // the hill in front of it is a cross with a stick under it, and not
+    // a mill.
+    float villageWindmill(vec2 p, float ang) {
+        float towerTop = 0.78;
+        float towerHW = mix(0.32, 0.16, clamp(p.y / 0.72, 0.0, 1.0));
+        float tower = softEdge(towerHW - abs(p.x), VILLAGE_SOFT) *
+                      softEdge(towerTop - p.y, VILLAGE_SOFT);
+        float cap = softEdge(0.19 - abs(p.x), VILLAGE_SOFT) *
+                    softEdge(p.y - 0.72, VILLAGE_SOFT) *
+                    softEdge(0.84 - p.y, VILLAGE_SOFT);
+        // The sails, in the frame that turns with them: two arms at
+        // right angles make four sails, and a sail is a long thin
+        // uniform arm - a mill whose sails are thinner than the screen
+        // can resolve is a mill with no sails at all.
+        vec2 q = p - vec2(0.0, 0.76);
+        float c = cos(ang), s = sin(ang);
+        vec2 r = vec2(c * q.x + s * q.y, -s * q.x + c * q.y);
+        float arm = 0.065;
+        float len = 0.50;
+        float sailA = softEdge(arm - abs(r.y), 0.02) * softEdge(len - abs(r.x), 0.02);
+        float sailB = softEdge(arm - abs(r.x), 0.02) * softEdge(len - abs(r.y), 0.02);
+        return max(max(tower, cap), max(sailA, sailB));
+    }
+
+    // A church: a nave under a roof, and a tower under a spire.
+    float villageChurch(vec2 p, float side) {
+        float naveHW = 0.34;
+        float naveWall = 0.34;
+        float apex = 0.72;
+        float nave = softEdge(naveHW - abs(p.x), VILLAGE_SOFT) *
+                     softEdge(naveWall + 0.05 - p.y, VILLAGE_SOFT);
+        float roofHW = 0.46 * (apex - p.y) / (apex - naveWall);
+        float roof = softEdge(roofHW - abs(p.x), VILLAGE_SOFT) *
+                     softEdge(p.y - naveWall, VILLAGE_SOFT) *
+                     softEdge(apex - p.y, VILLAGE_SOFT);
+        vec2 t = p - vec2(side * 0.42, 0.0);
+        float tower = softEdge(0.15 - abs(t.x), VILLAGE_SOFT) *
+                      softEdge(0.70 - t.y, VILLAGE_SOFT);
+        float spireHW = 0.15 * (0.96 - t.y) / 0.30;
+        float spire = softEdge(spireHW - abs(t.x), VILLAGE_SOFT) *
+                      softEdge(t.y - 0.64, VILLAGE_SOFT) *
+                      softEdge(0.96 - t.y, VILLAGE_SOFT);
+        return max(max(nave, roof), max(tower, spire));
+    }
+
+    // A tower: a tapered shaft under an onion dome.
+    float villageTower(vec2 p) {
+        float shaftTop = 0.62;
+        float shaftHW = mix(0.28, 0.16, clamp(p.y / shaftTop, 0.0, 1.0));
+        float shaft = softEdge(shaftHW - abs(p.x), VILLAGE_SOFT) *
+                      softEdge(shaftTop - p.y, VILLAGE_SOFT);
+        vec2 d = vec2(p.x / 0.28, (p.y - 0.72) / 0.15);
+        float dome = softEdge(1.0 - dot(d, d), VILLAGE_SOFT) *
+                     softEdge(p.y - 0.58, VILLAGE_SOFT);
+        return max(shaft, dome);
+    }
+
+    // The village of one band: how much of a building covers this pixel.
+    //
+    // The hamlet of a slot is a few buildings, shoulder to shoulder, and
+    // the slot is one band's own scroll space - so a village scrolls at
+    // the pace of the slope it stands on, and a village on a far slope
+    // passes more slowly than one on a near slope.
+    float villageAt(Band b, float scrolled, float px, float py, float crestY,
+                    float scale, float windAngle, float aspect) {
+        // The band can only carry buildings between its highest and its
+        // lowest crest: everything else is sky or plain hillside.
+        float high = b.baseY + 1.35 * b.amp * b.agitation;
+        float low = b.baseY - 1.35 * b.amp * b.agitation;
+        if (py > high + 0.075) return 0.0;
+        if (py < low) return 0.0;
+
+        float slot = scrolled * VILLAGE_FREQ;
+        // Each band has its own village: the salt keeps one band's
+        // hamlets from standing exactly where the band behind it
+        // stands its own, which would stack the two into a tower. The
+        // salt goes into the hashes only - where a hamlet stands on
+        // the band is the band's own arithmetic.
+        float bandSalt = floor(b.baseY * 997.0);
+        float slotIdx = floor(slot);
+        float slotId = slotIdx + bandSalt;
+        if (hash(vec2(slotId, 501.0)) > VILLAGE_DENSITY) return 0.0;
+
+        float n = 2.0 + step(0.55, hash(vec2(slotId, 91.0)));
+        float cover = 0.0;
+        for (int i = 0; i < 3; i++) {
+            float fi = float(i);
+            if (fi >= n) break;
+            float salt = fi * 31.0 + 7.0;
+            // Where along the slot this building stands: shoulder to
+            // shoulder, not scattered - a hamlet is a gathering.
+            float off = (fi - (n - 1.0) * 0.5) * 0.30 +
+                        (hash(vec2(slotId, 200.0 + salt)) - 0.5) * 0.06;
+            float bx = (slotIdx + 0.5 + off) / VILLAGE_FREQ;
+            // Which building it is. A mill is rarer than a house: it is
+            // the landmark of the slope, not the furniture of it.
+            float roll = hash(vec2(slotId, 777.0 + salt));
+            float kind = roll < 0.44 ? 0.0 :
+                         (roll < 0.60 ? 1.0 : (roll < 0.82 ? 2.0 : 3.0));
+            float bw = kind < 0.5 ? 0.026 :
+                       (kind < 1.5 ? 0.030 : (kind < 2.5 ? 0.032 : 0.020));
+            bw *= scale * (0.75 + 0.50 * hash(vec2(slotId, 913.0 + salt)));
+            float lx = (scrolled - bx) / bw;
+            if (abs(lx) > 0.85) continue;
+            // The ground this building stands on, read at its own x.
+            float base = bandCrest(b, bx);
+            vec2 p = vec2(lx, (py - base) / (bw * aspect));
+            float solid = 0.0;
+            if (kind < 0.5) {
+                solid = villageHouse(p);
+            } else if (kind < 1.5) {
+                solid = villageWindmill(p, windAngle +
+                              hash(vec2(slotId, 37.0 + salt)) * TAU);
+            } else if (kind < 2.5) {
+                solid = villageChurch(p,
+                              hash(vec2(slotId, 201.0 + salt)) > 0.5 ? 1.0 : -1.0);
+            } else {
+                solid = villageTower(p);
+            }
+            if (solid <= 0.0) continue;
+            // The ground cuts the building: none of it shows below the
+            // crest of the band at this very pixel. The building's own
+            // wall goes on down below its base, so the slope - not the
+            // building - decides where the bottom of it is.
+            if (py < crestY) continue;
+            cover = max(cover, solid);
+        }
+        return cover;
     }
 
     // One layer of fairy lights: soft glowing motes drifting upward. A cell
@@ -400,7 +797,11 @@
           col = mix(col, vec3(0.96, 0.95, 0.88), lit);
         }
 
-        float cloudScroll = flow * 0.25;
+        // The clouds belong to the same backdrop as the hills, and they
+        // keep the same pace they always had relative to them: a fifth
+        // of the water's, twenty times slower than the near shore used
+        // to be against it. They drift, they do not race.
+        float cloudScroll = flow * 0.050;
         float cloudN = fbm(vec2((u - cloudScroll) * 2.5, sy * 3.0 + 5.0));
         float cloudMask = smoothstep(0.50, 0.78, cloudN) * smoothstep(0.0, 0.5, sy);
         vec3 cloudColor = mix(vec3(1.0, 0.88, 0.78), vec3(0.30, 0.32, 0.45),
@@ -465,37 +866,89 @@
         // ends of a range, and the eight bands between them. DEPTH is
         // the distance, not the index - the layers get closer together
         // as they come forward, which is what makes the distance read.
-        #define LAYER(BASE, AMP, FREQ, PHASE, DEPTH, SPD) \
+        //
+        // SPD is that distance turned into speed, and it is the whole
+        // point of the eight bands: the far mountains crawl, each nearer
+        // band a little faster. The water the boat actually sits on
+        // slides at one flow unit - the wave field is sampled four
+        // times per unit, but the pattern itself moves at flow - so it
+        // runs twenty-five times faster than the closest band and a
+        // hundred times faster than the farthest.
+        //
+        // That ratio is the thing. The land is not judged on its own
+        // speed but against the water in front of it: a backdrop that
+        // hurries reads as a wall running past, and the discrete shapes
+        // on it - the pines, the houses, the mills - read faster still,
+        // because a shape crossing the screen is noticed where a smooth
+        // wave field is not. Ten times too fast against the water was
+        // still too fast, so every SPD below is a tenth of what the app
+        // used to run (0.10 -> 0.010 for the far range, 0.40 -> 0.040
+        // for the near shore). The water keeps its own pace, but a
+        // slower one than the app had: the flow coefficient in
+        // rowing_display.js is 0.10 now, so the lake surface crosses a
+        // tenth of the screen in a second - the rower's own boat, and
+        // a speed an eye can read as water. The land is now a quarter
+        // of the water's speed where it used to be two fifths, and the
+        // whole scene moves at a pace you can watch.
+        //
+        // The wind turns the mills: a whole number of turns every time
+        // the clock wraps (u_time wraps every 300 s), so the sails turn
+        // and never jump.
+        float windAngle = (u_time / 300.0) * TAU * 30.0;
+
+        // VILL is the village this band carries: 0 for a band with no
+        // village, and otherwise how big the buildings on it are (a far
+        // slope's village is smaller than a near one's). The village is
+        // painted with the band it stands on, in the band's own colour,
+        // and the bands painted after it hide it when they come up in
+        // front - which is how a village behind a hill is hidden.
+        #define LAYER(BASE, AMP, FREQ, PHASE, DEPTH, SPD, VILL) \
         { \
-          float baseY = horizon + BASE; \
+          Band band; \
+          band.baseY = horizon + BASE; \
+          band.amp = AMP; \
+          band.freq = FREQ; \
+          band.phase = PHASE; \
+          band.sharp = u_sharp; \
+          band.agitation = agitation; \
+          band.spd = SPD; \
           float scrolled = u - flow * SPD; \
-          float n = noise(vec2(scrolled * 8.0, baseY * 5.0)) * 0.5 - 0.25; \
-          float s = peakProfile(scrolled * FREQ + PHASE, u_sharp); \
-          float wave = (s + n) * AMP * agitation; \
-          float lineY = baseY + wave; \
+          float lineY = bandCrest(band, scrolled); \
+          vec3 topC = DEPTH > 0.99 ? u_tree : mix(u_ridgeFar, u_ridgeNear, DEPTH); \
           if (y < lineY) { \
             float t = clamp((lineY - y) / (lineY - horizon + 0.001), 0.0, 1.0); \
-            vec3 topC = DEPTH > 0.99 ? u_tree : mix(u_ridgeFar, u_ridgeNear, DEPTH); \
             vec3 botC = topC * 0.82; \
             vec3 layerCol = mix(topC, botC, t); \
             layerCol = mix(layerCol, layerCol * vec3(0.25, 0.25, 0.40), darknessFactor); \
             layerCol += vec3(1.0, 0.95, 0.85) * worldSweep * 0.20; \
             col = mix(col, layerCol, 1.0); \
           } \
+          if (VILL > 0.0) { \
+            float vcover = villageAt(band, scrolled, u, y, lineY, VILL, windAngle, aspect); \
+            if (vcover > 0.002) { \
+              vec3 villageCol = topC + vec3(1.0, 0.95, 0.85) * worldSweep * 0.20; \
+              villageCol = mix(villageCol, villageCol * vec3(0.25, 0.25, 0.40), darknessFactor); \
+              col = mix(col, villageCol, vcover); \
+            } \
+          } \
         }
-        LAYER(0.18, 0.020, 18.0, 0.0,  0.00, 0.10)
-        LAYER(0.15, 0.018, 22.0, 1.5,  0.20, 0.14)
-        LAYER(0.12, 0.016, 26.0, 3.0,  0.37, 0.18)
-        LAYER(0.09, 0.014, 28.0, 0.5,  0.51, 0.22)
-        LAYER(0.07, 0.012, 32.0, 2.5,  0.63, 0.26)
-        LAYER(0.05, 0.010, 36.0, 1.0,  0.76, 0.30)
-        LAYER(0.03, 0.008, 40.0, 4.0,  0.90, 0.34)
-        LAYER(0.01, 0.007, 44.0, 2.0,  1.00, 0.40)
+        LAYER(0.18, 0.020, 18.0, 0.0,  0.00, 0.010, 0.00)
+        LAYER(0.15, 0.018, 22.0, 1.5,  0.20, 0.014, 0.00)
+        LAYER(0.12, 0.016, 26.0, 3.0,  0.37, 0.018, 0.00)
+        LAYER(0.09, 0.014, 28.0, 0.5,  0.51, 0.022, 0.70)
+        LAYER(0.07, 0.012, 32.0, 2.5,  0.63, 0.026, 0.80)
+        LAYER(0.05, 0.010, 36.0, 1.0,  0.76, 0.030, 0.90)
+        LAYER(0.03, 0.008, 40.0, 4.0,  0.90, 0.034, 1.00)
+        LAYER(0.01, 0.007, 44.0, 2.0,  1.00, 0.040, 0.00)
 
         // Pines along the nearest ridge (same line as the last LAYER), in
         // scattered groves
         {
-          float sc = u - flow * 0.40;
+          // The near shore's own pace (the last LAYER's SPD), not the
+          // water's: the trees stand on the closest land, so they slide
+          // by with the hill they stand on - a tenth of the water's
+          // pace, like every other piece of the mountain.
+          float sc = u - flow * 0.040;
           float baseY = horizon + 0.01;
           // The same ridge as the nearest band, and the same agitation:
           // the pines must not detach from the hill they stand on. And
@@ -665,7 +1118,13 @@
       pts[3].y += breath;
       pts[4].y += breath * 0.5;
       pts[6].y += breath;
-      vec2 origin   = vec2(0.5 - 0.02 * u_scale, horizon * 0.5 + bob);
+      // Lifted 0.05 above the plain horizon*0.5 line (rowing_display.js's
+      // BOAT_LIFT, kept identical on both sides - see sendKoi() there):
+      // the koi now sits below the hull, and without this the two of
+      // them together ran low enough to sit under the score HUD
+      // (#run-hud, "bottom: 2vh" in rowing_display.css) - measured
+      // overlapping by 5px at 844x390, a real phone's landscape size.
+      vec2 origin   = vec2(0.5 - 0.02 * u_scale, horizon * 0.5 + 0.05 + bob);
       vec2 foot     = origin + vec2(pts[0].x, pts[0].y) * scale;
       vec2 knee     = origin + vec2(pts[1].x, pts[1].y) * scale;
       vec2 hip      = origin + vec2(pts[2].x, pts[2].y) * scale;
@@ -794,6 +1253,11 @@
       col = mix(col, vec3(0.95, 0.97, 1.0), wakeFoam * 0.7 * wakeIntensity);
       col = mix(col, vec3(1.0, 1.0, 1.0), wakeEdges * 0.9 * wakeIntensity);
 
+      // Minnows jumping in the water - ambient background detail only,
+      // on u_time's own clock, with no connection to the koi (drawn in
+      // this same shader, further down). Named "jumper", not
+      // "fish", on purpose: this file used to name both the same way,
+      // which read as the same creature and cost real time to untangle.
       for (int fi = 0; fi < 3; fi++) {
         float ffi = float(fi);
         float period = 6.0 + ffi * 1.3;
@@ -804,33 +1268,33 @@
           float cycleId = floor((u_time + ffi * 2.7) / period);
           float fx = hash(vec2(cycleId, ffi * 11.0));
           float fyOff = hash(vec2(cycleId * 1.7, ffi * 13.0));
-          float fishX = 0.05 + fx * 0.9;
-          float fishBaseY = 0.10 + fyOff * 0.30;
+          float jumperX = 0.05 + fx * 0.9;
+          float jumperBaseY = 0.10 + fyOff * 0.30;
           float arc = 4.0 * t * (1.0 - t);
-          float fishY = fishBaseY + arc * 0.06;
+          float jumperY = jumperBaseY + arc * 0.06;
           float bodyRot = mix(-0.6, 0.6, t);
-          vec2 fishPos = vec2(fishX, fishY);
-          vec2 dF = P - fishPos;
+          vec2 jumperPos = vec2(jumperX, jumperY);
+          vec2 dF = P - jumperPos;
           float cF = cos(bodyRot), sF = sin(bodyRot);
           vec2 dFLocal = vec2(cF * dF.x + sF * dF.y, -sF * dF.x + cF * dF.y);
           float bodyD = sdEllipse(dFLocal, vec2(0.012, 0.004));
           float bodyMask = smoothstep(0.001, -0.001, bodyD);
-          vec3 fishCol = vec3(0.55, 0.62, 0.70);
-          col = mix(col, fishCol, bodyMask);
+          vec3 jumperCol = vec3(0.55, 0.62, 0.70);
+          col = mix(col, jumperCol, bodyMask);
           float bellyMask = bodyMask * smoothstep(0.0, -0.003, dFLocal.y);
           col = mix(col, vec3(0.85, 0.88, 0.90), bellyMask * 0.6);
           vec2 tailPos = vec2(-0.012, 0.0);
           float tailD = max(abs(dFLocal.x - tailPos.x) - 0.005,
                            abs(dFLocal.y) - 0.004 * (1.0 - clamp((tailPos.x - dFLocal.x) / 0.005, 0.0, 1.0)));
           float tailMask = smoothstep(0.001, -0.001, tailD);
-          col = mix(col, fishCol * 0.85, tailMask);
+          col = mix(col, jumperCol * 0.85, tailMask);
           vec2 eyePos = vec2(0.008, -0.001);
           float eyeMask = smoothstep(0.0015, 0.0005, distance(dFLocal, eyePos));
           col = mix(col, vec3(0.05, 0.05, 0.05), eyeMask);
           if (t < 0.15 || t > 0.85) {
             float splashT = t < 0.15 ? t / 0.15 : (1.0 - t) / 0.15;
-            float splashY = fishBaseY;
-            float dSplash = distance(P, vec2(fishX, splashY));
+            float splashY = jumperBaseY;
+            float dSplash = distance(P, vec2(jumperX, splashY));
             float splashFade = smoothstep(0.025, 0.0, dSplash) *
                               step(splashY - 0.01, y) *
                               splashT;
@@ -839,9 +1303,181 @@
         }
       }
 
-      // The koi used to be drawn here, in the fragment shader. It is now
-      // a plain 2D canvas overlay (koiCanvas, drawn by rowing_display.js)
-      // positioned from the same boat-center math - see drawKoi() there.
+      // The koi is drawn further down, in this same shader - she is
+      // under the boat, so the boat and its oar are in front of her.
+
+      // ============ THE KOI ============
+      // The koi, in the water, in the scene itself. She is drawn
+      // before the boat and its oar, so they cover her where they
+      // pass - which is the truth of the scene: a fish under a boat
+      // is behind the boat's oar. (She used to be a 2D canvas stacked
+      // over the WebGL one - a sticker on top of everything, the oar
+      // included. See rowing_display.js's drawKoi(), now gone.)
+      //
+      // Everything is in her own units - a body 0.1 long - the same
+      // numbers the 2D canvas used (pathKoiBody and the fins in
+      // rowing_display.js), scaled by u_koiScale.
+      if (u_koiOn > 0.5) {
+        vec2 rel = vec2(P.x - u_koiX, P.y - u_koiY);
+        float cy = cos(u_koiYaw), sy = sin(u_koiYaw);
+        vec2 q = vec2((rel.x * cy + rel.y * sy) / u_koiScale,
+                      (-rel.x * sy + rel.y * cy) / u_koiScale);
+        // Her own box: the tail reaches back to -0.148, the dorsal fin
+        // up to 0.044. Nothing outside it is worth computing.
+        if (q.x > -0.168 && q.x < 0.078 && q.y > -0.060 && q.y < 0.064) {
+          float hold = u_koiHold;
+          // She is in the water as soon as she surfaces: the hold only
+          // warms her, it does not hide her. (The 2D canvas never hid
+          // her either - she swam, and the chain decided how she was
+          // coloured.)
+          float koiAlpha = u_koiFade;
+          if (koiAlpha > 0.003) {
+            vec3 finBase = vec3(242.0, 173.0, 92.0) / 255.0;
+            vec3 finTip = vec3(255.0, 228.0, 180.0) / 255.0;
+            vec3 outlineCol = vec3(59.0, 33.0, 20.0) / 255.0;
+            // The red of the kohaku markings warms towards gold as the
+            // hold fills.
+            vec3 koiRed = mix(vec3(0.90, 0.24, 0.13), vec3(1.00, 0.70, 0.26),
+                              clamp(hold * 0.8, 0.0, 1.0));
+            float swim = u_koiSwim;
+            float beat = sin(swim * 1.9) * 0.011;
+
+            // --- the body: a chain of round cones, tapering from the
+            // nose to the peduncle (the 2D canvas's pathKoiBody).
+            float bodyD = sdRoundCone(q, vec2(0.0580, 0.0005), vec2(0.0500, 0.0015), 0.0006, 0.0100);
+            bodyD = min(bodyD, sdRoundCone(q, vec2(0.0500, 0.0015), vec2(0.0400, 0.0026), 0.0100, 0.0132));
+            bodyD = min(bodyD, sdRoundCone(q, vec2(0.0400, 0.0026), vec2(0.0200, 0.0027), 0.0132, 0.0148));
+            bodyD = min(bodyD, sdRoundCone(q, vec2(0.0200, 0.0027), vec2(-0.0050, 0.0018), 0.0148, 0.0146));
+            bodyD = min(bodyD, sdRoundCone(q, vec2(-0.0050, 0.0018), vec2(-0.0220, 0.0018), 0.0146, 0.0118));
+            bodyD = min(bodyD, sdRoundCone(q, vec2(-0.0220, 0.0018), vec2(-0.0410, 0.0005), 0.0118, 0.0045));
+            float bodyM = smoothstep(0.0012, -0.0012, bodyD);
+
+            // --- the tail: two long ribbons, mirrored, the region
+            // between two fluttering edges each.
+            float tailSD = min(koiRibbon(q, 1.0, beat, swim),
+                               koiRibbon(q, -1.0, beat, swim));
+            float tailM = smoothstep(0.0012, -0.0012, tailSD);
+            float tailStroke = smoothstep(0.0016, 0.0, abs(tailSD)) * tailM;
+
+            // --- the dorsal fin: a sail that leans back, its three
+            // edges curved (the 2D canvas's pathKoiDorsal).
+            float sway = 0.006 * sin(swim * 2.6 + 0.8);
+            vec2 dorTip = vec2(-0.006 + sway, 0.044 + 0.004 * sin(swim * 1.6));
+            float dorSD = koiFin(q, vec2(0.015, 0.014), vec2(0.012, 0.030), dorTip,
+                                     vec2(-0.016, 0.026), vec2(-0.026, 0.008),
+                                     vec2(-0.004, 0.015), vec2(0.015, 0.014));
+            float dorM = smoothstep(0.0012, -0.0012, dorSD);
+            float dorStroke = smoothstep(0.0016, 0.0, abs(dorSD)) * dorM;
+            // --- the pectoral fin: a thin sliver, curving back (the
+            // 2D canvas's pathKoiPectoral).
+            float pbeat = 0.012 * sin(swim * 1.7 + 1.3);
+            vec2 pecTip = vec2(0.000 + pbeat, -0.036 - 0.004 * sin(swim * 2.1));
+            float pecSD = koiFin(q, vec2(0.024, -0.004), vec2(0.024, -0.022), pecTip,
+                                     vec2(0.014, -0.016), vec2(0.009, -0.003),
+                                     vec2(0.0165, -0.0035), vec2(0.024, -0.004));
+            float pecM = smoothstep(0.0012, -0.0012, pecSD);
+            float pecStroke = smoothstep(0.0016, 0.0, abs(pecSD)) * pecM;
+
+            // --- the aura: a creature the chain calls should not look
+            // like it was pasted onto the water.
+            if (hold > 0.02) {
+              float ar = 0.052 + hold * 0.028;
+              float a1 = 1.0 - smoothstep(0.0, 1.0, length(q / vec2(ar, ar * 0.62)));
+              float a2 = 1.0 - smoothstep(0.0, 1.0, length(q / vec2(ar * 0.6, ar * 0.4)));
+              col += vec3(1.0, 0.80, 0.47) * (a1 * 0.16 + a2 * 0.14) * hold * koiAlpha;
+            }
+
+            // --- the fins, from the root to the tip: the same warm
+            // gradient, thinning out so the water shows through.
+            float tt = clamp((-0.040 - q.x) / 0.108, 0.0, 1.0);
+            col = mix(col, mix(finBase, finTip, tt), tailM * mix(0.95, 0.30, tt) * koiAlpha);
+            col = mix(col, outlineCol, tailStroke * 0.55 * koiAlpha);
+            vec2 pecRoot = vec2(0.024, -0.004);
+            float pecT = clamp(dot(q - pecRoot, pecTip - pecRoot) /
+                               dot(pecTip - pecRoot, pecTip - pecRoot), 0.0, 1.0);
+            col = mix(col, mix(finBase, finTip, pecT),
+                      pecM * mix(0.95, 0.35, pecT) * koiAlpha);
+            col = mix(col, outlineCol, pecStroke * 0.55 * koiAlpha);
+            vec2 dorRoot = vec2(0.015, 0.014);
+            float dorT = clamp(dot(q - dorRoot, dorTip - dorRoot) /
+                               dot(dorTip - dorRoot, dorTip - dorRoot), 0.0, 1.0);
+            col = mix(col, mix(finBase, finTip, dorT),
+                      dorM * mix(0.95, 0.35, dorT) * koiAlpha);
+            col = mix(col, outlineCol, dorStroke * 0.55 * koiAlpha);
+
+            // --- the body: a soft vertical shade, the kohaku markings
+            // as soft blotches inside her own silhouette, a sheen
+            // along the spine, and a wash of water over her.
+            vec3 bodyCol = mix(vec3(224.0, 217.0, 203.0) / 255.0,
+                               vec3(250.0, 246.0, 238.0) / 255.0,
+                               smoothstep(0.018, 0.004, q.y));
+            bodyCol = mix(bodyCol, vec3(255.0, 253.0, 249.0) / 255.0,
+                          smoothstep(0.004, -0.013, q.y));
+            bodyCol = mix(bodyCol, koiRed,
+                          koiBlotch(q, vec2(0.028, -0.001), vec2(0.019, 0.0078)) * 0.95);
+            bodyCol = mix(bodyCol, koiRed,
+                          koiBlotch(q, vec2(0.000, 0.007), vec2(0.010, 0.0048)) * 0.95);
+            bodyCol = mix(bodyCol, koiRed,
+                          koiBlotch(q, vec2(-0.021, 0.002), vec2(0.012, 0.0058)) * 0.95);
+            bodyCol = mix(bodyCol, vec3(1.0, 0.984, 0.961),
+                          koiBlotch(q, vec2(0.004, 0.012), vec2(0.036, 0.0035)) * 0.35);
+            bodyCol = mix(bodyCol, bodyCol * vec3(0.275, 0.392, 0.490), 0.32);
+            col = mix(col, bodyCol, bodyM * koiAlpha);
+            // The outline, round her edge.
+            col = mix(col, outlineCol,
+                      smoothstep(0.0016, 0.0, abs(bodyD)) * bodyM * 0.55 * koiAlpha);
+
+            // --- the barbels, the whiskers at her mouth.
+            float bsway = sin(swim * 1.3) * 0.004;
+            float bar1 = koiCurveDist(q, vec2(0.051, -0.003),
+                                           vec2(0.060, -0.014 + bsway),
+                                           vec2(0.053, -0.027 + bsway * 1.4));
+            float bar2 = koiCurveDist(q, vec2(0.047, -0.006),
+                                           vec2(0.052, -0.018 - bsway),
+                                           vec2(0.041, -0.029 - bsway * 1.4));
+            col = mix(col, vec3(205.0, 150.0, 85.0) / 255.0,
+                      smoothstep(0.0011, 0.0, min(bar1, bar2)) * 0.55 * koiAlpha);
+
+            // --- the eye: a thin gold ring around the dark iris,
+            // with a glint - the one detail that makes her read as a
+            // creature, not a sticker.
+            float eyeD = length(q - vec2(0.046, 0.003));
+            col = mix(col, vec3(255.0, 212.0, 128.0) / 255.0,
+                      smoothstep(0.0011, 0.0, abs(eyeD - 0.0040)) * 0.85 * koiAlpha);
+            col = mix(col, vec3(10.0, 10.0, 12.0) / 255.0,
+                      smoothstep(0.0032, 0.0026, eyeD) * koiAlpha);
+            col = mix(col, vec3(1.0),
+                      smoothstep(0.0011, 0.0, distance(q, vec2(0.0475, 0.0045))) * 0.85 * koiAlpha);
+
+            // --- the motes of light, only once the hold is worth
+            // announcing: the koi "takes the light" as she is nearly
+            // landed.
+            if (hold > 0.12) {
+              float tw0 = 0.5 + 0.5 * sin(swim * 2.3);
+              float tw1 = 0.5 + 0.5 * sin(swim * 2.3 + 2.1);
+              float tw2 = 0.5 + 0.5 * sin(swim * 2.3 + 4.2);
+              float tw3 = 0.5 + 0.5 * sin(swim * 2.3 + 6.3);
+              col += vec3(1.0, 0.98, 0.90) * (
+                  koiSparkle(q, vec2(0.032, 0.021), 0.0032 * (0.6 + 0.4 * tw0), hold * tw0) +
+                  koiSparkle(q, vec2(-0.012, 0.026), 0.0032 * (0.6 + 0.4 * tw1), hold * tw1) +
+                  koiSparkle(q, vec2(0.048, -0.008), 0.0032 * (0.6 + 0.4 * tw2), hold * tw2) +
+                  koiSparkle(q, vec2(-0.040, -0.012), 0.0032 * (0.6 + 0.4 * tw3), hold * tw3)) * koiAlpha;
+            }
+
+            // --- the catch's one flourish: the same gold motes, thrown
+            // outward as she vanishes.
+            if (u_koiBurst > 0.001) {
+              float bp = clamp(u_koiBurst, 0.0, 1.0);
+              for (int bk = 0; bk < 7; bk++) {
+                float ba = (float(bk) / 7.0) * TAU + 0.4;
+                vec2 bc = vec2(cos(ba), sin(ba)) * (0.075 * bp);
+                col += vec3(1.0, 0.98, 0.90) *
+                       koiSparkle(q, bc, 0.007 * (1.0 - bp * 0.5), (1.0 - bp) * koiAlpha);
+              }
+            }
+          }
+        }
+      }
 
       vec2 oarlockB = boatCenter + vec2(-0.040, 0.005) * u_scale;
       vec2 handB = hand + vec2(0.0, 0.005 * u_scale);
@@ -873,10 +1509,6 @@
         // The ghost rows the way the player rows: the same seven joints,
         // the same keyframes, the same oarlock and the same blade - at
         // the ghost's own phase, because the ghost rows at its own pace.
-        //
-        // Everything here is in the player's own units: the pose
-        // keyframes live in a 0..1.55 space scaled by `scale`, so the
-        // ghost is the same size as the boat it is racing.
         vec2 gPts[7];
         {
           float gfIdx = u_ghostPhase * 8.0;
@@ -902,19 +1534,43 @@
 
         vec2 gOrigin = origin + vec2(u_ghostX, 0.0);
         vec2 gBoat = boatCenter + vec2(u_ghostX, 0.0);
-        vec2 gK = (P - gOrigin) / scale;
 
-        // The hull.
-        float gHull = sdEllipse(P - gBoat, vec2(0.55, 0.014) * u_scale);
+        // The hull - a plain tinted mask, not the player's shaded
+        // livery (that is the boat's paint job, not the rower - the
+        // ghost does not need its own livery to read as a rower).
+        float gHull = sdEllipse(P - gBoat, vec2(0.55, 0.012) * u_scale);
         float gHullMask = smoothstep(0.002, -0.002, gHull);
 
-        // The rower, in the ghost's own cycle.
-        vec2 gHip = gPts[2];
-        vec2 gShoulder = gPts[3];
-        vec2 gElbow = gPts[4];
-        vec2 gHand = gPts[5];
-        vec2 gHead = gPts[6];
-        vec2 gLock = vec2(-0.4, 0.7);
+        // The rower, drawn with the exact same construction as the
+        // real one below (thighs, shins, torso with its curved back,
+        // sleeved arms, neck, head, cap and oar) - only the joints
+        // (the ghost's own cycle, not the player's) and the palette
+        // (a cold blue family instead of skin/kit colours, so it reads
+        // as a ghost rather than a second player) differ. Duplicated
+        // rather than shared because the player's version writes
+        // straight into `col`, at full opacity - the ghost accumulates
+        // into its own gCol/gCoverage first, so the whole figure can
+        // be blended in translucent, as one.
+        // Into world (P-space) coordinates, exactly like the player's
+        // own foot/knee/hip/shoulder/elbow/hand/head below (origin +
+        // pts[i] * scale) - gPts on its own is still in the keyframes'
+        // local 0..1.55 units, not P-space, and comparing those
+        // directly against P (as a first pass here did) scaled the
+        // whole figure completely wrong.
+        vec2 gFoot = gOrigin + vec2(gPts[0].x, gPts[0].y) * scale;
+        vec2 gKnee = gOrigin + vec2(gPts[1].x, gPts[1].y) * scale;
+        vec2 gHip = gOrigin + vec2(gPts[2].x, gPts[2].y) * scale;
+        vec2 gShoulder = gOrigin + vec2(gPts[3].x, gPts[3].y) * scale;
+        vec2 gElbow = gOrigin + vec2(gPts[4].x, gPts[4].y) * scale;
+        vec2 gHand = gOrigin + vec2(gPts[5].x, gPts[5].y) * scale;
+        vec2 gHead = gOrigin + vec2(gPts[6].x, gPts[6].y) * scale + vec2(0.0, 0.018 * u_scale);
+        // The oarlock, in the ghost's own world: the same pin the
+        // player's boat has, on the ghost's side of the water. It used
+        // to be the bare vector (-0.4, 0.7) - the player's keyframe
+        // offset without the origin and without the scale - so the
+        // ghost's oar pointed at a spot in the sky, and its blade and
+        // its whole shaft ran off the screen.
+        vec2 gLock = gOrigin + vec2(-0.4, 0.7) * scale;
         vec2 gOarDir = normalize(gLock - gHand);
         float gHandToLock = length(gLock - gHand);
         float gPCycle = pow(u_ghostPhase, 0.7);
@@ -922,19 +1578,261 @@
         float gBladeArm = mix(0.24, 0.32, gBladeCycle) * u_scale;
         vec2 gBlade = gHand + gOarDir * (gHandToLock + gBladeArm);
 
-        float gBody = sdSegment(gK, gHip, gShoulder) - 0.17;
-        float gArm = sdSegment(gK, gShoulder, gElbow) - 0.10;
-        float gFore = sdSegment(gK, gElbow, gHand) - 0.10;
-        float gHeadD = length(gK - gHead) - 0.20;
-        float gOar = sdSegment(gK, gHand, gBlade) - 0.05;
-        float gSil = max(max(gHullMask, smoothstep(0.03, -0.03, gBody)),
-                         max(max(smoothstep(0.03, -0.03, gArm),
-                                 smoothstep(0.03, -0.03, gFore)),
-                             max(smoothstep(0.03, -0.03, gHeadD),
-                                 smoothstep(0.03, -0.03, gOar))));
-        // A cold blue, unmistakably not the player: it has to read as
-        // another boat, not as a smudge on the water.
-        col = mix(col, vec3(0.45, 0.68, 1.0), gSil * 0.62);
+        vec3 gCol = col;
+        float gCoverage = gHullMask;
+        // The hull, painted. The mask alone was not enough: the ghost
+        // kept the water's colour underneath it, so the figure stood
+        // on nothing - a swimmer in mid-air, not a rower in a boat. A
+        // cold blue, lighter on top and darker under the waterline:
+        // the player's shape, in the ghost's own palette.
+        vec2 gHp = P - gBoat;
+        float gHullShade = smoothstep(-0.012 * u_scale, 0.012 * u_scale, gHp.y);
+        vec3 gHullCol = mix(vec3(0.13, 0.26, 0.52), vec3(0.40, 0.60, 0.92), gHullShade);
+        gCol = mix(gCol, gHullCol, gHullMask);
+        float gDeckRim = smoothstep(0.0015, 0.0, abs(gHull + 0.002)) *
+                         smoothstep(0.002, -0.008 * u_scale, gHp.y);
+        gCol = mix(gCol, vec3(0.80, 0.90, 1.00), gDeckRim * 0.6);
+        vec3 gSkinCol = vec3(0.55, 0.75, 0.97);
+        vec3 gShortsCol = vec3(0.22, 0.42, 0.85);
+        vec3 gShirtCol = vec3(0.40, 0.65, 1.00);
+        vec3 gCapCol = vec3(0.18, 0.32, 0.68);
+        // The rigger and the pin: the little arm the oar turns on.
+        // They are what makes the hull read as a boat rather than as a
+        // line on the water, and they are where the oar has to pivot.
+        vec2 gRiggerBase = gBoat + vec2(-0.025, 0.012) * u_scale;
+        float gRiggerMask = smoothstep(0.002, 0.001, sdSegment(P, gRiggerBase, gLock));
+        gCol = mix(gCol, vec3(0.42, 0.52, 0.70), gRiggerMask);
+        gCoverage = max(gCoverage, gRiggerMask);
+        float gLockMask = smoothstep(0.005, 0.003, distance(P, gLock));
+        gCol = mix(gCol, vec3(0.18, 0.28, 0.48), gLockMask);
+        gCoverage = max(gCoverage, gLockMask);
+        // gBoat.y equals boatCenter.y (u_ghostX only offsets x), and
+        // deckLine itself is not declared until after this whole ghost
+        // block further down the shader, so it is re-derived here
+        // rather than forward-referenced.
+        float gDeckLine = gBoat.y + 0.002;
+
+        float gThighD = sdSegment(P, gHip, gKnee);
+        float gThighMask = smoothstep(0.012 * u_scale, 0.010 * u_scale, gThighD);
+        gCol = mix(gCol, gShortsCol, gThighMask * step(gDeckLine, y));
+        gCoverage = max(gCoverage, gThighMask * step(gDeckLine, y));
+
+        float gShinD = sdSegment(P, gKnee, gFoot);
+        float gShinMask = smoothstep(0.010 * u_scale, 0.008 * u_scale, gShinD);
+        gCol = mix(gCol, gSkinCol, gShinMask * step(gDeckLine, y));
+        gCoverage = max(gCoverage, gShinMask * step(gDeckLine, y));
+        vec2 gShinDir = normalize(gFoot - gKnee);
+        vec2 gShinNrm = vec2(-gShinDir.y, gShinDir.x);
+        float gShinSide = dot(P - (gKnee + gFoot) * 0.5, gShinNrm);
+        gCol = mix(gCol, gSkinCol * 0.78,
+                  gShinMask * step(gDeckLine, y) * smoothstep(0.0, 0.008 * u_scale, gShinSide));
+
+        vec2 gTorsoMid = (gHip + gShoulder) * 0.5;
+        vec2 gTorsoDir = normalize(gShoulder - gHip);
+        vec2 gTorsoNrm = vec2(-gTorsoDir.y, gTorsoDir.x);
+        float gTorsoLen = length(gShoulder - gHip);
+        float gBackSign = sign(dot(gTorsoNrm, vec2(1.0, 0.0)));
+        float gTorsoAlong = dot(P - gHip, gTorsoDir);
+        float gTorsoTAlong = clamp(gTorsoAlong / gTorsoLen, 0.0, 1.0);
+        float gTorsoSideRaw = dot(P - gTorsoMid, gTorsoNrm);
+        float gCurveOffset = 0.005 * u_scale * sin(gTorsoTAlong * 3.14159) * (0.6 + 0.4 * (1.0 - gTorsoTAlong)) * gBackSign;
+        float gTorsoSide = gTorsoSideRaw - gCurveOffset;
+        float gTorsoHalfW = mix(0.014, 0.017, smoothstep(0.0, 1.0, gTorsoTAlong)) * u_scale;
+        float gDistToAxis = abs(gTorsoSide);
+        float gEndCap = min(distance(P, gHip), distance(P, gShoulder));
+        float gTorsoMask;
+        if (gTorsoAlong < 0.0)             gTorsoMask = smoothstep(gTorsoHalfW + 0.002, gTorsoHalfW - 0.001, gEndCap);
+        else if (gTorsoAlong > gTorsoLen)  gTorsoMask = smoothstep(gTorsoHalfW + 0.002, gTorsoHalfW - 0.001, gEndCap);
+        else                               gTorsoMask = smoothstep(gTorsoHalfW + 0.002, gTorsoHalfW - 0.001, gDistToAxis);
+
+        float gShirtBottomT = 0.05;
+        float gShirtMask = gTorsoMask * smoothstep(gShirtBottomT - 0.04, gShirtBottomT + 0.02, gTorsoTAlong);
+        float gShirtRevealMask = gTorsoMask * (1.0 - smoothstep(gShirtBottomT - 0.04, gShirtBottomT + 0.02, gTorsoTAlong));
+
+        gCol = mix(gCol, gShortsCol, gShirtRevealMask * step(gDeckLine, y));
+        gCol = mix(gCol, gShortsCol * 0.6,
+                  gShirtRevealMask * step(gDeckLine, y) * smoothstep(0.0, 0.012 * u_scale, gTorsoSide));
+        gCol = mix(gCol, gShirtCol, gShirtMask * step(gDeckLine, y));
+        gCol = mix(gCol, gShirtCol * 0.7,
+                  gShirtMask * step(gDeckLine, y) * smoothstep(0.0, 0.015 * u_scale, gTorsoSide));
+        gCol = mix(gCol, gShirtCol * 1.3,
+                  gShirtMask * step(gDeckLine, y) * smoothstep(0.0, -0.012 * u_scale, gTorsoSide));
+        gCoverage = max(gCoverage, (gShirtMask + gShirtRevealMask) * step(gDeckLine, y));
+
+        float gUpperArmD = sdSegment(P, gShoulder, gElbow);
+        float gUpperArmMask = smoothstep(0.011 * u_scale, 0.009 * u_scale, gUpperArmD);
+        gCol = mix(gCol, gSkinCol, gUpperArmMask);
+        gCoverage = max(gCoverage, gUpperArmMask);
+        vec2 gUaDir = normalize(gElbow - gShoulder);
+        vec2 gUaNrm = vec2(-gUaDir.y, gUaDir.x);
+        float gUaSide = dot(P - (gShoulder + gElbow) * 0.5, gUaNrm);
+        gCol = mix(gCol, gSkinCol * 0.78,
+                  gUpperArmMask * smoothstep(0.0, 0.009 * u_scale, gUaSide));
+
+        float gUaAlong = dot(P - gShoulder, gUaDir);
+        float gUpperArmLen = length(gElbow - gShoulder);
+        float gSleeveLen = gUpperArmLen * 0.40;
+        float gSleeveMaskUA = gUpperArmMask
+                            * step(0.0, gUaAlong)
+                            * smoothstep(gSleeveLen + 0.002, gSleeveLen - 0.002, gUaAlong);
+        float gSleeveD = sdSegment(P, gShoulder, gShoulder + gUaDir * gSleeveLen);
+        float gSleeveBody = smoothstep(0.014 * u_scale, 0.012 * u_scale, gSleeveD);
+        gCol = mix(gCol, gShirtCol, gSleeveBody * gSleeveMaskUA);
+        gCol = mix(gCol, gShirtCol * 0.7,
+                  gSleeveBody * gSleeveMaskUA * smoothstep(0.0, 0.012 * u_scale, gUaSide));
+        float gSleeveCapD = distance(P, gShoulder);
+        float gSleeveCap = smoothstep(0.014 * u_scale, 0.012 * u_scale, gSleeveCapD);
+        gCol = mix(gCol, gShirtCol, gSleeveCap * gUpperArmMask);
+        gCol = mix(gCol, gShirtCol * 0.7,
+                  gSleeveCap * gUpperArmMask * smoothstep(0.0, 0.012 * u_scale, gUaSide));
+        gCoverage = max(gCoverage, (gSleeveBody * gSleeveMaskUA) + (gSleeveCap * gUpperArmMask));
+
+        float gForearmD = sdSegment(P, gElbow, gHand);
+        float gForearmLen = length(gHand - gElbow);
+        vec2 gFaDir = normalize(gHand - gElbow);
+        vec2 gFaNrm = vec2(-gFaDir.y, gFaDir.x);
+        float gFaAlong = dot(P - gElbow, gFaDir);
+        float gFaAlongN = clamp(gFaAlong / gForearmLen, 0.0, 1.0);
+        float gFaRadius = mix(0.010, 0.006, gFaAlongN) * u_scale;
+        float gForearmMask = smoothstep(gFaRadius, gFaRadius - 0.002 * u_scale, gForearmD);
+        gCol = mix(gCol, gSkinCol, gForearmMask);
+        float gFaSide = dot(P - (gElbow + gHand) * 0.5, gFaNrm);
+        gCol = mix(gCol, gSkinCol * 0.78,
+                  gForearmMask * smoothstep(0.0, 0.008 * u_scale, gFaSide));
+        gCoverage = max(gCoverage, gForearmMask);
+
+        float gWristR = 0.008 * u_scale;
+        float gHandFill = smoothstep(gWristR, gWristR - 0.001, distance(P, gHand));
+        gCol = mix(gCol, gSkinCol, gHandFill);
+        float gHandSide = dot(P - gHand, gFaNrm);
+        gCol = mix(gCol, gSkinCol * 0.78, gHandFill * smoothstep(0.0, 0.006 * u_scale, gHandSide));
+        gCoverage = max(gCoverage, gHandFill);
+
+        vec2 gNeckBase = gShoulder;
+        vec2 gNeckTop = gHead + vec2(0.0, -0.018 * u_scale);
+        float gNeckD = sdSegment(P, gNeckBase, gNeckTop);
+        float gNeckMask = smoothstep(0.008 * u_scale, 0.006 * u_scale, gNeckD);
+        gNeckMask *= (1.0 - gShirtMask) * (1.0 - gShirtRevealMask);
+        gCol = mix(gCol, gSkinCol, gNeckMask);
+        vec2 gNeckDir = normalize(gNeckTop - gNeckBase);
+        vec2 gNeckNrm = vec2(-gNeckDir.y, gNeckDir.x);
+        float gNeckBackSign = sign(dot(gNeckNrm, vec2(1.0, 0.0)));
+        float gNeckSide = dot(P - (gNeckBase + gNeckTop) * 0.5, gNeckNrm) * gNeckBackSign;
+        gCol = mix(gCol, gSkinCol * 0.72,
+                  gNeckMask * smoothstep(0.0, 0.006 * u_scale, gNeckSide));
+        gCoverage = max(gCoverage, gNeckMask);
+
+        float gHeadR = 0.018 * u_scale;
+        float gHeadDist = distance(P, gHead);
+        float gHeadFill = smoothstep(gHeadR, gHeadR - 0.001, gHeadDist);
+        gCol = mix(gCol, gSkinCol, gHeadFill);
+        vec2 gFaceDir = normalize(gHand - gShoulder);
+        vec2 gBackOfHead = -gFaceDir;
+        float gHairSide = dot(P - gHead, gBackOfHead);
+        float gHairMask = gHeadFill * smoothstep(-0.003 * u_scale, 0.005 * u_scale, gHairSide);
+        gCol = mix(gCol, vec3(0.10, 0.16, 0.38), gHairMask);
+        float gChinShade = gHeadFill * smoothstep(0.005 * u_scale, 0.015 * u_scale, gHead.y - P.y);
+        gCol = mix(gCol, gSkinCol * 0.75, gChinShade * 0.5);
+        vec2 gForeheadPos = gHead + gFaceDir * 0.008 * u_scale;
+        float gForeheadHi = gHeadFill * smoothstep(0.005 * u_scale, 0.0, distance(P, gForeheadPos));
+        gCol = mix(gCol, vec3(0.85, 0.92, 1.0), gForeheadHi * 0.4);
+        gCoverage = max(gCoverage, gHeadFill);
+
+        // The oar's shaft and blade - the same tapered shape the
+        // player's own oar uses, and the same pin (not its
+        // splash/trail, which rides on the player's own stroke phase,
+        // not the ghost's).
+        vec2 gOarVec = gBlade - gHand;
+        float gOarLen = length(gOarVec);
+        vec2 gOarT = gOarVec / gOarLen;
+        vec2 gOarN = vec2(-gOarT.y, gOarT.x);
+        vec2 gdP = P - gHand;
+        float gSAlong = dot(gdP, gOarT);
+        float gSPerp = dot(gdP, gOarN);
+        float gShaftHalfW = 0.003 * u_scale;
+        float gBladeStartS = gOarLen * 0.85;
+        float gLockS = dot(gLock - gHand, gOarT);
+        // The waterline the blade works on - the player's own: the pale
+        // goes under the surface for the drive and comes out again at
+        // the finish, so the shaft is only drawn above the water.
+        float gOarWaterline = gBoat.y - 0.085 * u_scale;
+        bool gAboveOarWater = y > gOarWaterline;
+
+        // The sleeve round the oar, where it turns on the pin.
+        if (gSAlong > gLockS - 0.010 * u_scale &&
+            gSAlong < gLockS + 0.006 * u_scale && gAboveOarWater) {
+          float gSleeveW = 0.0040 * u_scale;
+          float gSleeveM = smoothstep(0.001, -0.001, abs(gSPerp) - gSleeveW);
+          gCol = mix(gCol, vec3(0.12, 0.20, 0.38), gSleeveM);
+          gCoverage = max(gCoverage, gSleeveM);
+        }
+
+        if (gSAlong > 0.0 && gSAlong < gBladeStartS && gAboveOarWater) {
+          float gShaftD = abs(gSPerp) - gShaftHalfW;
+          float gShaftMask = smoothstep(0.001, -0.001, gShaftD);
+          gCol = mix(gCol, vec3(0.80, 0.88, 1.0), gShaftMask);
+          gCol = mix(gCol, vec3(0.80, 0.88, 1.0) * 0.75,
+                    gShaftMask * smoothstep(0.0, gShaftHalfW, gSPerp));
+          gCoverage = max(gCoverage, gShaftMask);
+        }
+        if (gSAlong > gBladeStartS && gSAlong < gOarLen + 0.003 && gAboveOarWater) {
+          float gBt = (gSAlong - gBladeStartS) / (gOarLen - gBladeStartS);
+          float gWidthCurve = gBt < 0.3 ? gBt / 0.3 : 1.0;
+          float gBladeW = mix(0.0044, 0.022, gWidthCurve) * u_scale;
+          float gTopEdge = gBladeW * 0.5;
+          float gBottomEdge = -gBladeW * 0.5;
+          if (gSPerp < gTopEdge && gSPerp > gBottomEdge) {
+            float gEdgeT = min(gTopEdge - gSPerp, gSPerp - gBottomEdge);
+            float gBladeMask = smoothstep(0.0, 0.002, gEdgeT);
+            vec3 gBladeMain = vec3(0.30, 0.55, 0.95);
+            float gFace = (gSPerp - gBottomEdge) / (gTopEdge - gBottomEdge);
+            gBladeMain *= mix(0.85, 1.1, gFace);
+            gCol = mix(gCol, gBladeMain, gBladeMask);
+            gCoverage = max(gCoverage, gBladeMask);
+          }
+        }
+
+        // The pale in the water: for the drive the blade is under the
+        // surface, and the point where the shaft crosses the water
+        // makes a small ring - the sign that the ghost is really
+        // rowing, and not gliding over the water.
+        if (u_ghostPhase < finishPhase + 0.06 &&
+            gBlade.y <= gOarWaterline &&
+            (gHand.y - gOarWaterline) * (gBlade.y - gOarWaterline) < 0.0) {
+          float gTCross = (gOarWaterline - gHand.y) / (gBlade.y - gHand.y);
+          vec2 gCross = mix(gHand, gBlade, gTCross);
+          float gRing = exp(-pow((y - gOarWaterline) * 200.0, 2.0)) *
+                        smoothstep(0.020 * u_scale, 0.0, abs(gCross.x - P.x));
+          gCol = mix(gCol, vec3(0.80, 0.90, 1.00), gRing * 0.55);
+          gCoverage = max(gCoverage, gRing * 0.55);
+          float gSplash = smoothstep(0.022 * u_scale, 0.0, distance(P, gCross)) *
+                          step(gOarWaterline, y);
+          gCol = mix(gCol, vec3(0.88, 0.94, 1.00), gSplash * 0.5);
+          gCoverage = max(gCoverage, gSplash * 0.5);
+        }
+
+        // The cap and visor.
+        float gCapHeadR = 0.018 * u_scale;
+        vec2 gCapFaceDir = vec2(sign(gHand.x - gShoulder.x), 0.0);
+        float gCapDist = distance(P, gHead);
+        float gCapR = gCapHeadR + 0.002 * u_scale;
+        float gCapMask = smoothstep(gCapR, gCapR - 0.001, gCapDist) * step(gHead.y, P.y);
+        gCol = mix(gCol, gCapCol, gCapMask);
+        vec2 gVisorCenter = gHead + gCapFaceDir * 0.014 * u_scale + vec2(0.0, 0.002 * u_scale);
+        float gVisor = sdEllipse(P - gVisorCenter, vec2(0.012, 0.003) * u_scale);
+        float gVisorMask = smoothstep(0.001, -0.001, gVisor);
+        gCol = mix(gCol, vec3(0.04, 0.10, 0.28), gVisorMask);
+        // The visor is part of the figure, not just a tint on it: it
+        // has to carry the coverage too, or the part of it that sticks
+        // out past the cap - the brim, the bit that reads as a visor -
+        // is painted and then thrown away, and the ghost ends up
+        // bald-capped with no brim at all.
+        gCoverage = max(gCoverage, gVisorMask);
+        gCoverage = max(gCoverage, gCapMask);
+
+        // One translucent blend for the whole figure: a silhouette you
+        // can see the water through, not an opaque double of the player.
+        col = mix(col, gCol, gCoverage * 0.62);
       }
 
       vec2 hp = P - boatCenter;
@@ -1289,7 +2187,7 @@
           rainbowCol = mix(rainbowCol, vec3(0.95, 0.85, 0.35), smoothstep(0.58, 0.75, bandT));
           rainbowCol = mix(rainbowCol, vec3(0.95, 0.45, 0.35), smoothstep(0.75, 0.92, bandT));
           float bandFade = smoothstep(rainbowWidth, rainbowWidth * 0.4, rainbowBand);
-          col = mix(col, rainbowCol, bandFade * rainbowFactor * 0.55);
+          col = mix(col, rainbowCol, bandFade * rainbowFactor * 0.30);
         }
       }
 
@@ -1321,6 +2219,154 @@
 
   <script src="rowing_display.js"></script>
   <script src="ftms_integration.js"></script>
+
+  <!-- Koi demo panel: open this file with ?koiDemo in the URL to drive
+       setFish() by hand (hold slider, catch/dive buttons) and watch the
+       real canvas react - no screenshots, no Playwright, just this file
+       in a real browser. Dead weight with the flag absent: one check,
+       then it returns. Not used by the app itself (controller.js never
+       passes this flag). -->
+  <script>
+  (function() {
+    if (!/[?&]koiDemo\b/.test(location.search)) return;
+
+    document.documentElement.style.height = '100%';
+    document.body.style.height = '100%';
+    document.body.style.margin = '0';
+
+    var panel = document.createElement('div');
+    panel.style.cssText = 'position:fixed;top:8px;left:8px;z-index:99999;' +
+      'background:rgba(10,14,20,0.92);color:#eee;font:12px/1.4 sans-serif;' +
+      'padding:10px 12px;border-radius:8px;display:flex;flex-direction:column;' +
+      'gap:8px;min-width:240px;box-shadow:0 4px 18px rgba(0,0,0,.4)';
+    panel.innerHTML =
+      '<div><b>Test : la carpe</b></div>' +
+      '<button id="koiDemoAppear" type="button">Faire apparaître</button>' +
+      '<label>Tenue de la chaîne : <span id="koiDemoHoldVal">0%</span><br>' +
+        '<input id="koiDemoHold" type="range" min="0" max="100" step="1" ' +
+          'value="0" style="width:216px"><br>' +
+        '<span style="opacity:.7;font-size:11px">à quel point elle est tenue - ' +
+          'à 100%, elle peut être attrapée</span></label>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+        '<button id="koiDemoCatch" type="button">Attraper</button>' +
+        '<button id="koiDemoDive" type="button">Laisser filer (chaîne cassée)</button>' +
+      '</div>' +
+      '<label><input id="koiDemoRow" type="checkbox"> Ramer (fait défiler le décor)</label>' +
+      '<label><input id="koiDemoGhost" type="checkbox"> Fantôme (profil synthétique, même rythme)</label>' +
+      '<pre id="koiDemoReadout" style="margin:0;font:11px/1.4 monospace"></pre>';
+    document.body.appendChild(panel);
+
+    initRowing();
+
+    var holdInput = document.getElementById('koiDemoHold');
+    var holdVal = document.getElementById('koiDemoHoldVal');
+    var readout = document.getElementById('koiDemoReadout');
+
+    function currentTenue() { return Number(holdInput.value) / 100; }
+
+    // "Faire apparaître" always works, whatever she is doing right now
+    // (mid-catch, mid-flight, already there) - setFish's present:true
+    // path resets fishExit/fishDive and replays the surfacing itself
+    // whenever she was not already on screen, so this one button is
+    // the whole "see her appear" test, no checkbox state to manage.
+    document.getElementById('koiDemoAppear').addEventListener('click', function() {
+      // Force her gone first - otherwise, if she is already on screen,
+      // this does nothing (setFish only replays the surfacing on a
+      // false-to-true transition), which read as "the button does
+      // not work" when clicked a second time while she is still there.
+      RowingAnimation._internals.forceFishGone();
+      // And force the tenue slider to 100%: at 0% (its default) the
+      // reveal mask hides almost all of her, leaving only a sliver
+      // poking out - easy to miss or mistake for something else
+      // entirely (there IS an unrelated ambient fish-jump effect in
+      // the water shader - rowing_display.html's "for (int fi..."
+      // block - nothing to do with setFish(), just a coincidence of
+      // timing and both being "a fish"). 100% shows the real koi
+      // in full, unambiguously.
+      holdInput.value = '100';
+      holdVal.textContent = '100%';
+      setFish({ present: true, hold: 1.0 });
+    });
+
+    // The slider only matters while she is actually present - it does
+    // not itself make her appear, so dragging it does not interrupt a
+    // catch or a flight already playing.
+    holdInput.addEventListener('input', function() {
+      holdVal.textContent = holdInput.value + '%';
+      var isPresent = !!RowingAnimation._internals.fishOn();
+      setFish({ present: isPresent, hold: currentTenue() });
+    });
+
+    document.getElementById('koiDemoCatch').addEventListener('click', function() {
+      setFish({ present: false, landed: true });
+    });
+    document.getElementById('koiDemoDive').addEventListener('click', function() {
+      setFish({ present: false, landed: false });
+    });
+
+    // Simulates rowing at a steady pace so the world actually scrolls -
+    // setFish() alone never moves `flow`, and a scrolling ridge is what
+    // a "building floats off the hill" bug needs to be caught live in.
+    var rowInput = document.getElementById('koiDemoRow');
+    var rowDistance = 0, rowElapsed = 0;
+    setInterval(function() {
+      if (!rowInput.checked) return;
+      rowDistance += 4 * 0.1;
+      rowElapsed += 0.1;
+      setConsoleSpeedAndSpm(4, 26, rowDistance, rowElapsed);
+    }, 100);
+
+    // The ghost: not loaded by rowing_display.html on its own (the
+    // real app loads ghost.js alongside it elsewhere) - loaded here on
+    // demand, then fed a synthetic profile at the same pace "Ramer"
+    // simulates (4 m/s, 26 spm), so the gap stays near zero and it
+    // reads as visibly beside the boat rather than racing off.
+    var ghostInput = document.getElementById('koiDemoGhost');
+    var ghostScriptPromise = null;
+    function loadGhostScript() {
+      if (ghostScriptPromise) return ghostScriptPromise;
+      ghostScriptPromise = new Promise(function(resolve, reject) {
+        var s = document.createElement('script');
+        s.src = 'ghost.js';
+        s.onload = resolve;
+        s.onerror = reject;
+        document.body.appendChild(s);
+      });
+      return ghostScriptPromise;
+    }
+    function buildDemoGhostProfile() {
+      // A 150 m head start from t=0, not the same pace as "Ramer": at
+      // the same pace the gap stays at 0 the whole session and the
+      // ghost sits right on top of the real boat, hidden behind its
+      // opaque sprite - impossible to see its own shape at all, which
+      // read as "it doesn't look like the rower" when it was really
+      // just invisible behind him. A real, immediate gap (not one that
+      // has to accumulate over minutes) moves it somewhere it can
+      // actually be seen on its own, within GHOST_MAX_GAP_M (400).
+      var samples = [];
+      for (var t = 0; t <= 300; t += 2) samples.push([t, 150 + t * 4, 26]);
+      return Ghost.buildProfile(samples);
+    }
+    ghostInput.addEventListener('change', function() {
+      if (!ghostInput.checked) { setGhostProfile(null); return; }
+      loadGhostScript().then(function() {
+        setGhostProfile(buildDemoGhostProfile());
+      });
+    });
+
+    setInterval(function() {
+      var it = RowingAnimation._internals;
+      var state = it.fishOn() ? 'présente'
+        : it.fishExit() > 0 ? 'en train d\'être attrapée'
+        : it.fishFade() > 0 ? 'en train de fuir'
+        : 'absente';
+      readout.textContent =
+        'état : ' + state + '\n' +
+        'tenue réelle : ' + Math.round(it.fishHold() * 100) + '%\n' +
+        'opacité : ' + it.fishFade().toFixed(2);
+    }, 100);
+  })();
+  </script>
 
 </body>
 </html>

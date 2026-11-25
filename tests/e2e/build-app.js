@@ -142,6 +142,19 @@ function build(apiBaseUrl, outDir, homeUrl, renderMode) {
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(outDir, asset));
   }
 
+  // config.js, for home.html: the history screen is a page of its own,
+  // and it needs the same apiBaseUrl the app was built with - the one
+  // the stub server answers, never production.
+  {
+    let cfg = readUtf8(path.join(ROOT, 'config.js'));
+    if (apiBaseUrl) {
+      const before = cfg;
+      cfg = cfg.replace(/apiBaseUrl:\s*(['"]).*?\1/, `apiBaseUrl: '${apiBaseUrl}'`);
+      if (cfg === before) throw new Error('apiBaseUrl override requested but the pattern was not found in config.js');
+    }
+    fs.writeFileSync(path.join(outDir, 'config.js'), cfg, 'utf8');
+  }
+
   console.log('Built', path.join(outDir, 'app.html'), apiBaseUrl ? `(apiBaseUrl=${apiBaseUrl})` : '',
               renderMode ? `(renderMode=${renderMode})` : '');
 }

@@ -400,84 +400,163 @@ body.with-bar .ftms-overlay { inset: 56px 0 0 0; }
   .ftms-actions { flex-direction: row; max-width: 600px; gap: 8px; }
   .ftms-btn { padding: 10px; font-size: 0.85em; flex: 1; }
 }
-/* ── The game switches ──────────────────────────────────────────────
-   The card that configures the game layer. It has a screen of its
-   own - the one that waits for the first stroke - because the rowing
-   screen belongs to the session: the scene, the measures and the
-   score chip live there, and the rower should not have to look at a
-   card of switches to get to them.                             */
+/* ── The start menu ──────────────────────────────────────────────────────
+   The screen that waits for the first stroke is the app's start menu:
+   the three ways to row, as three big tiles the thumb can hit. The app
+   is landscape-locked, so the tiles sit side by side and fill the
+   width - on a phone held sideways, the choice is a tap, not a read.
+   It has a screen of its own, because the rowing screen belongs to the
+   session: the scene, the measures and the score chip live there, and
+   the rower should not have to look at a card of switches to get to
+   them.                                                          */
 
-#screen-ready { padding: 12px; }
-
-.game-panel {
-  width: min(94%, 430px);
-  box-sizing: border-box;
-  padding: 12px 16px;
-  background: rgba(8, 10, 16, 0.92);
-  border: 1px solid #1e2430;
-  border-radius: 10px;
+#screen-ready {
+  padding: clamp(8px, 2.4vh, 20px) clamp(12px, 3vw, 32px);
+  justify-content: center;
+  overflow-y: auto;
 }
 
-.gi-head { border-bottom: 1px solid #1a202b; padding-bottom: 6px; }
+.game-panel {
+  width: 100%;
+  max-width: 940px;
+  max-height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.4vh, 14px);
+  flex: 1;
+}
+
+.gi-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: clamp(8px, 2vw, 20px);
+  flex-wrap: wrap;
+  border-bottom: 1px solid #1a202b;
+  padding-bottom: clamp(4px, 1vh, 10px);
+}
 .gi-title {
-  font-size: 0.8em;
-  letter-spacing: 0.18em;
+  font-size: clamp(0.85em, 2.6vh, 1.15em);
+  font-weight: bold;
+  letter-spacing: 0.22em;
   color: #00A2E8;
 }
 .gi-sub {
-  font-size: 0.68em;
-  color: #9aa4b2;
-  margin-top: 3px;
-  letter-spacing: 0.02em;
+  font-size: clamp(0.6em, 1.7vh, 0.8em);
+  color: #8b94a3;
+  letter-spacing: 0.04em;
 }
 
-/* Compact on purpose: the app is landscape-locked, and on a phone the
-   whole card has to fit in ~360px of height. */
+/* What the chosen mode is for. It follows the selection, so the menu
+   always says what the rower is about to start - and CARP QUEST's
+   whole point is the koi, so its goal has to be written down. */
+.gi-objective {
+  font-size: clamp(0.62em, 1.9vh, 0.85em);
+  line-height: 1.4;
+  letter-spacing: 0.03em;
+  color: #00A2E8;
+  /* One line's worth of room whatever the mode: the line must not make
+     the tiles jump when the selection changes. */
+  min-height: 1.4em;
+}
+
+/* The three tiles: side by side, and as big as the screen allows. */
 .gi-rows {
-  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(8px, 1.6vw, 18px);
+  flex: 1;
+  min-height: 0;
+  /* The row keeps the height of the tiles and sits in the middle of the
+     screen: the menu is centred, not stretched to the edges. */
+  align-content: center;
+}
+
+.gi-row {
+  --acc: #00A2E8;
+  position: relative;
   display: flex;
   flex-direction: column;
-}
-.gi-row {
-  display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  padding: 5px 0;
-  background: none;
-  border: none;
-  border-bottom: 1px solid #141a23;
+  justify-content: center;
+  gap: clamp(4px, 1vh, 10px);
+  min-height: clamp(130px, 55vh, 230px);
+  padding: clamp(12px, 2.4vh, 22px) clamp(10px, 1.6vw, 20px);
+  background: linear-gradient(180deg, #0d1219 0%, #070a0f 100%);
+  border: 1px solid #1e2430;
+  border-radius: 18px;
   font-family: inherit;
-  text-align: left;
+  color: #fff;
+  text-align: center;
   cursor: pointer;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color .18s ease, box-shadow .18s ease, transform .12s ease;
 }
-.gi-row:last-child { border-bottom: none; }
+
+/* Each mode has its own colour: the calm one, the guided one, the hunt. */
+.gi-justRow { --acc: #35b7e8; }
+.gi-coached { --acc: #9b7cf6; }
+.gi-run     { --acc: #f0a62a; }
+
+.gi-row:active { transform: scale(.985); }
+
+.gi-icon { display: block; color: var(--acc); opacity: .8; }
+.gi-icon svg {
+  display: block;
+  width: clamp(34px, 11vw, 64px);
+  height: clamp(34px, 11vw, 64px);
+}
+.gi-text { display: block; }
 .gi-label {
-  font-size: 0.74em;
+  display: block;
+  font-size: clamp(1em, 4.6vw, 1.6em);
+  font-weight: bold;
   letter-spacing: 0.14em;
-  color: #b9c0cb;
+  color: #e7ebf1;
 }
 .gi-hint {
-  font-size: 0.62em;
-  color: #6b7280;
-  margin-top: 2px;
-  letter-spacing: 0.01em;
+  display: block;
+  margin-top: clamp(3px, 0.7vh, 8px);
+  font-size: clamp(0.66em, 2.6vw, 0.85em);
+  line-height: 1.35;
+  color: #79839a;
+  letter-spacing: 0.02em;
+  max-width: 24ch;
 }
-.gi-row.selected .gi-label { color: #fff; }
-.gi-row.selected .gi-hint { color: #9aa4b2; }
 
 /* The mark: one choice, one dot. */
 .gi-mark {
-  flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
+  position: absolute;
+  top: clamp(8px, 1.4vh, 14px);
+  right: clamp(10px, 1.4vw, 16px);
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   border: 1px solid #2a3240;
   background: #10141b;
 }
-.gi-row.selected .gi-mark {
-  border-color: #00A2E8;
-  background: #00A2E8;
-  box-shadow: 0 0 0 3px rgba(0, 162, 232, 0.18);
+.gi-mark::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 3px;
+  width: 5px;
+  height: 9px;
+  border: solid #05080c;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  opacity: 0;
 }
+
+.gi-row.selected {
+  border-color: var(--acc);
+  background: #0c1219;
+  box-shadow: 0 0 0 1px var(--acc), 0 0 26px -8px var(--acc);
+}
+.gi-row.selected .gi-label { color: #fff; }
+.gi-row.selected .gi-hint { color: #9aa4b2; }
+.gi-row.selected .gi-icon { opacity: 1; }
+.gi-row.selected .gi-mark { border-color: var(--acc); background: var(--acc); }
+.gi-row.selected .gi-mark::after { opacity: 1; }

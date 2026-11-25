@@ -414,6 +414,13 @@ Et sur la grille de bruit, la carpe apparaît sur une rampe tenue **exactement
 quand la poussée en apparaît** — ni plus tôt, ni plus souvent. La carpe n'est
 pas plus maligne que le jeu qui l'appelle.
 
+**Et si on ne pousse jamais ?** On n'attrape pas de carpe, et ce n'est pas un
+échec : c'est **ZEN** qu'il faut. Les deux modes ne demandent pas la même
+chose — CARP QUEST demande un effort au-dessus de sa propre norme, ZEN n'en
+demande aucun. Le tableau ci-dessus n'est donc pas un problème à corriger :
+c'est la définition des deux modes. Un compteur de carpes à zéro ne veut rien
+dire d'autre que « ce rameur rame comme il veut ».
+
 ### Ce qui la garde
 
 Une fois là, elle se **tient** : **quinze secondes** avec la chaîne. Elle n'est
@@ -433,35 +440,49 @@ avec la carpe à zéro, est **exactement** le bonus.
 
 ### Ce qu'on voit
 
-La carpe nage à côté du bateau, un peu en avant, sur la houle. Elle bat de la
-queue — la queue est une onde, pas un drapeau : la pointe voyage plus loin que
-la racine. Et **le rouge warms vers l'or quand la tenue se remplit** : le
-rameur est renseigné sans un mot, dans la langue que la scène parle déjà.
+La carpe nage **sous** le bateau, sur la houle, et la rame du bateau passe
+devant elle. Elle bat de la queue — la queue est une onde, pas un drapeau : la
+pointe voyage plus loin que la racine. Et **le rouge warms vers l'or quand la
+tenue se remplit** : le rameur est renseigné sans un mot, dans la langue que la
+scène parle déjà.
 
 ![la carpe, seule et tenue pleine](images/scene-koi-compare.png)
 
 *À gauche la carpe ; à droite, la tenue pleine : elle prend la lumière.*
-*(régénérée par `node tests/e2e/koi-shot.js` - la vraie page, pas le shader.)*
+*(régénérée par `node tests/e2e/koi-shot.js` - la vraie page.)*
 
-À la différence du fantôme, la carpe n'est **pas** dans le shader. Une
-première version l'y avait mise (SDF unionnées, comme le rameur) ; la forme
-ne se laissait pas dessiner correctement à la main de cette façon-là (la
-nageoire dorsale s'est retrouvée à l'envers deux fois de suite), et rien
-dans ce rendu n'avait vraiment besoin du compositing fin que le shader
-offre (reflet, pluie, teinte de l'heure). Elle est maintenant un second
-`<canvas>` 2D (`koiCanvas`) posé par-dessus le canvas WebGL, dessiné en JS
-ordinaire par `drawKoi()` dans `rowing_display.js` : vrais chemins et
-courbes de Bézier, queue en voile longue qui ondule (le battement et un
+La carpe **est** dans le shader. Elle y a fait deux voyages.
+
+La première fois, en SDF unionnées comme le rameur, la forme ne se laissait
+pas dessiner à la main de cette façon-là (la nageoire dorsale s'est retrouvée
+à l'envers deux fois de suite), et elle est partie sur un second `<canvas>` 2D
+posé par-dessus le canvas WebGL. Ce canvas-là la collait **par-dessus tout** :
+la rame du bateau passait derrière elle. Une carpe sous un bateau ne peut pas
+être devant la rame du bateau — c'était une profondeur fausse, et elle se
+voyait.
+
+Elle est donc revenue dans le fragment shader, mais écrite comme elle avait
+été écrite en 2D : les mêmes nombres, échantillonnés. Le corps est une chaîne
+de cônes arrondis qui suit le même profil que l'ancienne `pathKoiBody`, la
+queue est le même voile long en deux rubans miroirs (le battement et un
 battement d'ourlet secondaire croissent de la racine vers la pointe, pour
-qu'elle pivote contre le corps au lieu de glisser en bloc rigide), taches
-kohaku en dégradés radiaux à bord doux, halo doré qui ne s'allume qu'avec
-la tenue, quelques étincelles une fois la tenue bien avancée. Sa position
-suit exactement le même calcul de centre du bateau (`origin`, `boatCenter`,
-le tangage) que le shader utilisait, convertie en pixels de l'overlay, pour
-qu'elle garde sa station à côté du bateau sans dérive.
+qu'elle pivote contre le corps au lieu de glisser en bloc rigide), les nageoires
+dorsale et pectorale sont les mêmes polygones, les taches kohaku sont les mêmes
+taches à bord doux, l'œil, le halo doré qui ne s'allume qu'avec la tenue et
+les quelques étincelles de la fin sont là aussi. Ce qui change, c'est
+l'endroit : elle est dessinée **avant** la coque et avant la rame, donc la
+rame passe devant elle. La profondeur est vraie par construction, pas par
+chance.
 
-La position suit la largeur de la scène : sur un écran étroit, la carpe nage
-plus près du bateau, sinon elle sort du cadre.
+Sa position suit exactement le même calcul de centre du bateau (`origin`,
+`boatCenter`, le tangage) que le shader utilise, pour qu'elle garde sa station
+sous le bateau sans dérive — et elle nage un cheveu plus bas que le bord de
+la coque, pour que la nageoire dorsale ne soit pas avalée par la coque.
+
+La position ne dépend plus de la largeur de l'écran : le shader corrige le
+rapport de l'image avant de dessiner (une unité de la scène vaut la hauteur
+de l'écran, des deux côtés), donc la carpe garde sa station sous le bateau
+sur un écran étroit comme sur un large.
 
 ### La trace
 
@@ -471,19 +492,26 @@ plus près du bateau, sinon elle sort du cadre.
   par du jour. Pour cela : une colonne (`workouts.koi_landed`) et une RPC
   **additive** (`list_workout_kois`) — le même schéma que le score et le par,
   parce que `list_workouts` ne peut pas changer son type de retour.
-- **Rien d'autre.** Pas de compteur, pas de collection à affichage, pas de
-  message de relance.
+- **Le compteur des carpes pêchées**, sur l'écran d'historique : combien de
+  carpes, en tout. C'est une mémoire, pas une cible — il n'y a pas de « 3/15 »
+  nulle part. Le compteur se compte sur les lignes que `list_workout_kois`
+  renvoie déjà : rien à stocker de plus.
+- **La tenue se voit au HUD.** Un anneau propre à la carpe se remplit à
+  mesure que la chaîne la garde, et il reste **or** quand elle est attrapée :
+  c'est la promesse du mode, visible sans un mot. Une carpe qui replonge
+  emporte son anneau — rien n'est dit de ce qui a été manqué.
 
 ### Ce que la carpe n'est pas
 
 - ❌ **Pas une consigne.** L'app ne dit jamais « accélère ». Ce qui appelle la
   carpe, c'est une poussée au-dessus de sa propre norme — donc relatif, et
   jamais « plus vite » en général.
-- ❌ **Pas une cible.** Personne ne lit « koi 3/15 » nulle part. La carpe se
-  voit dans la scène, et sa tenue se lit dans sa couleur.
+- ❌ **Pas une cible.** Personne ne lit « koi 3/15 » nulle part. Le compteur
+  dit combien on en a attrapé, jamais combien il en faut.
 - ❌ **Pas une punition.** La rater ne coûte rien et ne se dit pas.
-- ❌ **Pas une série.** Une carpe ne s'accumule pas : elle se pêche, et la
-  séance suivante repart de zéro.
+- ❌ **Pas une série.** Une carpe ne s'accumule pas d'une séance à l'autre :
+  elle se pêche, et la séance suivante repart de zéro. Le compteur compte
+  les séances qui ont une carpe, il n'en fait pas une collection.
 - ❌ **Pas une comparaison.** La carpe est à celui qui l'a pêchée, comme le
   score.
 
@@ -494,21 +522,32 @@ plus près du bateau, sinon elle sort du cadre.
 ## Les trois façons de ramer ✅ livré
 
 La couche de jeu est optionnelle, et le coaching aussi. Il y a **trois
-façons de ramer**, choisies sur l'écran qui attend la première rame — celui
-qui dit *ne rame pas avant le départ*, parce qu'une séance part toujours à
-froid.
+façons de ramer**, choisies sur le menu de départ — l'écran qui attend la
+première rame, celui qui dit *ne rame pas avant le départ*, parce qu'une
+séance part toujours à froid. C'est un menu d'app : trois grands boutons
+côte à côte, en paysage, un dessin par mode.
 
-| | **JUST ROW** | **COACHED** | **THE RUN** |
+| | **ZEN** | **GUIDED** | **CARP QUEST** |
 |---|---|---|---|
 | Le coaching (messages, jalons, défis) | | ✓ | |
 | Le score, la chaîne, le par du jour, le fantôme, l'habillage, la carpe | | | ✓ |
 | Le jour qui tourne, la pluie, l'aurore | ✓ | ✓ | ✓ |
 
-- **JUST ROW** — l'ancien mode calme, renommé pour se lire comme un vrai
+- **ZEN** — l'ancien mode calme, renommé pour se lire comme un vrai
   choix : les mesures, l'eau, et rien d'autre.
-- **COACHED** — le coaching parle, et le jeu est éteint. Le mode par
+- **GUIDED** — le coaching parle, et le jeu est éteint. Le mode par
   défaut : le jeu est ce que le rameur allume, pas ce que l'app impose.
-- **THE RUN** — le jeu joue, et ne dit rien.
+- **CARP QUEST** — le mode dont le but est la carpe : pousser l'appelle,
+  la chaîne la garde, et l'attrape se voit (l'anneau du HUD se remplit,
+  puis reste or). Le score, le par du jour et le fantôme restent là,
+  mais c'est la carpe que le mode annonce.
+
+Le menu dit l'objectif de chaque mode au-dessus des tuiles : un mode dont
+le but n'est jamais énoncé est un mode que personne ne joue exprès.
+
+Les noms ont changé, pas les clés : le téléphone retient toujours
+`justRow`, `coached` et `run`, pour qu'un rename ne coûte jamais à un
+rameur le mode qu'il avait choisi.
 
 La voix et le jeu ne coexistent pas : les trois choix sont exclusifs. Le
 jeu ne peut pas être à moitié non plus — les cinq pièces s'allument

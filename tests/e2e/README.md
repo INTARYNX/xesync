@@ -70,10 +70,49 @@ drawn twice, identical in every respect but `u_ghostOn` or but the
 livery's colours, and the pixels are compared. A livery that changes
 nothing is not a livery.
 
+`scenery-ridge-sync.spec.js` pins the village, which the fragment shader
+draws itself (there is no second canvas over the WebGL one any more, and
+no second copy of the crest's formula). It checks that the 2D layer is
+gone, that the real shader compiles, that the land scrolls by depth — the
+far range crawls, the shore drifts, the water runs far ahead of both — and
+that the village keeps the rules it has to keep: it stands on the low
+bands, in the colour of the band it stands on, in one colour per building,
+at a size that follows the distance; the ground cuts it along the crest, so
+it is planted rather than balanced; and the mills turn on the real clock,
+with sails thick enough for the screen to resolve.
+
 `scene-shot.js` is the companion tool: it renders the scene by hand
 (uniforms set explicitly) and saves the "without chain / with chain / with
 the tier-up swell / the ghost / the livery" pictures in `docs/images/`.
 Those are stills of the shader, not screenshots of the running app.
+
+The pictures that need the running app are made by two more scripts:
+`koi-shot.js` (the koi, in the water, under the boat - the real page,
+screenshotted) and `scene-loop.js` (the scene in motion, as an animated
+gif). Both capture the whole page and crop afterwards: a clipped
+screenshot comes out black in a headless browser.
+
+`scene-loop.js` gives the scene a **virtual clock**: the gif plays its
+frames at 7,69 i/s, and each frame has to advance the scene by exactly
+0,13 s, or the motion in the gif is not the motion of the scene. A
+scaled wall clock cannot do that — how long a frame takes depends on
+the machine, and the scene then advances by a different amount on each
+one (by almost nothing at all, in practice: forty frames of the same
+water, and a gif with a single frame in it). So the clock is driven by
+the frames themselves: one step per drawn frame, always. The script
+also prints how far the first and the last frame differ, so a loop
+that stops moving says so instead of quietly shipping.
+
+The koi swims in from the right and is down in the depths when she
+arrives: she needs a second and a half of scene time to get there, so
+the script gives it to her first, in a few big steps, before the
+capture. The gif is written by `gif-encoder.js` — plain Node, no external
+tool, and the same result on every machine: a PNG reader, a median cut
+palette, an ordered dither, an LZW writer, and each frame drawn over the
+one before (the pixels that did not change stay transparent, so a moving
+scene does not carry the whole picture forty times over). The mp4 is
+ffmpeg's, and is skipped when ffmpeg is not installed — the gif is the
+picture the doc shows.
 
 One thing to know if you touch the shader: a WebGL uniform starts at
 zero, and the theme's grade multiplies the whole frame. A draw that

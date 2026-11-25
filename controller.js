@@ -620,9 +620,9 @@ function coachingModeKey() { return 'coachingMode_' + (ui.username || 'guest'); 
 // -- The three ways to row ---------------------------------------------
 //
 // The game layer is optional, and so is the coaching: there are three
-// ways to row (see game_modes.js), chosen on the screen that waits for
-// the first stroke. The choice is a same-device preference - plain
-// localStorage, no server, no migration.
+// ways to row (see game_modes.js), chosen on the start menu - the screen
+// that waits for the first stroke. The choice is a same-device
+// preference - plain localStorage, no server, no migration.
 var gameMode = (typeof GameModes !== 'undefined') ? GameModes.defaultMode() : 'coaching';
 
 function gameModeKey() { return 'xesync.gameMode.' + (ui.username || 'guest'); }
@@ -633,7 +633,7 @@ function loadGameMode() {
     if (raw) { gameMode = GameModes.parse(raw); return; }
   } catch (e) {}
   // A rower who had chosen the calm mode keeps it: the calm mode is
-  // now JUST ROW - the same silence, and no game either.
+  // now ZEN - the same silence, and no game either.
   try {
     if (localStorage.getItem('coachingMode_' + (ui.username || 'guest')) === 'justRow') {
       gameMode = 'justRow';
@@ -682,8 +682,15 @@ function applyGameModes() {
 
   // The koi: the push calls it only when the game is on.
   RunScore.setFishEnabled(runState, m.koi);
-  if (!m.koi && typeof setFish === 'function') {
-    setFish({ present: false, hold: 0, landed: false });
+  if (!m.koi) {
+    if (typeof setFish === 'function') {
+      setFish({ present: false, hold: 0, landed: false });
+    }
+    // And the HUD's ring goes with it: the calm modes have no koi, and
+    // no ring that quietly fills towards one.
+    if (typeof RunView !== 'undefined') {
+      RunView.setFish({ present: false, hold: 0, landed: false });
+    }
   }
 
   // The ghost.
@@ -804,9 +811,16 @@ window.onFtmsTick = function (snapshot) {
     setChainLevel(RunScore.chainLevel(runState));
   }
   // The koi. The game layer says whether it is there and how close it
-  // is to being landed; the scene swims it, and nothing is said.
+  // is to being landed; the scene swims it, and the HUD shows the hold.
+  // The mode's whole point is that koi, so the hold has to be readable:
+  // the ring fills while the chain keeps it, and turns gold when one is
+  // landed.
+  var fishState = RunScore.fishState(runState);
   if (typeof setFish === 'function') {
-    setFish(RunScore.fishState(runState));
+    setFish(fishState);
+  }
+  if (typeof RunView !== 'undefined') {
+    RunView.setFish(fishState);
   }
   if (runEvt && runEvt.type === 'chain_up' && typeof pulseChain === 'function') {
     pulseChain();

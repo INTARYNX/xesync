@@ -16,7 +16,7 @@
 // =====================================================================
 
 const { test, expect } = require('@playwright/test');
-const { boot, connectToReady, startSimulatedSession } = require('./helpers');
+const { boot, connectToReady, connectWithGame, startSimulatedSession } = require('./helpers');
 
 // The label of the chosen row.
 async function selected(page) {
@@ -37,20 +37,54 @@ test.describe('the three ways to row', () => {
     // Three choices, and one of them is the one.
     await expect(page.locator('#game-panel-rows .gi-row')).toHaveCount(3);
     await expect(page.locator('#game-panel-rows .gi-row.selected')).toHaveCount(1);
-    expect(await selected(page)).toBe('COACHED');
+    expect(await selected(page)).toBe('GUIDED');
 
     // And nothing else: the scene and the measures are not on this screen.
     await expect(page.locator('#screen-rowing.active')).toHaveCount(0);
   });
 
-  test('just row is the measures and nothing else', async ({ page }) => {
+  test('the menu is three big buttons, side by side, on a phone sideways', async ({ page }) => {
+    test.setTimeout(40000);
+    // A phone held sideways: the app is landscape-locked, and this is
+    // the screen that is read with a thumb.
+    await page.setViewportSize({ width: 844, height: 390 });
+    await boot(page);
+    await connectToReady(page);
+
+    const tiles = page.locator('#game-panel-rows .gi-row');
+    await expect(tiles).toHaveCount(3);
+
+    const boxes = [];
+    for (let i = 0; i < 3; i++) boxes.push(await tiles.nth(i).boundingBox());
+
+    // Big enough to hit without aiming.
+    for (const b of boxes) {
+      expect(b.height).toBeGreaterThan(100);
+      expect(b.width).toBeGreaterThan(120);
+    }
+
+    // Side by side, on the same line - not stacked.
+    expect(Math.abs(boxes[0].y - boxes[1].y)).toBeLessThan(2);
+    expect(Math.abs(boxes[1].y - boxes[2].y)).toBeLessThan(2);
+    expect(boxes[0].x).toBeLessThan(boxes[1].x);
+    expect(boxes[1].x).toBeLessThan(boxes[2].x);
+
+    // And the whole menu fits on the screen: there is nothing to scroll.
+    const overflow = await page.evaluate(() => {
+      const el = document.getElementById('screen-ready');
+      return el.scrollHeight - el.clientHeight;
+    });
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
+
+  test('zen is the measures and nothing else', async ({ page }) => {
     test.setTimeout(40000);
     await boot(page);
     await connectToReady(page);
 
-    await page.locator('#game-panel-rows .gi-row').first().click();   // JUST ROW
+    await page.locator('#game-panel-rows .gi-row').first().click();   // ZEN
     await page.waitForTimeout(250);
-    expect(await selected(page)).toBe('JUST ROW');
+    expect(await selected(page)).toBe('ZEN');
 
     // The coaching is off.
     expect(await page.evaluate(() => Coaching.getMode())).toBe('justRow');
@@ -62,14 +96,14 @@ test.describe('the three ways to row', () => {
     expect(await page.evaluate(() => window.runState.dailyPar)).toBe(null);
   });
 
-  test('the run is the game, and says nothing', async ({ page }) => {
+  test('carp quest is the game, and says nothing', async ({ page }) => {
     test.setTimeout(40000);
     await boot(page);
     await connectToReady(page);
 
-    await page.locator('#game-panel-rows .gi-row').nth(2).click();   // THE RUN
+    await page.locator('#game-panel-rows .gi-row').nth(2).click();   // CARP QUEST
     await page.waitForTimeout(250);
-    expect(await selected(page)).toBe('THE RUN');
+    expect(await selected(page)).toBe('CARP QUEST');
 
     // The coaching is off...
     expect(await page.evaluate(() => Coaching.getMode())).toBe('justRow');
@@ -82,13 +116,13 @@ test.describe('the three ways to row', () => {
     expect(await page.evaluate(() => !!window.runState.dailyPar)).toBe(true);
   });
 
-  test('coached is the coaching, and the game is off', async ({ page }) => {
+  test('guided is the coaching, and the game is off', async ({ page }) => {
     test.setTimeout(40000);
     await boot(page);
     await connectToReady(page);
 
-    // COACHED is the second row, and it is the one the app starts in.
-    expect(await selected(page)).toBe('COACHED');
+    // GUIDED is the second row, and it is the one the app starts in.
+    expect(await selected(page)).toBe('GUIDED');
 
     await startSimulatedSession(page);
     // The coaching talks...
@@ -107,7 +141,7 @@ test.describe('the three ways to row', () => {
     // The day's index, the same one the scene is given.
     const day = await page.evaluate(() => DailyCourse.forDate(new Date()).dayIndex);
 
-    await page.locator('#game-panel-rows .gi-row').first().click();   // JUST ROW
+    await page.locator('#game-panel-rows .gi-row').first().click();   // ZEN
     await page.waitForTimeout(200);
     await startSimulatedSession(page);
 
@@ -121,7 +155,7 @@ test.describe('the three ways to row', () => {
     await boot(page);
     await connectToReady(page);
 
-    await page.locator('#game-panel-rows .gi-row').nth(2).click();   // THE RUN
+    await page.locator('#game-panel-rows .gi-row').nth(2).click();   // CARP QUEST
     await page.waitForTimeout(250);
     expect(await page.evaluate(() => window.gameMode)).toBe('run');
 
@@ -132,6 +166,81 @@ test.describe('the three ways to row', () => {
     await page.locator('#screen-ready.active').waitFor({ state: 'visible' });
     await page.waitForTimeout(400);
 
-    expect(await selected(page)).toBe('THE RUN');
+    expect(await selected(page)).toBe('CARP QUEST');
+  });
+
+  test('the menu says what each mode is for', async ({ page }) => {
+    test.setTimeout(40000);
+    await boot(page);
+    await connectToReady(page);
+
+    // The line follows the selection: a mode whose goal is never said is
+    // a mode nobody plays on purpose.
+    const objective = page.locator('#game-objective');
+
+    // The default mode first.
+    await expect(objective).toContainText('coach');
+
+    // CARP QUEST says what it is for: the koi, and the chain that keeps
+    // it.
+    await page.locator('#game-panel-rows .gi-row').nth(2).click();
+    await expect(objective).toContainText('koi');
+    await expect(objective).toContainText('chain');
+
+    // And ZEN says its own thing.
+    await page.locator('#game-panel-rows .gi-row').first().click();
+    await expect(objective).toContainText('no score');
+  });
+
+  test('the koi hold is visible in the HUD, and turns gold when it is caught', async ({ page }) => {
+    test.setTimeout(40000);
+    await boot(page);
+    await connectWithGame(page);            // CARP QUEST, session started
+
+    const wrap = page.locator('#run-koi-wrap');
+    const ring = page.locator('#run-koi-ring');
+
+    // No koi alongside: the ring is not there at all.
+    await expect(wrap).toBeHidden();
+
+    // A koi is called: the ring appears and fills with the hold. The
+    // state is the game's own - this test only pins that the HUD draws
+    // it, not what decides it.
+    await page.evaluate(() => {
+      window.runState.fish.present = true;
+      window.runState.fish.landed = false;
+      window.runState.fish.holdSeconds = 7.5;
+    });
+    await expect(wrap).toBeVisible();
+
+    const C = 2 * Math.PI * 26;
+    const offset = Number(await ring.getAttribute('stroke-dashoffset'));
+    const hold = await page.evaluate(() => window.runState.fish.holdSeconds);
+    expect(offset).toBeCloseTo(C * (1 - hold / 15), 0);
+    expect(offset).toBeLessThan(C * 0.75);   // more than a quarter filled
+
+    // Caught: the ring turns gold, and it stays - that is the mark of
+    // the catch for the rest of the session.
+    await page.evaluate(() => {
+      window.runState.fish.present = false;
+      window.runState.fish.landed = true;
+      window.runState.fish.holdSeconds = 15;
+    });
+    await expect(wrap).toHaveClass(/caught/);
+    await expect(wrap).toBeVisible();
+    expect(Number(await ring.getAttribute('stroke-dashoffset'))).toBeCloseTo(0, 0);
+  });
+
+  test('the calm modes have no koi ring in the HUD', async ({ page }) => {
+    test.setTimeout(40000);
+    await boot(page);
+    await connectToReady(page);
+
+    // ZEN: the measures and nothing else - no chip, no ring, no koi.
+    await page.locator('#game-panel-rows .gi-row').first().click();
+    await startSimulatedSession(page);
+
+    await expect(page.locator('#run-hud')).toBeHidden();
+    await expect(page.locator('#run-koi-wrap')).toBeHidden();
   });
 });

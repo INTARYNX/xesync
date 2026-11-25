@@ -30,3 +30,5 @@ node_modules/
 tests/e2e/.build/
 playwright-report/
 test-results/
+# Snapshots the browser tooling drops in the working tree
+.playwright-mcp/

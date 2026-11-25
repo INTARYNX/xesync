@@ -145,22 +145,38 @@ Ce qu'elle fait :
 - Elle vaut **2 000 points × la chaîne** (4 000 à ×2, 8 000 à ×4). Le terrain
   vaut ce qu'il valait avant : la carpe est un **bonus**, jamais une condition.
 
-**Ce qu'on voit.** Elle nage à côté du bateau, sur la houle, et **le rouge
-se réchauffe vers l'or à mesure que la tenue se remplit** : le rameur est renseigné sans
-un mot, dans la langue que la scène parle déjà. Un halo doré et quelques
-étincelles s'allument quand la tenue est assez avancée pour mériter d'être
-annoncée.
+**Et si on ne pousse jamais ?** On n'attrape pas de carpe — et ce n'est pas un
+échec, c'est **ZEN** qu'il faut. Les deux modes ne demandent pas la même chose :
+CARP QUEST demande un effort au-dessus de sa propre norme, ZEN n'en demande
+aucun. Un compteur de carpes à zéro n'est donc pas un manque, c'est la mesure
+d'un rameur qui rame comme il veut — et le mode qui lui va est ailleurs.
+
+**Ce qu'on voit.** Elle nage **sous** le bateau, sur la houle — et la rame du
+bateau passe devant elle — et **le rouge se réchauffe vers l'or à mesure que
+la tenue se remplit** : le rameur est renseigné sans un mot, dans la langue que
+la scène parle déjà. Un halo doré et quelques étincelles s'allument quand la
+tenue est assez avancée pour mériter d'être annoncée.
 
 ![la carpe seule / la tenue pleine](images/scene-koi-compare.png)
 
 *À gauche la carpe ; à droite, la tenue pleine : elle prend la lumière.*
 
-**Ce qui est dit.** Une ligne dans le bilan de fin de séance — `koi landed` — et
-une petite marque rouge sur la carte de séance. Rien d'autre : pas de compteur,
-pas de collection, pas de relance.
+**La tenue se voit aussi au HUD.** Un anneau propre à la carpe se remplit à
+mesure que la chaîne la garde, et il reste **or** quand elle est attrapée :
+c'est la seule chose que le HUD dise, et c'est la promesse du mode. Une
+carpe qui replonge emporte son anneau : rien n'est dit de ce qui a été
+manqué.
+
+**Ce qui est dit.** Une ligne dans le bilan de fin de séance — `koi landed` —
+une petite marque rouge sur la carte de séance, et le **compteur des carpes
+pêchées** sur l'écran d'historique. Le compteur est une mémoire, pas une
+cible : il dit combien on en a attrapé, jamais combien il en faut.
+
+![l'historique et son compteur de carpes](images/history-koi.png)
 
 **Ce qu'elle n'est pas** : ni une consigne, ni une cible (« koi 3/15 » n'existe
-nulle part), ni une punition, ni une série, ni une comparaison.
+nulle part), ni une punition, ni une série — une carpe par séance, la séance
+suivante repart de zéro — ni une comparaison.
 
 ---
 
@@ -251,17 +267,27 @@ Et surtout, **le décor répond** :
   même longueur d'onde — la montagne change de forme, pas de taille — avec une
   inertie d'une trentaine de secondes et un plafond à 75 %. La montagne change
   comme un paysage change au fil d'une matinée, pas comme un interrupteur ;
-- **les repères sont sur la crête** : un village de deux ou trois cottages, un
-  moulin dont les ailes tournent sur l'horloge, un clocher, une tour à dôme.
-  Ils sont posés sur la même ligne de crête que les pins (la math du shader
-  portée en JS), et échantillonnée aux deux bords de leur emprise, pour qu'une
-  maison à pied plat ne se retrouve pas en équilibre sur une seule pointe.
-  Ils sont sur la **crête du milieu**, pas sur celle du premier plan : posés sur
-  la crête la plus rapide du paysage, un village filait deux fois plus vite que
-  les collines qu'il habite, et lisait comme un autocollant qui glisse sur le
-  décor. Au milieu du tableau, ils défilent à la vitesse du paysage (0,22 au
-  lieu de 0,40), et le premier plan garde sa vitesse — c'est le premier plan,
-  et la vitesse est le but du jeu.
+- **le village est sur les collines** : un groupe de cottages, un moulin dont les
+  ailes tournent sur l'horloge, un clocher, une tour à dôme. Il est **peint par le
+  shader lui-même**, dans la même passe que le relief : il n'y a plus de second
+  canvas 2D posé par-dessus le WebGL, et donc plus de copie de la formule de la
+  crête — une seule source de vérité, la crête que le relief peint. Il est
+  réparti sur les **bandes basses** du relief — les pentes qui descendent vers
+  l'eau, pas le sommet — et chaque bande a son propre village, à sa propre
+  taille : plus la pente est proche, plus les maisons sont grandes. Un bâtiment
+  porte **la couleur de la colline sur laquelle il se trouve** (le même mélange
+  des deux couleurs de crête que le shader peint pour cette bande) et **une seule
+  couleur** : murs et toits de la même teinte, sans deux-tons.
+  Il est **planté**, pas posé en équilibre : son mur descend plus bas que sa
+  propre base, et c'est **le sol qui le découpe**, au pixel près, le long de la
+  crête — le bâtiment suit la pente au lieu de tenir sur une pointe ou de
+  flotter au-dessus d'un creux. Les collines plus proches le cachent quand leur
+  ligne monte devant lui : c'est l'ordre de peintre du shader, qui fait la même
+  chose.
+  La hauteur et le défilement sont la même formule : un village reste sur la
+  crête qu'il échantillonne, à la vitesse de cette crête (0,095 à 0,200 selon
+  la bande). L'échantillonner à une autre vitesse le désynchroniserait de la
+  colline sous lui, et ça se voit.
 
 ![collines rondes / pics anguleux](images/scene-peaks.png)
 
@@ -270,12 +296,12 @@ Et surtout, **le décor répond** :
 La scène n'a été regardée qu'en photos fixes jusque-là. Elle tourne maintenant :
 [`tests/e2e/scene-loop.js`](../tests/e2e/scene-loop.js) charge la vraie page,
 laisse tourner la vraie boucle d'animation et saisit l'image composée après
-chaque dessin (le WebGL, puis le décor par-dessus, puis la carpe par-dessus) —
+chaque dessin — le WebGL, qui porte maintenant la carpe **et** le village —
 c'est l'app, en mouvement, pas une reconstitution.
 
 ![la scène qui roule](images/scene-loop.gif)
 
-Trois choses que ces images ont fait corriger :
+Cinq choses que ces images ont fait corriger :
 
 - **le fantôme ramait à l'envers.** Il avait sa propre pose — un torse qui ne
   bougeait pas, une rame qui balayait dans l'autre sens — et passait pour un
@@ -286,42 +312,88 @@ Trois choses que ces images ont fait corriger :
   d'eau et le traqueur les compte depuis la fin de l'appui.
 - **la carpe apparaissait de nulle part.** Elle était déjà à sa station, en
   pleine eau, à l'instant où la chaîne l'appelait. Elle **remonte des
-  profondeurs**, elle **se rapproche du bateau** à mesure que la chaîne est
-  tenue, et elle **plonge** quand la chaîne casse — au lieu de disparaître
-  d'un coup. La capture est quelque chose qu'on regarde se produire. Quand le
-  bateau l'attrape, elle **devient transparente sur place** : embarquée, pas
-  fugitive.
+  profondeurs** à son apparition. La capture est quelque chose qu'on regarde
+  se produire, et elle se joue dans un seul sens : à mesure que la chaîne
+  est tenue, l'écart se referme jusqu'à ce qu'elle arrive **exactement à la
+  position du bateau** — rattrapée veut dire que le bateau l'a vraiment
+  rejointe, pas juste approchée. Elle y **disparaît aussitôt**, avec un
+  éclat des mêmes étincelles dorées que la tenue fait déjà briller. Si la
+  chaîne casse avant, elle n'est pas prise : elle **fuit vers la droite,
+  plus vite que le bateau**, en plongeant - une fuite, pas un effacement.
+  Un bug de signe faisait plonger la remontée et la fuite vers le haut au
+  lieu du bas (`fishDepth` était additionné à sa position au lieu d'être
+  soustrait) - corrigé au passage. Sa taille suit aussi celle du bateau
+  (sa pulsation comprise) plutôt qu'une taille fixe.
 - **les lucioles étaient des lanternes.** Roses, bleues et blanches, avec un
   halo deux fois trop large. Elles sont **jaunes**, et le halo fait la moitié
   de la taille.
+- **la carpe passait devant la rame.** Elle était un second `<canvas>` 2D
+  posé par-dessus le canvas WebGL : une carpe sous un bateau se retrouvait
+  donc *devant* la rame de ce bateau. Elle est revenue dans le fragment
+  shader, dessinée avant la coque et avant la rame — la profondeur est
+  vraie par construction, et le gif la montre.
+- **le fond défilait comme le bateau.** Les huit bandes de collines
+  glissaient à des vitesses trop proches les unes des autres : les
+  montagnes lointaines filaient presque aussi vite que la rive proche, et
+  l'ensemble lisait comme un mur de terrain qui s'enfuit. Chaque bande a
+  maintenant **sa propre vitesse, selon sa distance** : la chaîne
+  lointaine rampe (0,010), la rive dérive (0,040), et l'eau — le plan du
+  bateau, qui n'est pas dans cette liste — file vingt-cinq fois plus vite
+  que la plus proche d'entre elles. Un fond lointain ne se défile pas à la
+  vitesse du bateau qu'il a devant lui, sinon la distance est un mensonge.
+  Et **la montagne a été ralentie d'un facteur dix par rapport à l'eau** :
+  c'est le rapport qui était en cause, pas la vitesse absolue. Chaque
+  bande, les pins et les nuages passent à un dixième de la vitesse
+  qu'ils avaient dans l'app (0,10 → 0,010 pour la chaîne lointaine,
+  0,40 → 0,040 pour la rive, 0,25 → 0,050 pour les nuages). La rive est
+  donc à un quart de la vitesse de l'eau, où elle était à deux cinquièmes.
+- **le bateau lui-même filait à une vitesse de rêve.** Le coefficient de
+  défilement (`FLOW_RATE`) est passé de 0,26 à **0,10** : la surface de
+  l'eau traverse désormais un dixième de l'écran par seconde — le rythme
+  du bateau du rameur lui-même — au lieu d'un quart, ce qui n'est pas
+  de l'eau mais un flou. Mesuré sur le vrai shader, à pleine vitesse :
+  **l'eau à 46 px/s, la rive à 1,8 px/s** (contre 135 et 54 dans l'app
+  d'origine). À 2,2 m/s de rameur : 20 px/s et 0,8 px/s. Le rapport
+  eau/montagne passe de 2,5 contre 1 à **25,6 contre 1**.
 
 ---
 
 ## 9. Les trois façons de ramer
 
 La couche de jeu n'est pas une religion, et le coaching non plus. Il y a
-**trois façons de ramer**, choisies sur l'écran qui attend la première
-rame — celui qui dit *ne rame pas avant le départ*, parce qu'une séance
-part toujours à froid : le score, la chaîne et l'élévation recommencent à
-zéro.
+**trois façons de ramer**, choisies sur le **menu de départ** — l'écran qui
+attend la première rame, celui qui dit *ne rame pas avant le départ*, parce
+qu'une séance part toujours à froid : le score, la chaîne et l'élévation
+recommencent à zéro.
 
-![les trois façons de ramer](images/game-panel.png)
+C'est un menu d'app de rowing, pas un panneau de réglages : l'app est
+verrouillée en paysage et se tient à la main, alors les trois façons de
+ramer sont **trois grands boutons côte à côte**, chacun avec son dessin —
+le lotus pour ZEN, la boussole pour GUIDED, la carpe pour CARP QUEST.
 
-| | **JUST ROW** | **COACHED** | **THE RUN** |
+![le menu de départ](images/game-panel.png)
+
+| | **ZEN** | **GUIDED** | **CARP QUEST** |
 |---|---|---|---|
 | Le coaching (messages, jalons, défis) | | ✓ | |
 | Le score, la chaîne, le par du jour | | | ✓ |
 | Le fantôme, l'habillage, la carpe | | | ✓ |
 | Le jour qui tourne, la pluie, l'aurore | ✓ | ✓ | ✓ |
 
-- **JUST ROW** — les mesures, l'eau, et rien d'autre. La scène reste ce
+- **ZEN** — les mesures, l'eau, et rien d'autre. La scène reste ce
   qu'elle est, les collines restent rondes, la coque porte les couleurs
   d'avant l'habillage. C'est l'ancien mode calme : le même silence, mais
   cette fois il se lit comme un choix et pas comme un réglage.
-- **COACHED** — le coaching parle : messages, jalons, le défi « Sprint
+- **GUIDED** — le coaching parle : messages, jalons, le défi « Sprint
   X m ». Le jeu, lui, est éteint. C'est le mode par défaut.
-- **THE RUN** — le jeu joue, et ne dit rien : la chaîne fait bouger le
-  monde, le score compte, le fantôme est sur l'eau, la carpe vient.
+- **CARP QUEST** — le mode dont le but est la carpe : pousser l'appelle,
+  la chaîne la garde, et l'attrape se voit (l'anneau du HUD se remplit,
+  puis reste or). Le score, le par du jour et le fantôme restent là,
+  mais c'est la carpe que le mode annonce.
+
+**Les clés n'ont pas bougé.** Le téléphone retient toujours `justRow`,
+`coached` et `run` : les noms ont changé, pas ce qui est mémorisé, pour
+qu'un rename ne coûte jamais à un rameur le mode qu'il avait choisi.
 
 **La voix et le jeu ne coexistent pas.** Les trois choix sont exclusifs :
 un rameur qui veut les deux doit en choisir un, et l'app ne demande pas
@@ -378,9 +450,11 @@ Deux couches qui ne se connaissent pas :
 - **Un mode agit sur la règle, pas sur l'affichage** :
   `RunScore.setFishEnabled()`, `Costume.plain()`, et le `runScore` du payload
   sans son score. Éteint, ce n'est pas caché — c'est absent.
-- **La carpe et les repères sont en 2D**, sur leurs propres `<canvas>` posés
-  au-dessus du canvas WebGL : un chemin de Bézier se dessine à la main, une
-  SDF ne se dessine pas. La géométrie du bateau, elle, reste dans le shader.
+- **La carpe est dans le shader**, avec le bateau : elle est dessinée avant
+  la coque et avant la rame, donc elle passe derrière le bateau — ce qui est
+  la vérité de la scène. Les repères du décor, eux, restent en 2D, sur leur
+  propre `<canvas>` : une SDF ne donne pas un clocher. La géométrie du bateau
+  et de la carpe reste dans le shader.
 - **Le serveur n'est jamais réécrit** : chaque nouveau chiffre est une
   **colonne additive** et une **RPC additive** (`run_score`, `daily_par_reached`,
   `koi_landed`), parce que `list_workouts` ne peut pas changer son type de
@@ -393,9 +467,11 @@ Deux couches qui ne se connaissent pas :
 - **Le rendu animé n'a jamais été vu sur un vrai GPU.** Le sandbox de
   développement n'a pas de GPU : le shader est compilé, lié et comparé pixel
   par pixel dans un vrai contexte WebGL (`tests/e2e/shader.spec.js`), et
-  `tests/e2e/scene-loop.js` en tire une animation complète (l'app réelle, au
-  ralenti) — mais sur un vrai GPU, **la première chose à regarder sur le
-  téléphone**. La scène ne s'est jamais vue qu'à 0,6 image par seconde.
+  `tests/e2e/scene-loop.js` en tire une animation complète (l'app réelle, à
+  son propre rythme : chaque image de la boucle avance la scène de 0,13 s,
+  comme sur un téléphone) — mais sur un vrai GPU, **la première chose à
+  regarder sur le téléphone**. La scène ne s'est jamais vue qu'à 0,6 image
+  par seconde.
 - **Le bruit réel du XEBEX est inconnu.** Les constantes sont calibrées sur une
   grille simulée (`dev/sim_session.js`, `dev/calibrate.js`), pas sur une séance
   réelle : elles sont justes *à l'intérieur de la grille*, et une vraie séance

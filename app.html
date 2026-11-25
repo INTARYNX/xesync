@@ -96,19 +96,22 @@
     </div>
   </div>
 
-  <!-- ── READY ─────────────────────────────────────────────── -->
-  <!-- The screen that waits for the first stroke. The session always
-       starts cold - the score, the chain and the lift all begin at
-       zero - so the rower is asked not to row yet. This is also where
-       the game layer is configured: the switches are here, in the
-       game's own vocabulary, and nowhere else. Nothing else is on
-       screen: the scene and the measures wait for the real start. -->
+  <!-- ── START MENU (the screen that waits for the first stroke) ───────────
+       The session always starts cold - the score, the chain and the lift
+       all begin at zero - so the rower is asked not to row yet. This is
+       also where the three ways to row are chosen: three big tiles, side
+       by side, because the app is landscape-locked and used with a
+       thumb. Nothing else is on screen: the scene and the measures wait
+       for the real start. -->
   <div id="screen-ready" class="screen">
     <div id="game-panel" class="game-panel">
       <div class="gi-head">
-        <div class="gi-title">READY TO ROW</div>
+        <div class="gi-title">CHOOSE YOUR MODE</div>
         <div class="gi-sub">don't row yet - the session starts cold</div>
       </div>
+      <!-- What the chosen mode is for. It follows the selection: a mode
+           whose goal is never said is a mode nobody plays on purpose. -->
+      <div id="game-objective" class="gi-objective"></div>
       <div id="game-panel-rows" class="gi-rows"></div>
     </div>
   </div>

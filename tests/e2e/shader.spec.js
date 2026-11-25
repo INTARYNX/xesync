@@ -579,8 +579,7 @@ test('the livery changes what the scene looks like', async ({ page }) => {
   expect(diff.biome.maxDelta).toBeGreaterThan(20);
 });
 
-// The koi used to live here: it was drawn by this same fragment shader,
-// so its uniforms and its pixels were tested alongside the chain and the
-// livery. It is now a plain 2D canvas overlay (koiCanvas) instead - see
-// koi.spec.js, which tests that canvas directly rather than GLSL
-// uniforms this file has no reason to know about any more.
+// The koi lives here too: she is drawn by this same fragment shader, just
+// before the boat and its oar, so the depth is right by construction. Her
+// uniforms and her pixels are tested in koi.spec.js, which compiles the
+// same GLSL and reads her back.
