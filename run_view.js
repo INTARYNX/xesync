@@ -9,6 +9,11 @@
 // number, a ring that fills as the chain grows, and nothing else. No
 // message, no banner, no celebration - the game is seen, not heard.
 //
+// One exception, and it is the point of the mode: the koi. The hold is
+// a ring of its own that fills while the chain keeps a koi alongside,
+// and it turns gold when one is landed. Still no words - a shape and a
+// colour, like the rest of the HUD.
+//
 // The chip is hidden in the calm mode (Coaching 'justRow'), because that
 // mode promises a screen with nothing but the measures.
 // =====================================================================
@@ -31,6 +36,11 @@ var RunView = (function () {
   var dailyCourse = null;
   var hidden = false;
 
+  // The koi's own ring. Same geometry as the chain's, so the two read as
+  // the same family of shapes.
+  var koiWrapEl = null;
+  var koiRingEl = null;
+
   function el(id) { return document.getElementById(id); }
 
   // Called once, when the rowing screen is entered.
@@ -43,9 +53,15 @@ var RunView = (function () {
     liftEl = el('run-lift-fill');
     parEl = el('run-chain-par');
     pushDotsEl = el('run-push-dots');
+    koiWrapEl = el('run-koi-wrap');
+    koiRingEl = el('run-koi-ring');
     if (ringEl) {
       ringEl.setAttribute('stroke-dasharray', RING_C);
       ringEl.setAttribute('stroke-dashoffset', RING_C);
+    }
+    if (koiRingEl) {
+      koiRingEl.setAttribute('stroke-dasharray', RING_C);
+      koiRingEl.setAttribute('stroke-dashoffset', RING_C);
     }
   }
 
@@ -106,6 +122,31 @@ var RunView = (function () {
     return String(Math.round(n));
   }
 
+  // The koi, as the game layer sees it: is it there, how close is it to
+  // being landed, and has one been landed. The view draws it - a ring
+  // that fills with the hold, the fish in the middle, and gold once one
+  // is caught. It stays on screen after the catch: that gold ring is the
+  // mode's whole point, and it says so for the rest of the session.
+  //
+  // A koi that dived leaves nothing behind: the ring goes with it, and
+  // the game never says what was missed.
+  function setFish(st) {
+    if (!root) mount();
+    if (!koiWrapEl) return;
+    var fish = st || {};
+    var present = !!fish.present;
+    var landed = !!fish.landed;
+    var hold = fish.hold;
+    if (typeof hold !== 'number' || !isFinite(hold)) hold = 0;
+    hold = Math.max(0, Math.min(1, hold));
+
+    koiWrapEl.classList.toggle('on', present || landed);
+    koiWrapEl.classList.toggle('caught', landed);
+    if (koiRingEl) {
+      koiRingEl.setAttribute('stroke-dashoffset', String(RING_C * (1 - hold)));
+    }
+  }
+
   // `state` is the run state from run_score.js.
   function render(state) {
     if (!root) mount();
@@ -160,6 +201,13 @@ var RunView = (function () {
     for (var i = 0; i < pushDots.length; i++) {
       pushDots[i].classList.remove('lit');
     }
+    // A new session is a new run, and the water forgets: no koi, no
+    // hold, nothing caught yet.
+    if (koiWrapEl) {
+      koiWrapEl.classList.remove('on');
+      koiWrapEl.classList.remove('caught');
+    }
+    if (koiRingEl) koiRingEl.setAttribute('stroke-dashoffset', String(RING_C));
   }
 
   // The maximum multiplier the chain can reach, and the lift that counts
@@ -174,6 +222,7 @@ var RunView = (function () {
     reset: reset,
     setVisible: setVisible,
     setDailyCourse: setDailyCourse,
+    setFish: setFish,
     MAX_MULTIPLIER_REACHED: MAX_MULTIPLIER_REACHED,
     LIFT_FULL_SCALE: LIFT_FULL_SCALE
   };

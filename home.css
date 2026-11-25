@@ -87,6 +87,24 @@ body.rowing-dashboard {
 
 .summary-stats small { color: #666; font-size: 0.8em; letter-spacing: 0.03em; }
 
+/* The koi caught: the number, and the fish that is the reason for it.
+   Red-orange like the koi itself, like the mark on the session card. */
+.summary-koi {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 1.5em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-koi svg {
+  width: 20px;
+  height: 20px;
+  color: #ff8a5c;
+}
+
 .dashboard-container {
   display: flex;
   flex-wrap: wrap;

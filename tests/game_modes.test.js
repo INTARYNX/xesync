@@ -27,22 +27,39 @@ test('there are three ways to row', () => {
   for (const m of GameModes.MODES) {
     assert.ok(m.label && m.label.length > 0, m.key + ' needs a label');
     assert.ok(m.hint && m.hint.length > 0, m.key + ' needs a hint');
+    assert.ok(m.icon && m.icon.length > 0, m.key + ' needs an icon');
+    assert.ok(m.objective && m.objective.length > 0, m.key + ' needs an objective');
   }
 });
 
-test('just row is the measures and nothing else', () => {
+test('the three ways to row are called ZEN, GUIDED and CARP QUEST', () => {
+  assert.deepEqual(
+    GameModes.MODES.map((m) => m.label),
+    ['ZEN', 'GUIDED', 'CARP QUEST']
+  );
+});
+
+test('carp quest says that the koi is the point of the mode', () => {
+  // The mode is called Carp Quest: its objective has to say the koi, or
+  // the name promises something the mode never tells the rower about.
+  const m = GameModes.find('run');
+  assert.match(m.objective, /koi/i);
+  assert.match(m.objective, /chain/i);
+});
+
+test('zen is the measures and nothing else', () => {
   const f = GameModes.features('justRow');
   assert.equal(f.coaching, false);
   for (const k of GAME) assert.equal(f[k], false, k + ' is off');
 });
 
-test('coached is the coaching, and the game is off', () => {
+test('guided is the coaching, and the game is off', () => {
   const f = GameModes.features('coached');
   assert.equal(f.coaching, true);
   for (const k of GAME) assert.equal(f[k], false, k + ' is off');
 });
 
-test('the run is the game, and says nothing', () => {
+test('carp quest is the game, and says nothing', () => {
   const f = GameModes.features('run');
   assert.equal(f.coaching, false);
   for (const k of GAME) assert.equal(f[k], true, k + ' is on');
@@ -64,7 +81,7 @@ test('the default is the coaching, and the game is off', () => {
 });
 
 test('a mode that is not one of the three is not a mode', () => {
-  for (const bad of ['', 'nope', 'JUST ROW', null, undefined, 42, {}]) {
+  for (const bad of ['', 'nope', 'ZEN', 'CARP QUEST', null, undefined, 42, {}]) {
     assert.equal(GameModes.parse(bad), 'coached');
     assert.equal(GameModes.serialize(bad), 'coached');
   }

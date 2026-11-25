@@ -14,11 +14,11 @@
 // docs/GAMIFICATION.md was made - the uniforms are set by hand, so these
 // are stills of the shader, not screenshots of the running app.
 //
-// The koi is NOT drawn here any more: it moved off the shader onto its own
-// 2D canvas overlay (koiCanvas, drawn by rowing_display.js's drawKoi()).
-// For koi stills, run tests/e2e/koi-shot.js instead - it screenshots the
-// real page (koiCanvas composited over the WebGL one), since there is no
-// offscreen GLSL to draw the koi with any more.
+// The koi is drawn by the same fragment shader, before the boat and its
+// oar - so she stays behind the oar, which is what the scene looks like.
+// She is off in these stills (u_koiOn = 0, set below): for koi stills,
+// run tests/e2e/koi-shot.js instead - it screenshots the real page, with
+// the real uniforms the scene sends her.
 //
 //   node tests/e2e/scene-shot.js
 //
@@ -160,6 +160,9 @@ const SHOTS = [
       gl.uniform1f(u('u_treeDensity'), 0.30);
       gl.uniform3f(u('u_tree'), bm.tree[0], bm.tree[1], bm.tree[2]);
       gl.uniform1f(u('u_treeDensity'), typeof bm.density === 'number' ? bm.density : 0.30);
+      // The koi is in the shader too, but she is not in these stills:
+      // she would swim through the shot's framing.
+      gl.uniform1f(u('u_koiOn'), 0);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
       return canvas.toDataURL('image/png');
     }

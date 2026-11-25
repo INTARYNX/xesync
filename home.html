@@ -424,7 +424,7 @@
              + '</svg>';
       }
 
-      function renderSummary(rows) {
+      function renderSummary(rows, koiCount) {
         var now = new Date();
         var startOfWeek = new Date(now);
         startOfWeek.setHours(0,0,0,0);
@@ -493,6 +493,26 @@
             + '<div class="summary-stats">' + lines + '</div></div>';
         }
 
+        // The koi caught, all of them. The mode is called Carp Quest, and
+        // the quest leaves a mark: this is how many koi the rower has
+        // landed. A memory, not a target - there is no "3/15" anywhere,
+        // and a koi that was missed is not counted either.
+        //
+        // koiCount is null when the server could not answer: then the
+        // block is simply not there. Zero is a real answer, and it is
+        // shown - "0 koi caught" is the state of a quest not started.
+        function koiBlock(count) {
+          if (count === null || count === undefined) return '';
+          return '<div class="summary-block">'
+            + '<div class="summary-label">Koi caught</div>'
+            + '<div class="summary-stats"><span class="summary-koi">' + count
+            + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"'
+            + ' stroke-linecap="round" stroke-linejoin="round">'
+            + '<path d="M2.4 12c3.7-4.5 11.8-4.5 15.5 0-3.7 4.5-11.8 4.5-15.5 0z"/>'
+            + '<path d="M17.9 12l3.7-3.4v6.8L17.9 12z"/>'
+            + '</svg></span></div></div>';
+        }
+
         function encouragement(week) {
           if (week.count === 0) return 'Ready when you are.';
           if (week.count === 1) return 'Nice start to the week.';
@@ -507,6 +527,7 @@
           + block('This month', buckets.month)
           + block('This year',  buckets.year)
           + bestsBlock()
+          + koiBlock(koiCount)
           + '</div>';
       }
 
@@ -535,7 +556,6 @@
             return;
           }
           setStatus('');
-          renderSummary(rows);
           // The run scores are a separate, optional call: a workout saved
           // before the game layer simply has none. If that call fails the
           // cards still render - the score is an extra, not a
@@ -548,23 +568,32 @@
               return post('/rpc/list_workout_daily_pars', { token: hToken })
                 .then(function (pars) {
                   // The koi is a fourth: a workout saved before the koi
-                  // existed simply has none.
+                  // existed simply has none. A failed call is null, not
+                  // an empty list: "no koi caught" is an answer, "we could
+                  // not ask" is not, and the two must not look alike.
                   return post('/rpc/list_workout_kois', { token: hToken })
                     .then(function (kois) {
                       return { rows: rows, scores: scores, pars: pars, kois: kois };
                     })
                     .catch(function () {
-                      return { rows: rows, scores: scores, pars: pars, kois: [] };
+                      return { rows: rows, scores: scores, pars: pars, kois: null };
                     });
                 })
                 .catch(function () {
-                  return { rows: rows, scores: scores, pars: [], kois: [] };
+                  return { rows: rows, scores: scores, pars: [], kois: null };
                 });
             })
-            .catch(function () { return { rows: rows, scores: [], pars: [], kois: [] }; });
+            .catch(function () { return { rows: rows, scores: [], pars: [], kois: null }; });
         })
         .then(function (both) {
           if (!both) return;
+          // The summary needs the koi count, so it is drawn here, once
+          // every optional call has answered.
+          var koiCount = null;
+          if (Array.isArray(both.kois)) {
+            koiCount = both.kois.filter(function (k) { return k.koi_landed === true; }).length;
+          }
+          renderSummary(both.rows, koiCount);
           var byId = {};
           (both.scores || []).forEach(function (s) { byId[s.workout_id] = s.run_score; });
           var byPar = {};
