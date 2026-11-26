@@ -56,11 +56,29 @@ var RowingAnimation = (function() {
     // How far ahead of the boat it swims, in scene units - under the
     // boat, not beside it.
     var FISH_X = 0.02;
+    // The scene's water line, and the boat's own lift above the middle
+    // of it. These are the same two numbers as the shader's (see
+    // rowing_display.html's "float horizon" and its "vec2 origin") -
+    // kept identical on both sides, or the koi would swim away from the
+    // boat.
+    //
+    // The line was raised from 0.50 to 0.60 because the score HUD sits
+    // at the bottom of the screen, in the middle, and the boat and the
+    // koi were in the chip's way on a phone held sideways (844x390):
+    // the chip's top edge is 78px from the bottom of the canvas, and
+    // the koi swims 0.085 below the boat's own line - 7px above the
+    // chip, and gone behind it while she surfaced. The boat's line is
+    // now 0.405, and the koi swims under it, in the clear.
+    var HORIZON = 0.60;
+    var BOAT_LIFT = 0.105;
     // How close it comes when it is being caught: zero, the boat's own
     // position - caught means the boat has actually reached it.
     var FISH_CATCH_X = 0;
-    // How deep it starts, below its station, when it surfaces.
-    var FISH_RISE_DEPTH = 0.11;
+    // How deep it starts, below its station, when it surfaces. It has
+    // to stay shallow enough that she is still clear of the score HUD
+    // while she comes up - the water she rises through is the water
+    // the chip sits over (on a phone held sideways, 844x390).
+    var FISH_RISE_DEPTH = 0.07;
     // How long the catch's vanish takes - quick, not lingered over.
     var FISH_EXIT_S = 0.5;
     // How fast it flees to the right, past the boat's own pace, when
@@ -137,10 +155,11 @@ var RowingAnimation = (function() {
         var idle = 1 - smoothstep01(0, 8, currentSpm);
         var bob = Math.sin(2 * Math.PI * timeWrapped / 300 * 60) *
                   0.0035 * uScaleNow * lerp(0.5, 1.0, idle);
-        // BOAT_LIFT (0.05) matches the shader's own origin exactly
-        // (rowing_display.html's "vec2 origin" - kept identical on both
-        // sides, or the koi would swim away from the boat).
-        var originY = 0.5 * 0.5 + 0.05 + bob;
+        // HORIZON and BOAT_LIFT match the shader's own numbers exactly
+        // (rowing_display.html's "float horizon" and its "vec2 origin" -
+        // kept identical on both sides, or the koi would swim away from
+        // the boat).
+        var originY = HORIZON * 0.5 + BOAT_LIFT + bob;
         var boatCenterY = originY + 0.012 * uScaleNow;
         var swim = timeWrapped * 2.2;
         var hold = clamp01(fishHold);
@@ -1087,6 +1106,13 @@ var RowingAnimation = (function() {
                 fishOn = 0; fishExit = 0; fishDive = 0; fishLandedSeen = false;
             },
             FISH_X: FISH_X,
+            // The scene's own geometry: the water's line, the boat's
+            // lift on it, and how deep the koi starts when she
+            // surfaces. The tests use them to check that she swims in
+            // the clear - see tests/e2e/koi.spec.js.
+            HORIZON: HORIZON,
+            BOAT_LIFT: BOAT_LIFT,
+            FISH_RISE_DEPTH: FISH_RISE_DEPTH,
             costume: function () { return costume; },
             costumeKey: function () { return costumeKey; },
             liverySweep: function () { return liverySweep; },
