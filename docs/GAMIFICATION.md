@@ -484,6 +484,27 @@ rapport de l'image avant de dessiner (une unité de la scène vaut la hauteur
 de l'écran, des deux côtés), donc la carpe garde sa station sous le bateau
 sur un écran étroit comme sur un large.
 
+### La ligne d'eau, et le HUD
+
+Le HUD de score est en bas de l'écran, **au milieu** — et le bateau est au
+milieu aussi. Sur un téléphone tenu en paysage (844×390, une vraie taille de
+téléphone), la pastille de score monte à 78 px du bas du canvas : la carpe,
+qui nage sous la coque, passait à 7 px de son bord supérieur, et disparaissait
+derrière elle pendant qu'elle remontait des profondeurs. Le HUD cachait
+précisément ce que le mode CARP QUEST est censé montrer.
+
+La correction est faite **sur la ligne d'eau**, pas sur la carpe : la ligne
+monte de 0.50 à 0.60 de la hauteur de l'écran, et la ligne du bateau avec
+elle (`HORIZON` et `BOAT_LIFT`, les mêmes deux nombres des deux côtés — le
+shader les place, `rowing_display.js` s'en sert pour la carpe ; s'ils
+divergaient, elle nagerait ailleurs que sous le bateau). La carpe remonte
+aussi moins loin des profondeurs (`FISH_RISE_DEPTH`), pour qu'elle reste
+visible pendant toute sa remontée.
+
+Mesuré à 844×390, avec le HUD réel : la carpe est à **47 px** au-dessus de
+la pastille une fois en station, et à **35 px** pendant sa remontée. Avant,
+c'était 7 px — et −43 px, c'est-à-dire cachée.
+
 ### La trace
 
 - **Le bilan de fin de séance** dit « koi landed », une fois, dans le vocabulaire

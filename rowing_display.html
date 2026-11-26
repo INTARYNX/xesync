@@ -434,7 +434,16 @@ const float TAU = 6.2831853;
     #define VILLAGE_FREQ 3.2
     // How many of those slots carry a village at all: the rest are open
     // ground, and a village with gaps in it is a village.
-    #define VILLAGE_DENSITY 0.72
+    #define VILLAGE_DENSITY 0.55
+    // How many slots one district covers: the stretch of slope that is
+    // inhabited at all, or not at all.
+    //
+    // Without it, every slot is a coin toss and the shore is sprinkled
+    // with hamlets forever - you are always passing a village, and it
+    // never means anything. A district says that a slope is lived on
+    // for a while, and then is empty country for a while, and the rower
+    // sees both: the village is an event, not a texture.
+    #define VILLAGE_DISTRICT 3.0
     // The softness of an edge, in frame units: a roof line is a line,
     // not a staircase.
     #define VILLAGE_SOFT 0.035
@@ -450,17 +459,71 @@ const float TAU = 6.2831853;
     // The wall goes up past the roof's own foot, and the roof sits on
     // top of the wall: the two shapes overlap, so the line where they
     // meet is covered by one of them and never shows as a gap.
-    float villageHouse(vec2 p) {
-        float wallHW = 0.38;
-        float wallH = 0.50;
-        float eaveHW = 0.50;
-        float apex = 0.90;
+    //
+    // It comes in three sizes. At this distance the roof's pitch and
+    // the width of the wall are the only things an eye can read, so
+    // they are what varies: the same house, built a little wider or a
+    // little taller, is not the same house.
+    float villageHouse(vec2 p, float variant) {
+        float wallHW = mix(0.32, 0.42, variant);
+        float wallH = mix(0.44, 0.54, variant);
+        float eaveHW = wallHW + 0.12;
+        float apex = wallH + mix(0.30, 0.44, variant);
         float wall = softEdge(wallHW - abs(p.x), VILLAGE_SOFT) *
                      softEdge(wallH + 0.06 - p.y, VILLAGE_SOFT);
         float roofHW = eaveHW * (apex - p.y) / (apex - wallH);
         float roof = softEdge(roofHW - abs(p.x), VILLAGE_SOFT) *
                      softEdge(p.y - wallH, VILLAGE_SOFT) *
                      softEdge(apex - p.y, VILLAGE_SOFT);
+        return max(wall, roof);
+    }
+
+    // A barn: long and low, under a shallow gable. A cottage is steep
+    // and narrow; a barn is the same roof, flatter and twice as wide.
+    // Two roofs are not the same roof, and a village needs both.
+    float villageBarn(vec2 p) {
+        float wallHW = 0.46;
+        float wallH = 0.26;
+        float eaveHW = 0.50;
+        float apex = 0.50;
+        float wall = softEdge(wallHW - abs(p.x), VILLAGE_SOFT) *
+                     softEdge(wallH + 0.06 - p.y, VILLAGE_SOFT);
+        float roofHW = eaveHW * (apex - p.y) / (apex - wallH);
+        float roof = softEdge(roofHW - abs(p.x), VILLAGE_SOFT) *
+                     softEdge(p.y - wallH, VILLAGE_SOFT) *
+                     softEdge(apex - p.y, VILLAGE_SOFT);
+        return max(wall, roof);
+    }
+
+    // A haystack: a dome, round at the foot. At this size it reads as
+    // one round mark where a house reads as two straight ones - that is
+    // the whole difference, and it is enough to tell a farm from a
+    // village.
+    float villageHaystack(vec2 p) {
+        float r = 0.40;
+        float h = 0.46;
+        float k = clamp(p.y / h, 0.0, 1.0);
+        float hw = r * sqrt(max(0.0, 1.0 - k * k));
+        return softEdge(hw - abs(p.x), VILLAGE_SOFT) *
+               softEdge(h - p.y, VILLAGE_SOFT);
+    }
+
+    // A shed: one slope, not two. The roof leans one way only, so its
+    // ridge is a line and not a point - the cheapest roof there is, and
+    // the one that reads as another building from across the water.
+    float villageShed(vec2 p) {
+        float wallHW = 0.32;
+        float wallH = 0.28;
+        float eaveHW = 0.38;
+        float apex = 0.50;
+        float wall = softEdge(wallHW - abs(p.x), VILLAGE_SOFT) *
+                     softEdge(wallH + 0.06 - p.y, VILLAGE_SOFT);
+        // The high side of the roof is one end of the shed.
+        float t = clamp((p.x + wallHW) / (2.0 * wallHW), 0.0, 1.0);
+        float roofY = mix(apex, wallH, t);
+        float roof = softEdge(eaveHW - abs(p.x), VILLAGE_SOFT) *
+                     softEdge(p.y - wallH, VILLAGE_SOFT) *
+                     softEdge(roofY - p.y, VILLAGE_SOFT);
         return max(wall, roof);
     }
 
@@ -529,8 +592,11 @@ const float TAU = 6.2831853;
     // the slot is one band's own scroll space - so a village scrolls at
     // the pace of the slope it stands on, and a village on a far slope
     // passes more slowly than one on a near slope.
+    //
+    // `density` is the band's own share of inhabited country: how much
+    // of its length carries a village at all.
     float villageAt(Band b, float scrolled, float px, float py, float crestY,
-                    float scale, float windAngle, float aspect) {
+                    float scale, float density, float windAngle, float aspect) {
         // The band can only carry buildings between its highest and its
         // lowest crest: everything else is sky or plain hillside.
         float high = b.baseY + 1.35 * b.amp * b.agitation;
@@ -547,26 +613,60 @@ const float TAU = 6.2831853;
         float bandSalt = floor(b.baseY * 997.0);
         float slotIdx = floor(slot);
         float slotId = slotIdx + bandSalt;
+        // The district comes first: this stretch of the slope is lived
+        // on, or it is empty country. A district covers several slots,
+        // so the answer lasts long enough to be seen - and to be missed
+        // when it is over.
+        float district = floor(slot / VILLAGE_DISTRICT);
+        float districtId = district + bandSalt * 17.0;
+        if (hash(vec2(districtId, 1201.0)) > density) return 0.0;
+        // And the slot has the last word: inside a district, not every
+        // place is built on. A village with gaps in it is a village.
         if (hash(vec2(slotId, 501.0)) > VILLAGE_DENSITY) return 0.0;
 
-        float n = 2.0 + step(0.55, hash(vec2(slotId, 91.0)));
+        // How many buildings, and what kind of place this is.
+        //
+        // The landmark of a hamlet is rare: one in five has a church,
+        // one in eight a mill, one in twelve a tower. The rest are
+        // houses, barns and haystacks - the furniture of a slope. (The
+        // old roll made every building its own lottery, and a hamlet of
+        // two came out with a church in it half the time.)
+        float size = hash(vec2(slotId, 91.0));
+        float n = 1.0 + step(0.22, size) + step(0.52, size) + step(0.86, size);
+        float character = hash(vec2(slotId, 3300.0));
+        float landmark = -1.0;
+        if (character > 0.80) landmark = 2.0;        // a church
+        else if (character > 0.72) landmark = 1.0;   // a mill
+        else if (character > 0.66) landmark = 3.0;   // a tower
+        // Which of the buildings is the landmark.
+        float landmarkSlot = floor(hash(vec2(slotId, 5500.0)) * n);
+        // How close together they stand: a hamlet is a gathering, but a
+        // farm is a scatter - one building a little apart from the rest.
+        float spread = mix(0.30, 0.52, hash(vec2(slotId, 4400.0)));
         float cover = 0.0;
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             float fi = float(i);
             if (fi >= n) break;
             float salt = fi * 31.0 + 7.0;
             // Where along the slot this building stands: shoulder to
             // shoulder, not scattered - a hamlet is a gathering.
-            float off = (fi - (n - 1.0) * 0.5) * 0.30 +
-                        (hash(vec2(slotId, 200.0 + salt)) - 0.5) * 0.06;
+            float off = (fi - (n - 1.0) * 0.5) * spread +
+                        (hash(vec2(slotId, 200.0 + salt)) - 0.5) * 0.08;
             float bx = (slotIdx + 0.5 + off) / VILLAGE_FREQ;
-            // Which building it is. A mill is rarer than a house: it is
-            // the landmark of the slope, not the furniture of it.
+            // Which building it is.
             float roll = hash(vec2(slotId, 777.0 + salt));
-            float kind = roll < 0.44 ? 0.0 :
-                         (roll < 0.60 ? 1.0 : (roll < 0.82 ? 2.0 : 3.0));
+            float kind = fi == landmarkSlot ? landmark : -1.0;
+            if (kind < 0.0) {
+                // The furniture: mostly houses, sometimes a barn, a
+                // haystack, a shed.
+                kind = roll < 0.60 ? 0.0 :
+                       (roll < 0.82 ? 4.0 :
+                       (roll < 0.93 ? 5.0 : 6.0));
+            }
             float bw = kind < 0.5 ? 0.026 :
-                       (kind < 1.5 ? 0.030 : (kind < 2.5 ? 0.032 : 0.020));
+                       (kind < 1.5 ? 0.030 : (kind < 2.5 ? 0.032 :
+                       (kind < 3.5 ? 0.020 : (kind < 4.5 ? 0.038 :
+                       (kind < 5.5 ? 0.018 : 0.022)))));
             bw *= scale * (0.75 + 0.50 * hash(vec2(slotId, 913.0 + salt)));
             float lx = (scrolled - bx) / bw;
             if (abs(lx) > 0.85) continue;
@@ -575,15 +675,21 @@ const float TAU = 6.2831853;
             vec2 p = vec2(lx, (py - base) / (bw * aspect));
             float solid = 0.0;
             if (kind < 0.5) {
-                solid = villageHouse(p);
+                solid = villageHouse(p, hash(vec2(slotId, 6100.0 + salt)));
             } else if (kind < 1.5) {
                 solid = villageWindmill(p, windAngle +
                               hash(vec2(slotId, 37.0 + salt)) * TAU);
             } else if (kind < 2.5) {
                 solid = villageChurch(p,
                               hash(vec2(slotId, 201.0 + salt)) > 0.5 ? 1.0 : -1.0);
-            } else {
+            } else if (kind < 3.5) {
                 solid = villageTower(p);
+            } else if (kind < 4.5) {
+                solid = villageBarn(p);
+            } else if (kind < 5.5) {
+                solid = villageHaystack(p);
+            } else {
+                solid = villageShed(p);
             }
             if (solid <= 0.0) continue;
             // The ground cuts the building: none of it shows below the
@@ -695,7 +801,22 @@ const float TAU = 6.2831853;
       // brighter, so a good run looks like a good run.
       float chainFactor = clamp(u_chain, 0.0, 1.0);
       float traceFactor = clamp(speedFactor + chainFactor * 0.45, 0.0, 1.0);
-      float horizon = 0.5;
+      // The water's line - where the water ends and the land begins.
+      //
+      // It used to be the middle of the screen. It is higher now,
+      // because the score HUD (#run-hud, "bottom: 2vh" in
+      // rowing_display.css) sits at the bottom of the screen, in the
+      // middle, and the boat and the koi were in its way: on a phone
+      // held sideways - 844x390, a real phone's landscape size - the
+      // chip's top edge is 78px from the bottom of the canvas, and the
+      // koi swims below the boat, so she was 7px above the chip and
+      // gone behind it while she surfaced.
+      //
+      // The line and the boat's own lift move together, so the boat
+      // keeps its place in the water: see "vec2 origin" below, and
+      // rowing_display.js's HORIZON and BOAT_LIFT, which are the same
+      // two numbers (the koi's own position is computed there).
+      float horizon = 0.60;
       float flow = u_flow;
       vec2 P = vec2(u, y);
       float aspect = u_aspect;
@@ -902,7 +1023,13 @@ const float TAU = 6.2831853;
         // painted with the band it stands on, in the band's own colour,
         // and the bands painted after it hide it when they come up in
         // front - which is how a village behind a hill is hidden.
-        #define LAYER(BASE, AMP, FREQ, PHASE, DEPTH, SPD, VILL) \
+        //
+        // VILLD is the band's own share of inhabited country: how much
+        // of its length carries a village at all, the rest being empty
+        // slope. Each slope has its own - a shore where everything is
+        // built on is not a shore, and two slopes that are always in
+        // step are one slope, not two.
+        #define LAYER(BASE, AMP, FREQ, PHASE, DEPTH, SPD, VILL, VILLD) \
         { \
           Band band; \
           band.baseY = horizon + BASE; \
@@ -924,7 +1051,7 @@ const float TAU = 6.2831853;
             col = mix(col, layerCol, 1.0); \
           } \
           if (VILL > 0.0) { \
-            float vcover = villageAt(band, scrolled, u, y, lineY, VILL, windAngle, aspect); \
+            float vcover = villageAt(band, scrolled, u, y, lineY, VILL, VILLD, windAngle, aspect); \
             if (vcover > 0.002) { \
               vec3 villageCol = topC + vec3(1.0, 0.95, 0.85) * worldSweep * 0.20; \
               villageCol = mix(villageCol, villageCol * vec3(0.25, 0.25, 0.40), darknessFactor); \
@@ -932,17 +1059,22 @@ const float TAU = 6.2831853;
             } \
           } \
         }
-        LAYER(0.18, 0.020, 18.0, 0.0,  0.00, 0.010, 0.00)
-        LAYER(0.15, 0.018, 22.0, 1.5,  0.20, 0.014, 0.00)
-        LAYER(0.12, 0.016, 26.0, 3.0,  0.37, 0.018, 0.00)
-        LAYER(0.09, 0.014, 28.0, 0.5,  0.51, 0.022, 0.70)
-        LAYER(0.07, 0.012, 32.0, 2.5,  0.63, 0.026, 0.80)
-        LAYER(0.05, 0.010, 36.0, 1.0,  0.76, 0.030, 0.90)
-        LAYER(0.03, 0.008, 40.0, 4.0,  0.90, 0.034, 1.00)
-        LAYER(0.01, 0.007, 44.0, 2.0,  1.00, 0.040, 0.00)
+        // The last number of each line is the slope's own share of
+        // inhabited country. The three far ranges carry no village at
+        // all; of the four that come down to the water, each has its
+        // own habit - and the nearest one, the biggest, is the one that
+        // is oftenest empty.
+        LAYER(0.18, 0.020, 18.0, 0.0,  0.00, 0.010, 0.00, 0.00)
+        LAYER(0.15, 0.018, 22.0, 1.5,  0.20, 0.014, 0.00, 0.00)
+        LAYER(0.12, 0.016, 26.0, 3.0,  0.37, 0.018, 0.00, 0.00)
+        LAYER(0.09, 0.014, 28.0, 0.5,  0.51, 0.022, 0.70, 0.20)
+        LAYER(0.07, 0.012, 32.0, 2.5,  0.63, 0.026, 0.80, 0.28)
+        LAYER(0.05, 0.010, 36.0, 1.0,  0.76, 0.030, 0.90, 0.24)
+        LAYER(0.03, 0.008, 40.0, 4.0,  0.90, 0.034, 1.00, 0.32)
+        LAYER(0.01, 0.007, 44.0, 2.0,  1.00, 0.040, 0.00, 0.00)
 
-        // Pines along the nearest ridge (same line as the last LAYER), in
-        // scattered groves
+        // The trees on the near shore (the same line as the last LAYER),
+        // in scattered groves.
         {
           // The near shore's own pace (the last LAYER's SPD), not the
           // water's: the trees stand on the closest land, so they slide
@@ -951,7 +1083,7 @@ const float TAU = 6.2831853;
           float sc = u - flow * 0.040;
           float baseY = horizon + 0.01;
           // The same ridge as the nearest band, and the same agitation:
-          // the pines must not detach from the hill they stand on. And
+          // the trees must not detach from the hill they stand on. And
           // the same profile: a sharp peak takes its pines with it.
           float ridge = baseY + (peakProfile(sc * 44.0 + 2.0, u_sharp) +
                         (noise(vec2(sc * 8.0, baseY * 5.0)) * 0.5 - 0.25)) * 0.007 * agitation;
@@ -960,13 +1092,52 @@ const float TAU = 6.2831853;
           // moving at the same speed - a lower density (fewer, wider
           // trees) keeps them attached to the ridge while cutting how
           // often a new one flashes by.
-          float tx = sc * 24.0;
-          float th = hash(vec2(floor(tx), 77.0));
+          //
+          // The forest is not a rank of posts, either. A slow warp
+          // bunches the trees and spreads them out, and each tree takes
+          // its own place on the ridge - not the middle of its own
+          // stretch, so the row is not a comb.
+          float tx = sc * 24.0 + (noise(vec2(sc * 2.5, 51.0)) - 0.5) * 1.7;
+          float slot = floor(tx);
+          float th = hash(vec2(slot, 77.0));
           float grove = smoothstep(0.45, 0.65, noise(vec2(sc * 5.0, 31.0)));
           // How much of the ridge is planted is part of the place: a
           // clearing is thinner than a forest.
-          float treeH = (0.012 + 0.022 * th) * grove * step(u_treeDensity, th);
-          float treeTop = ridge + treeH * (1.0 - 2.0 * abs(fract(tx) - 0.5));
+          float treeH = 0.0;
+          if (th >= u_treeDensity) {
+            float centre = 0.5 + (hash(vec2(slot, 137.0)) - 0.5) * 0.85;
+            float dx = abs(tx - (slot + centre));
+            // A conifer, not a pyramid: it ends in a point, its sides
+            // are hollow, and it is far narrower than it is tall.
+            //
+            // The width needs care. The trees are counted along the
+            // screen's own width, but their height is counted in the
+            // scene's units - and the screen is wider than it is high.
+            // Without the change of units, every tree came out as wide
+            // as its slot (a fifth of the screen) and only a few pixels
+            // high: a squat pyramid, not a tree.
+            float h = (0.013 + 0.019 * hash(vec2(slot, 913.0))) * grove;
+            float kind = hash(vec2(slot, 307.0));
+            float wide;      // the width, as a share of the height
+            float hollow;     // how much the sides curve in
+            if (kind < 0.54) {
+              // A spruce: narrow, its sides hollow.
+              wide = 0.58; hollow = 1.45;
+            } else if (kind < 0.76) {
+              // An old fir: broader at the foot, and fuller.
+              wide = 0.78; hollow = 1.15;
+            } else if (kind < 0.90) {
+              // A young tree: low and dense.
+              h *= 0.60; wide = 0.90; hollow = 1.10;
+            } else {
+              // A snag: a bare dead trunk, thin and straight.
+              h *= 1.20; wide = 0.16; hollow = 2.20;
+            }
+            float halfW = (0.5 * wide * h / aspect) * 24.0;
+            float k = dx / max(halfW, 0.0001);
+            treeH = h * pow(max(0.0, 1.0 - k), hollow);
+          }
+          float treeTop = ridge + treeH;
           if (y >= ridge - 0.001 && y < treeTop) {
             vec3 pine = u_tree;
             pine += vec3(1.0, 0.95, 0.85) * worldSweep * 0.28;
@@ -1118,13 +1289,14 @@ const float TAU = 6.2831853;
       pts[3].y += breath;
       pts[4].y += breath * 0.5;
       pts[6].y += breath;
-      // Lifted 0.05 above the plain horizon*0.5 line (rowing_display.js's
-      // BOAT_LIFT, kept identical on both sides - see sendKoi() there):
-      // the koi now sits below the hull, and without this the two of
-      // them together ran low enough to sit under the score HUD
-      // (#run-hud, "bottom: 2vh" in rowing_display.css) - measured
-      // overlapping by 5px at 844x390, a real phone's landscape size.
-      vec2 origin   = vec2(0.5 - 0.02 * u_scale, horizon * 0.5 + 0.05 + bob);
+      // The boat's own line on the water: the middle of the water
+      // (horizon * 0.5) plus BOAT_LIFT (0.105, rowing_display.js's own
+      // number - kept identical on both sides, or the koi would swim
+      // away from the boat). With the line at 0.60, the boat's line
+      // sits at 0.405 of the screen: 78px of clear water between it
+      // and the score HUD's chip on a phone held sideways, and the
+      // koi under the hull with it.
+      vec2 origin   = vec2(0.5 - 0.02 * u_scale, horizon * 0.5 + 0.105 + bob);
       vec2 foot     = origin + vec2(pts[0].x, pts[0].y) * scale;
       vec2 knee     = origin + vec2(pts[1].x, pts[1].y) * scale;
       vec2 hip      = origin + vec2(pts[2].x, pts[2].y) * scale;

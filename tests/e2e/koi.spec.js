@@ -36,9 +36,10 @@ function readShaders() {
   return { vs: vs[1], fs: fs_[1] };
 }
 
-// Where the boat is, in the scene's own units: the hull sits a little
-// above the middle of the water, and the koi swims under it.
-const BOAT_Y = 0.308;
+// Where the boat is, in the scene's own units: the hull sits on the
+// water's line (the boat's own line is 0.405, plus the 0.012 the hull
+// takes below it), and the koi swims under it.
+const BOAT_Y = 0.4122;
 
 // Draws the scene several times, each with its own koi uniforms, and
 // hands back what changed between the frames - the same method
@@ -280,10 +281,16 @@ test('the boat and its oar are in front of the koi', async ({ page }) => {
   // shirt is red, the water is pink). The oars have to come out of the
   // frame untouched: if the koi were drawn over them, she would paint
   // over them. This is the whole point of moving her into the shader.
+  //
+  // What is measured is the shaft's own opaque core - its colour and
+  // its shaded half. The oar is two pixels wide, and the pixels along
+  // its edge are half oar and half whatever is behind it: those change
+  // as soon as anything is behind them, the koi included, which is
+  // exactly what is supposed to be there.
   const BIG = { w: 1040, h: 660 };
   const frames = await drawFrames(page, [
     { name: 'without', koi: { on: false } },
-    { name: 'with', koi: { on: true, hold: 1.0, scale: 3.0, y: 0.308 } }
+    { name: 'with', koi: { on: true, hold: 1.0, scale: 3.0, y: BOAT_Y } }
   ], BIG);
   expect(frames.error).toBeUndefined();
 
@@ -292,14 +299,20 @@ test('the boat and its oar are in front of the koi', async ({ page }) => {
   let oars = 0, painted = 0;
   for (let i = 0; i < without.length; i += 4) {
     const r = without[i], g = without[i + 1], b = without[i + 2];
-    // The oar shafts: pure grey, mid-tone. Not the white of the shirt,
-    // not the tan of the skin, not the green of the hull, and not the
-    // reflections, which are tinted by the water they are in.
+    // The oar's own colour: the shaft's grey, and its shaded half.
+    // Neutral - not the white of the shirt, not the tan of the skin,
+    // not the green of the hull, and not the reflections, which are
+    // tinted by the water they are in.
     if (Math.abs(r - g) > 3 || Math.abs(g - b) > 3) continue;
-    if (r < 120 || r > 180) continue;
+    if (r < 170 || r > 250) continue;
     oars++;
-    if (Math.abs(withKoi[i] - r) > 6 || Math.abs(withKoi[i + 1] - g) > 6 ||
-        Math.abs(withKoi[i + 2] - b) > 6) {
+    // A hair of tolerance: where the shaft crosses the hull's own
+    // edge, the boat's own blending shows a few counts. If she were
+    // painted over the oar, these pixels would take her colours - the
+    // cream of her body, the red of her markings - and move by a
+    // hundred, not by a handful.
+    if (Math.abs(withKoi[i] - r) > 12 || Math.abs(withKoi[i + 1] - g) > 12 ||
+        Math.abs(withKoi[i + 2] - b) > 12) {
       painted++;
     }
   }
@@ -318,4 +331,85 @@ test('the koi is drawn before the boat and its oar in the shader', async () => {
   expect(koi).toBeGreaterThan(-1);
   expect(hull).toBeGreaterThan(koi);
   expect(oar).toBeGreaterThan(koi);
+});
+
+test('the shader and the scene agree on where the boat is', async () => {
+  // The koi's own position is computed in JavaScript, from the same
+  // two numbers the shader places the boat with: the water's line and
+  // the boat's own lift on it. If they ever drift apart, she swims
+  // away from the boat - so they are pinned here, side by side.
+  const html = fs.readFileSync(path.join(ROOT, 'rowing_display.html'), 'utf8');
+  const fs_ = html.match(/<script id="fs"[^>]*>([\s\S]*?)<\/script>/)[1];
+  const js = fs.readFileSync(path.join(ROOT, 'rowing_display.js'), 'utf8');
+
+  const shaderHorizon = parseFloat(fs_.match(/float horizon\s*=\s*([\d.]+)\s*;/)[1]);
+  const shaderLift = parseFloat(fs_.match(/horizon \* 0\.5 \+ ([\d.]+) \+ bob/)[1]);
+  const jsHorizon = parseFloat(js.match(/var HORIZON\s*=\s*([\d.]+)\s*;/)[1]);
+  const jsLift = parseFloat(js.match(/var BOAT_LIFT\s*=\s*([\d.]+)\s*;/)[1]);
+
+  expect(jsHorizon).toBe(shaderHorizon);
+  expect(jsLift).toBe(shaderLift);
+  // And the scene uses them the way the shader does.
+  expect(js).toContain('var originY = HORIZON * 0.5 + BOAT_LIFT + bob;');
+  expect(fs_).toContain('horizon * 0.5 + ' + shaderLift + ' + bob');
+});
+
+test('the koi swims clear of the score HUD, on a phone held sideways', async ({ page }) => {
+  // The score HUD sits at the bottom of the screen, in the middle, and
+  // the koi swims under the boat: they were in each other's way, and
+  // the chip hid the very thing the mode is about. 844x390 is a real
+  // phone's landscape size.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('file://' + path.join(ROOT, 'rowing_display.html').replace(/\\/g, '/'));
+  // The scene page on its own has no ancestor with a resolvable height
+  // (it is normally inlined into app.html), so give it one.
+  await page.addStyleTag({ content: 'html,body{height:100%;margin:0;}' });
+  await page.evaluate(() => {
+    initRowing();
+    // The game HUD, as the game layer leaves it: on, with the day's
+    // marks on it (the push dots make the chip taller).
+    const hud = document.getElementById('run-hud');
+    hud.style.display = '';
+    const dots = document.getElementById('run-push-dots');
+    dots.style.display = '';
+    for (let i = 0; i < 4; i++) {
+      const d = document.createElement('span');
+      d.className = 'run-push-dot';
+      dots.appendChild(d);
+    }
+    document.getElementById('run-koi-wrap').classList.add('on');
+    // She surfaces from the depths and settles under the hull.
+    RowingAnimation.setFish({ present: true, hold: 0.6 });
+  });
+  await page.waitForTimeout(2500);
+
+  const m = await page.evaluate(() => {
+    const canvas = document.getElementById('glCanvas').getBoundingClientRect();
+    const hud = document.getElementById('run-hud').getBoundingClientRect();
+    const koi = RowingAnimation._internals.koiUniforms();
+    const I = RowingAnimation._internals;
+    return {
+      canvasHeight: canvas.height,
+      canvasBottom: canvas.bottom,
+      hudTop: hud.top,
+      koiY: koi.y,
+      koiScale: koi.scale,
+      riseDepth: I.FISH_RISE_DEPTH,
+      boatLine: I.HORIZON * 0.5 + I.BOAT_LIFT
+    };
+  });
+
+  // The chip's top edge, in px from the bottom of the canvas.
+  const hudTop = m.canvasBottom - m.hudTop;
+  // Her own half height: her body is 0.1 long, 0.044 up to the fin.
+  const half = 0.044 * m.koiScale;
+
+  // The boat itself is above the chip, and so is she.
+  expect(m.boatLine * m.canvasHeight).toBeGreaterThan(hudTop);
+  const body = (m.koiY - half) * m.canvasHeight;
+  expect(body).toBeGreaterThan(hudTop + 20);
+  // And the deepest she gets, on the way up from the depths, is above
+  // it too: she must never be behind the chip.
+  const deepest = (m.koiY - m.riseDepth - half) * m.canvasHeight;
+  expect(deepest).toBeGreaterThan(hudTop);
 });

@@ -289,6 +289,37 @@ Et surtout, **le décor répond** :
   la bande). L'échantillonner à une autre vitesse le désynchroniserait de la
   colline sous lui, et ça se voit.
 
+- **le village n'est pas partout.** Une pente n'est pas habitée d'un bout à
+  l'autre : elle l'est par **districts** — une contrée de quelques hameaux,
+  puis de la campagne vide, puis une autre contrée. Chaque pente a sa propre
+  part de pays habité (un cinquième, un quart, un tiers selon la pente), et
+  ces parts sont toutes différentes : deux pentes toujours en unisson ne
+  seraient qu'une seule pente, dessinée quatre fois. Avant, chaque
+  emplacement était un tirage à pile ou face et la rive était saupoudrée de
+  hamelets sans fin — on passait toujours devant un village, et il ne
+  voulait rien dire. Maintenant le village est un **événement**, avec du vide
+  entre deux, et une crête dépeinte ne se prend pas pour un hameau.
+- et il n'y a pas **un** village mais plusieurs formes : la maison (large ou
+  étroite, au toit plus ou moins pentu), la **grange** — large et basse, le
+  même toit aplati —, la **meule**, ronde à la base, le **hangar**, dont le
+  toit ne penche que d'un côté, le moulin, le clocher, la tour à dôme. Un
+  hameau n'est pas toujours deux cottages non plus : il peut n'en avoir
+  qu'un. Et le clocher reste rare — un hameau sur cinq —, le moulin plus
+  rare encore : un sur huit. Les maisons, les granges et les meules font le
+  furniture de la pente ; le moulin et le clocher sont ses landmarks.
+- **les sapins de la rive sont des sapins.** Ils étaient dessinés comme des
+  pyramides : larges comme leur propre emplacement — un cinquième de la
+  largeur de l'écran — et hauts de quelques pixels seulement. La raison
+  était une unité de travers : leur largeur était comptée dans la largeur
+  de l'écran, leur hauteur dans la hauteur, et l'écran est plus large
+  qu'il n'est haut. Un conifère est maintenant **beaucoup plus étroit que
+  haut**, à **côtés creux**, et il finit en pointe : un épicéa, un vieux
+  sapin plus large au pied, un jeune arbre bas et touffu, et de temps en
+  temps un **chicot mort**, nu. Ils ne sont plus non plus alignés : chacun
+  prend sa place sur la rive, et une lente déformation les regroupe et les
+  espace. Les clairières, elles, existaient déjà — la forêt vient de la
+  biome, et la rive garde ses trous.
+
 ![collines rondes / pics anguleux](images/scene-peaks.png)
 
 ### La scène, en mouvement
