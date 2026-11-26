@@ -369,6 +369,78 @@
       }
       return d;
     }
+    // A kohaku marking, the way an ink brush lays it: a patch with a
+    // crisp, ragged edge - not a soft spot, not a stencilled oval.
+    float koiMark(vec2 p, vec2 c, vec2 r, float seed){
+      float k = length((p - c) / r);
+      k += (noise(p * 260.0 + seed) - 0.5) * 0.40 + (noise(p * 700.0 + seed) - 0.5) * 0.06;
+      return smoothstep(1.0, 0.90, k);
+    }
+    // A fin, painted: pale silk at the root, the marking's colour along
+    // the rim and towards the tip, its rays fanning out, thinning to the
+    // water at the tip, and an ink line round it.
+    vec3 koiFinPaint(vec3 col, float sd, float t, float ray, vec3 base,
+                     vec3 edge, vec3 ink, float a){
+      float m = smoothstep(0.0012, -0.0012, sd);
+      float rim = smoothstep(-0.0045, 0.0, sd);
+      vec3 c = mix(base, edge, clamp(t * 0.65 + rim * 0.55, 0.0, 1.0));
+      c *= 1.0 - 0.13 * ray;
+      col = mix(col, c, m * mix(0.95, 0.45, t) * a);
+      col = mix(col, ink, smoothstep(0.0015, 0.0003, abs(sd)) * m * 0.70 * a);
+      return col;
+    }
+    // A fin's rays, fanning out from its root.
+    float koiRays(vec2 p, vec2 root, float n){
+      vec2 d = p - root;
+      return smoothstep(0.70, 1.0, 0.5 + 0.5 * cos(atan(d.y, d.x) * n));
+    }
+    // The cap's visor: a brim, thick where it leaves the cap and coming
+    // to a point at the front, tipped a little down - not the round
+    // ellipse it used to be, which read as a blob. Signed distance,
+    // negative inside; dir is +1 or -1, the way the rower faces.
+    float capVisorSD(vec2 p, vec2 head, float dir, float us){
+      vec2 root = head + vec2(dir * 0.009, 0.0030) * us;
+      vec2 tip = head + vec2(dir * 0.028, 0.0002) * us;
+      return sdRoundCone(p, root, tip, 0.0034 * us, 0.0004 * us);
+    }
+    // The rower's silhouette, as one signed distance: the same capsules
+    // the figure is painted with (thigh, shin, the curved torso, arms,
+    // hand, neck, head under its cap, the visor), negative inside. The
+    // player's ink line and rim of light are drawn from it, and so are
+    // the ghost's glowing edge and its afterimages.
+    float rowerSD(vec2 p, vec2 foot, vec2 knee, vec2 hip, vec2 shoulder,
+                  vec2 elbow, vec2 hand, vec2 head, float us){
+      float d = sdSegment(p, hip, knee) - 0.011 * us;
+      d = min(d, sdSegment(p, knee, foot) - 0.009 * us);
+      vec2 tDir = normalize(shoulder - hip);
+      vec2 tNrm = vec2(-tDir.y, tDir.x);
+      float bSign = sign(dot(tNrm, vec2(1.0, 0.0)));
+      vec2 tMid = (hip + shoulder) * 0.5 + tNrm * 0.004 * us * bSign;
+      d = min(d, sdSegment(p, hip, tMid) - 0.0150 * us);
+      d = min(d, sdSegment(p, tMid, shoulder) - 0.0160 * us);
+      d = min(d, distance(p, shoulder) - 0.013 * us);
+      d = min(d, sdSegment(p, shoulder, elbow) - 0.010 * us);
+      // the forearm tapers to the wrist, as it is painted.
+      d = min(d, sdRoundCone(p, elbow, hand, 0.009 * us, 0.005 * us));
+      d = min(d, distance(p, hand) - 0.0075 * us);
+      d = min(d, sdSegment(p, shoulder, head + vec2(0.0, -0.018 * us)) - 0.007 * us);
+      d = min(d, distance(p, head) - 0.0195 * us);
+      // The visor, as a capsule the size of its ellipse: sdEllipse's
+      // distance is only good near a round ellipse - on one this long
+      // it is four times short at the tips, and the ink ran out past
+      // the brim like a smear.
+      vec2 vDir = vec2(sign(hand.x - shoulder.x), 0.0);
+      d = min(d, capVisorSD(p, head, vDir.x, us));
+      return d;
+    }
+    // The top edge of a hull - the gunwale - at a given x: the hull is
+    // an ellipse 0.55 x 0.012 (in u_scale), so its top is a curve, not
+    // a line. Whatever sits in the boat (the rower's legs, his seat) is
+    // cut here, so the side of the hull is in front of it.
+    float gunwaleY(float x, vec2 c, float us){
+      float k = (x - c.x) / (0.55 * us);
+      return c.y + 0.012 * us * sqrt(max(0.0, 1.0 - k * k)) - 0.0008 * us;
+    }
 const float TAU = 6.2831853;
 
     // The shape of a range.
@@ -1340,32 +1412,15 @@ const float TAU = 6.2831853;
           float ripple = sin(reflectDist * 80.0 + u_time * 1.5) * 0.003 * u_scale;
           reflectP.x += ripple;
           float refMask = 0.0;
-          float refS;
-          refS = sdSegment(reflectP, hip, knee);
-          refMask = max(refMask, smoothstep(0.012 * u_scale, 0.010 * u_scale, refS));
-          refS = sdSegment(reflectP, knee, foot);
-          refMask = max(refMask, smoothstep(0.010 * u_scale, 0.008 * u_scale, refS));
-          refS = sdSegment(reflectP, hip, shoulder);
-          refMask = max(refMask, smoothstep(0.017 * u_scale, 0.015 * u_scale, refS));
-          refS = sdSegment(reflectP, shoulder, elbow);
-          refMask = max(refMask, smoothstep(0.011 * u_scale, 0.009 * u_scale, refS));
-          refS = sdSegment(reflectP, elbow, hand);
-          refMask = max(refMask, smoothstep(0.010 * u_scale, 0.008 * u_scale, refS));
-          refS = distance(reflectP, head);
-          refMask = max(refMask, smoothstep(0.020 * u_scale, 0.017 * u_scale, refS));
-          vec2 neckTopR = head + vec2(0.0, -0.018 * u_scale);
-          refS = sdSegment(reflectP, shoulder, neckTopR);
-          refMask = max(refMask, smoothstep(0.008 * u_scale, 0.006 * u_scale, refS));
-          float capRadius = 0.020 * u_scale;
-          float capRefDist = distance(reflectP, head);
-          float capRefMask = smoothstep(capRadius, capRadius - 0.001, capRefDist) *
-                            step(head.y, reflectP.y);
-          refMask = max(refMask, capRefMask);
-          vec2 capFaceDirR = vec2(sign(hand.x - shoulder.x), 0.0);
-          vec2 visorCenterR = head + capFaceDirR * 0.014 * u_scale + vec2(0.0, 0.002 * u_scale);
-          float visorR = sdEllipse(reflectP - visorCenterR, vec2(0.012, 0.003) * u_scale);
-          float visorRefMask = smoothstep(0.001, -0.001, visorR);
-          refMask = max(refMask, visorRefMask);
+          // The rower's reflection is his own silhouette - the same
+          // rowerSD he is inked and lit with, so the two never disagree
+          // (they used to: the reflection kept its own capsules, the
+          // old round visor and a forearm that did not taper). Only what
+          // rises above the gunwale is reflected: the hull hides the
+          // legs, as it does on the rower himself.
+          float refAboveDeck = step(gunwaleY(reflectP.x, boatCenter, u_scale), reflectP.y);
+          float refS = rowerSD(reflectP, foot, knee, hip, shoulder, elbow, hand, head, u_scale);
+          refMask = smoothstep(0.0008 * u_scale, -0.0008 * u_scale, refS) * refAboveDeck;
           vec2 oarVecR = bladeTip - hand;
           float oarLenR = length(oarVecR);
           vec2 oarTR = oarVecR / oarLenR;
@@ -1489,14 +1544,25 @@ const float TAU = 6.2831853;
       // Everything is in her own units - a body 0.1 long - the same
       // numbers the 2D canvas used (pathKoiBody and the fins in
       // rowing_display.js), scaled by u_koiScale.
+      //
+      // She is drawn the way a manga draws a sacred koi: a pearl body
+      // with an ink line round it, thick on the shadow side and thin on
+      // the lit one; a hard cel shadow along her belly; brushed kohaku
+      // markings; scales that catch the light one by one (gin-rin);
+      // veil fins with their rays; and the light of the surface coming
+      // down on her. The chain is what makes her sacred: as it holds,
+      // a brushed halo (an ensō) closes round her and she leaves gold
+      // behind her as she swims.
       if (u_koiOn > 0.5) {
         vec2 rel = vec2(P.x - u_koiX, P.y - u_koiY);
         float cy = cos(u_koiYaw), sy = sin(u_koiYaw);
         vec2 q = vec2((rel.x * cy + rel.y * sy) / u_koiScale,
                       (-rel.x * sy + rel.y * cy) / u_koiScale);
         // Her own box: the tail reaches back to -0.148, the dorsal fin
-        // up to 0.044. Nothing outside it is worth computing.
-        if (q.x > -0.168 && q.x < 0.078 && q.y > -0.060 && q.y < 0.064) {
+        // up to 0.044 - and her light further, the halo round her and
+        // the gold she leaves behind. Nothing outside it is worth
+        // computing.
+        if (q.x > -0.240 && q.x < 0.110 && q.y > -0.085 && q.y < 0.085) {
           float hold = u_koiHold;
           // She is in the water as soon as she surfaces: the hold only
           // warms her, it does not hide her. (The 2D canvas never hid
@@ -1504,122 +1570,242 @@ const float TAU = 6.2831853;
           // coloured.)
           float koiAlpha = u_koiFade;
           if (koiAlpha > 0.003) {
-            vec3 finBase = vec3(242.0, 173.0, 92.0) / 255.0;
-            vec3 finTip = vec3(255.0, 228.0, 180.0) / 255.0;
-            vec3 outlineCol = vec3(59.0, 33.0, 20.0) / 255.0;
+            // The water she is in, before she is drawn: she is seen
+            // through it, so it is mixed back over her further down.
+            vec3 water = col;
+            // And the water bends her: the surface between her and the
+            // eye ripples, so her outline trembles - a fish seen through
+            // water, not a cut-out laid on top of it.
+            // (Her light - the halo, the burst - is not bent: it is
+            // drawn from q0, the plain coordinates.)
+            vec2 q0 = q;
+            q += 0.0008 * vec2(sin(q.y * 150.0 + u_time * 1.6),
+                               sin(q.x * 110.0 + q.y * 40.0 + u_time * 1.3));
+            vec3 inkCol = vec3(30.0, 18.0, 42.0) / 255.0;
+            vec3 finBase = vec3(255.0, 244.0, 226.0) / 255.0;
+            vec3 gold = vec3(1.0, 0.85, 0.50);
             // The red of the kohaku markings warms towards gold as the
             // hold fills.
             vec3 koiRed = mix(vec3(0.90, 0.24, 0.13), vec3(1.00, 0.70, 0.26),
                               clamp(hold * 0.8, 0.0, 1.0));
             float swim = u_koiSwim;
             float beat = sin(swim * 1.9) * 0.011;
+            float sacred = smoothstep(0.30, 0.95, hold);
+
+            // --- her spine: a wave running from the head to the tail,
+            // nothing at the nose, the most at the peduncle - she swims
+            // with her whole body, not as a rigid cut-out pushed along.
+            // Everything below is drawn in these bent coordinates.
+            float bendW = smoothstep(0.050, -0.060, q.x);
+            vec2 s = vec2(q.x, q.y - 0.0040 * bendW * sin(swim * 1.9 - q.x * 34.0));
+
+            // --- the light of the surface, coming down on her in
+            // shafts: straight down the screen, not turned with her.
+            vec2 wr = rel / u_koiScale;
+            float shafts = pow(0.5 + 0.5 * sin(wr.x * 95.0 + wr.y * 30.0 + u_time * 0.5), 6.0) +
+                           0.6 * pow(0.5 + 0.5 * sin(wr.x * 61.0 + wr.y * 18.0 - u_time * 0.37 + 1.7), 8.0);
+            float shaftM = exp(-pow(wr.x / 0.095, 2.0)) *
+                           smoothstep(-0.050, 0.010, wr.y) * smoothstep(0.085, 0.020, wr.y);
+            col += vec3(1.0, 0.93, 0.78) * shafts * shaftM * (0.10 + 0.20 * hold) * koiAlpha;
+
+            // --- the aura: a creature the chain calls should not look
+            // like it was pasted onto the water. A little of it is there
+            // from the start; the hold fills it.
+            float ar = 0.052 + hold * 0.028;
+            float a1 = 1.0 - smoothstep(0.0, 1.0, length(q / vec2(ar, ar * 0.62)));
+            float a2 = 1.0 - smoothstep(0.0, 1.0, length(q / vec2(ar * 0.6, ar * 0.4)));
+            col += vec3(1.0, 0.80, 0.47) * (a1 * 0.16 + a2 * 0.14) * (0.25 + 0.75 * hold) * koiAlpha;
+
+            // --- the ensō: a brushed ring behind her, closing as the
+            // hold fills - thick where the brush pressed, thin where it
+            // lifted, and a gap where it left the paper.
+            if (sacred > 0.001) {
+              vec2 hc = q0 - vec2(-0.004, 0.003);
+              float hr = 0.066 + 0.0015 * sin(swim * 1.1);
+              float ha = atan(hc.y, hc.x) + swim * 0.18;
+              float press = smoothstep(-0.55, 0.85, sin(ha));
+              float hw = 0.0006 + 0.0030 * press;
+              float ring = smoothstep(hw, hw * 0.3, abs(length(hc) - hr));
+              float ringGlow = exp(-pow((length(hc) - hr) / 0.010, 2.0));
+              col += gold * (ring * 0.65 + ringGlow * 0.12) * press * sacred * koiAlpha;
+            }
+
+            // --- the gold she leaves behind: three threads of light
+            // trailing from her tail, the speed lines of a manga panel.
+            if (hold > 0.15) {
+              float trailFade = smoothstep(-0.235, -0.150, s.x) * smoothstep(-0.115, -0.140, s.x);
+              for (int tk = 0; tk < 3; tk++) {
+                float ft = float(tk) - 1.0;
+                float ty = ft * 0.011 + 0.005 * sin(swim * 1.6 + s.x * 48.0 + ft * 2.1);
+                float tl = smoothstep(0.0020, 0.0, abs(s.y - ty)) *
+                           (0.55 + 0.45 * sin(s.x * 140.0 + swim * 7.0 + ft * 1.3));
+                col += gold * tl * trailFade * hold * 0.55 * koiAlpha;
+              }
+            }
 
             // --- the body: a chain of round cones, tapering from the
             // nose to the peduncle (the 2D canvas's pathKoiBody).
-            float bodyD = sdRoundCone(q, vec2(0.0580, 0.0005), vec2(0.0500, 0.0015), 0.0006, 0.0100);
-            bodyD = min(bodyD, sdRoundCone(q, vec2(0.0500, 0.0015), vec2(0.0400, 0.0026), 0.0100, 0.0132));
-            bodyD = min(bodyD, sdRoundCone(q, vec2(0.0400, 0.0026), vec2(0.0200, 0.0027), 0.0132, 0.0148));
-            bodyD = min(bodyD, sdRoundCone(q, vec2(0.0200, 0.0027), vec2(-0.0050, 0.0018), 0.0148, 0.0146));
-            bodyD = min(bodyD, sdRoundCone(q, vec2(-0.0050, 0.0018), vec2(-0.0220, 0.0018), 0.0146, 0.0118));
-            bodyD = min(bodyD, sdRoundCone(q, vec2(-0.0220, 0.0018), vec2(-0.0410, 0.0005), 0.0118, 0.0045));
+            float bodyD = sdRoundCone(s, vec2(0.0580, 0.0005), vec2(0.0500, 0.0015), 0.0006, 0.0100);
+            bodyD = min(bodyD, sdRoundCone(s, vec2(0.0500, 0.0015), vec2(0.0400, 0.0026), 0.0100, 0.0132));
+            bodyD = min(bodyD, sdRoundCone(s, vec2(0.0400, 0.0026), vec2(0.0200, 0.0027), 0.0132, 0.0148));
+            bodyD = min(bodyD, sdRoundCone(s, vec2(0.0200, 0.0027), vec2(-0.0050, 0.0018), 0.0148, 0.0146));
+            bodyD = min(bodyD, sdRoundCone(s, vec2(-0.0050, 0.0018), vec2(-0.0220, 0.0018), 0.0146, 0.0118));
+            bodyD = min(bodyD, sdRoundCone(s, vec2(-0.0220, 0.0018), vec2(-0.0410, 0.0005), 0.0118, 0.0045));
             float bodyM = smoothstep(0.0012, -0.0012, bodyD);
+
+            // --- the fins' colour: the marking's red at the rim,
+            // turning to gold with the hold, like the markings.
+            vec3 finEdge = mix(koiRed, vec3(1.0, 0.92, 0.78), 0.25);
 
             // --- the tail: two long ribbons, mirrored, the region
             // between two fluttering edges each.
-            float tailSD = min(koiRibbon(q, 1.0, beat, swim),
-                               koiRibbon(q, -1.0, beat, swim));
-            float tailM = smoothstep(0.0012, -0.0012, tailSD);
-            float tailStroke = smoothstep(0.0016, 0.0, abs(tailSD)) * tailM;
+            float tailSD = min(koiRibbon(s, 1.0, beat, swim),
+                               koiRibbon(s, -1.0, beat, swim));
+            float tt = clamp((-0.040 - s.x) / 0.108, 0.0, 1.0);
+            col = koiFinPaint(col, tailSD, tt, koiRays(s, vec2(-0.030, 0.0), 46.0),
+                              finBase, finEdge, inkCol, koiAlpha);
 
             // --- the dorsal fin: a sail that leans back, its three
             // edges curved (the 2D canvas's pathKoiDorsal).
             float sway = 0.006 * sin(swim * 2.6 + 0.8);
             vec2 dorTip = vec2(-0.006 + sway, 0.044 + 0.004 * sin(swim * 1.6));
-            float dorSD = koiFin(q, vec2(0.015, 0.014), vec2(0.012, 0.030), dorTip,
+            float dorSD = koiFin(s, vec2(0.015, 0.014), vec2(0.012, 0.030), dorTip,
                                      vec2(-0.016, 0.026), vec2(-0.026, 0.008),
                                      vec2(-0.004, 0.015), vec2(0.015, 0.014));
-            float dorM = smoothstep(0.0012, -0.0012, dorSD);
-            float dorStroke = smoothstep(0.0016, 0.0, abs(dorSD)) * dorM;
-            // --- the pectoral fin: a thin sliver, curving back (the
-            // 2D canvas's pathKoiPectoral).
+            vec2 dorRoot = vec2(0.015, 0.014);
+            float dorT = clamp(dot(s - dorRoot, dorTip - dorRoot) /
+                               dot(dorTip - dorRoot, dorTip - dorRoot), 0.0, 1.0);
+            col = koiFinPaint(col, dorSD, dorT, koiRays(s, vec2(0.004, 0.006), 60.0),
+                              finBase, finEdge, inkCol, koiAlpha);
+
+            // --- the body, lit from the surface: a pearl white, and a
+            // hard-edged shadow along her belly (cel shading - one tone
+            // of light, one of shade, no gradient between them).
+            float inner = -bodyD;
+            float under = smoothstep(0.0012, -0.0012, s.y - 0.0010);
+            float shade = under * smoothstep(0.0064, 0.0054, inner);
+            vec3 pearl = vec3(0.985, 0.965, 0.935);
+            vec3 shadeTone = vec3(0.66, 0.62, 0.80);
+            vec3 bodyCol = pearl;
+
+            // the markings: a tancho-like crown on her head, and the
+            // kohaku patches down her back.
+            float mark = koiMark(s, vec2(0.0345, 0.0105), vec2(0.0080, 0.0056), 3.0);
+            mark = max(mark, koiMark(s, vec2(0.0150, 0.0080), vec2(0.0135, 0.0085), 11.0));
+            mark = max(mark, koiMark(s, vec2(-0.0100, 0.0065), vec2(0.0120, 0.0090), 23.0));
+            mark = max(mark, koiMark(s, vec2(-0.0290, 0.0040), vec2(0.0070, 0.0050), 37.0));
+            // a kohaku's belly stays white.
+            mark *= smoothstep(-0.0070, -0.0010, s.y);
+            bodyCol = mix(bodyCol, koiRed, mark);
+
+            // the scales, overlapping, their free edge towards the
+            // tail - faint lines, on her back and flank, not her head.
+            vec2 sg = s / vec2(0.0060, 0.0050);
+            float srow = floor(sg.y);
+            sg.x += 0.5 * mod(srow, 2.0);
+            vec2 sf = fract(sg);
+            vec2 sid = vec2(floor(sg.x), srow);
+            float scaleArc = smoothstep(0.13, 0.0, abs(length(sf - vec2(1.0, 0.5)) - 0.62));
+            float scaleZone = smoothstep(0.036, 0.026, s.x) * smoothstep(0.0015, 0.0045, inner);
+            bodyCol *= 1.0 - scaleArc * scaleZone * 0.16;
+            // gin-rin: a few scales flash, one at a time, as she turns.
+            float sh = hash(sid + 7.0);
+            float glint = step(0.80, sh) * pow(0.5 + 0.5 * sin(swim * 2.7 + sh * 40.0), 10.0) *
+                          smoothstep(0.42, 0.10, length(sf - vec2(0.55, 0.5)));
+            bodyCol += vec3(1.0, 0.97, 0.88) * glint * scaleZone * (1.0 - under) * (0.45 + 0.55 * hold);
+
+            // the shade, then the water's own colour over all of her.
+            bodyCol = mix(bodyCol, bodyCol * shadeTone, shade);
+            bodyCol = mix(bodyCol, bodyCol * vec3(0.275, 0.392, 0.490), 0.10);
+            // a rim of light along her back, just inside the ink: the
+            // surface behind her, catching her edge.
+            float rimLight = (1.0 - under) * smoothstep(0.0036, 0.0020, inner) *
+                             smoothstep(0.0008, 0.0016, inner);
+            bodyCol = mix(bodyCol, mix(vec3(1.0), gold, 0.35 + 0.5 * hold), rimLight * 0.70);
+            col = mix(col, bodyCol, bodyM * koiAlpha);
+
+            // The ink, round her edge: thin on the lit back, heavy on
+            // the shadow side - a manga line, not a uniform stroke.
+            float inkW = mix(0.0010, 0.0022, under);
+            col = mix(col, inkCol, smoothstep(inkW + 0.0005, inkW - 0.0003, inner) * bodyM * 0.88 * koiAlpha);
+            // the gill line, one stroke behind her head.
+            float gill = koiCurveDist(s, vec2(0.0400, 0.0118), vec2(0.0352, 0.0030), vec2(0.0398, -0.0085));
+            col = mix(col, inkCol, smoothstep(0.0009, 0.0002, gill) * bodyM * 0.55 * koiAlpha);
+
+            // --- the pectoral fin, on her near side, so over her body:
+            // a thin sliver, curving back (the 2D canvas's
+            // pathKoiPectoral).
             float pbeat = 0.012 * sin(swim * 1.7 + 1.3);
             vec2 pecTip = vec2(0.000 + pbeat, -0.036 - 0.004 * sin(swim * 2.1));
-            float pecSD = koiFin(q, vec2(0.024, -0.004), vec2(0.024, -0.022), pecTip,
+            float pecSD = koiFin(s, vec2(0.024, -0.004), vec2(0.024, -0.022), pecTip,
                                      vec2(0.014, -0.016), vec2(0.009, -0.003),
                                      vec2(0.0165, -0.0035), vec2(0.024, -0.004));
-            float pecM = smoothstep(0.0012, -0.0012, pecSD);
-            float pecStroke = smoothstep(0.0016, 0.0, abs(pecSD)) * pecM;
-
-            // --- the aura: a creature the chain calls should not look
-            // like it was pasted onto the water.
-            if (hold > 0.02) {
-              float ar = 0.052 + hold * 0.028;
-              float a1 = 1.0 - smoothstep(0.0, 1.0, length(q / vec2(ar, ar * 0.62)));
-              float a2 = 1.0 - smoothstep(0.0, 1.0, length(q / vec2(ar * 0.6, ar * 0.4)));
-              col += vec3(1.0, 0.80, 0.47) * (a1 * 0.16 + a2 * 0.14) * hold * koiAlpha;
-            }
-
-            // --- the fins, from the root to the tip: the same warm
-            // gradient, thinning out so the water shows through.
-            float tt = clamp((-0.040 - q.x) / 0.108, 0.0, 1.0);
-            col = mix(col, mix(finBase, finTip, tt), tailM * mix(0.95, 0.30, tt) * koiAlpha);
-            col = mix(col, outlineCol, tailStroke * 0.55 * koiAlpha);
             vec2 pecRoot = vec2(0.024, -0.004);
-            float pecT = clamp(dot(q - pecRoot, pecTip - pecRoot) /
+            float pecT = clamp(dot(s - pecRoot, pecTip - pecRoot) /
                                dot(pecTip - pecRoot, pecTip - pecRoot), 0.0, 1.0);
-            col = mix(col, mix(finBase, finTip, pecT),
-                      pecM * mix(0.95, 0.35, pecT) * koiAlpha);
-            col = mix(col, outlineCol, pecStroke * 0.55 * koiAlpha);
-            vec2 dorRoot = vec2(0.015, 0.014);
-            float dorT = clamp(dot(q - dorRoot, dorTip - dorRoot) /
-                               dot(dorTip - dorRoot, dorTip - dorRoot), 0.0, 1.0);
-            col = mix(col, mix(finBase, finTip, dorT),
-                      dorM * mix(0.95, 0.35, dorT) * koiAlpha);
-            col = mix(col, outlineCol, dorStroke * 0.55 * koiAlpha);
-
-            // --- the body: a soft vertical shade, the kohaku markings
-            // as soft blotches inside her own silhouette, a sheen
-            // along the spine, and a wash of water over her.
-            vec3 bodyCol = mix(vec3(224.0, 217.0, 203.0) / 255.0,
-                               vec3(250.0, 246.0, 238.0) / 255.0,
-                               smoothstep(0.018, 0.004, q.y));
-            bodyCol = mix(bodyCol, vec3(255.0, 253.0, 249.0) / 255.0,
-                          smoothstep(0.004, -0.013, q.y));
-            bodyCol = mix(bodyCol, koiRed,
-                          koiBlotch(q, vec2(0.028, -0.001), vec2(0.019, 0.0078)) * 0.95);
-            bodyCol = mix(bodyCol, koiRed,
-                          koiBlotch(q, vec2(0.000, 0.007), vec2(0.010, 0.0048)) * 0.95);
-            bodyCol = mix(bodyCol, koiRed,
-                          koiBlotch(q, vec2(-0.021, 0.002), vec2(0.012, 0.0058)) * 0.95);
-            bodyCol = mix(bodyCol, vec3(1.0, 0.984, 0.961),
-                          koiBlotch(q, vec2(0.004, 0.012), vec2(0.036, 0.0035)) * 0.35);
-            bodyCol = mix(bodyCol, bodyCol * vec3(0.275, 0.392, 0.490), 0.32);
-            col = mix(col, bodyCol, bodyM * koiAlpha);
-            // The outline, round her edge.
-            col = mix(col, outlineCol,
-                      smoothstep(0.0016, 0.0, abs(bodyD)) * bodyM * 0.55 * koiAlpha);
+            col = koiFinPaint(col, pecSD, pecT, koiRays(s, vec2(0.030, 0.002), 70.0),
+                              finBase, finEdge, inkCol, koiAlpha);
 
             // --- the barbels, the whiskers at her mouth.
             float bsway = sin(swim * 1.3) * 0.004;
-            float bar1 = koiCurveDist(q, vec2(0.051, -0.003),
+            float bar1 = koiCurveDist(s, vec2(0.051, -0.003),
                                            vec2(0.060, -0.014 + bsway),
                                            vec2(0.053, -0.027 + bsway * 1.4));
-            float bar2 = koiCurveDist(q, vec2(0.047, -0.006),
+            float bar2 = koiCurveDist(s, vec2(0.047, -0.006),
                                            vec2(0.052, -0.018 - bsway),
                                            vec2(0.041, -0.029 - bsway * 1.4));
             col = mix(col, vec3(205.0, 150.0, 85.0) / 255.0,
-                      smoothstep(0.0011, 0.0, min(bar1, bar2)) * 0.55 * koiAlpha);
+                      smoothstep(0.0011, 0.0, min(bar1, bar2)) * 0.65 * koiAlpha);
 
-            // --- the eye: a thin gold ring around the dark iris,
-            // with a glint - the one detail that makes her read as a
+            // --- the eye, drawn the manga way: an ink ring, a gold
+            // iris, a deep pupil, and two highlights - a large one and
+            // a small one - the one detail that makes her read as a
             // creature, not a sticker.
-            float eyeD = length(q - vec2(0.046, 0.003));
-            col = mix(col, vec3(255.0, 212.0, 128.0) / 255.0,
-                      smoothstep(0.0011, 0.0, abs(eyeD - 0.0040)) * 0.85 * koiAlpha);
-            col = mix(col, vec3(10.0, 10.0, 12.0) / 255.0,
-                      smoothstep(0.0032, 0.0026, eyeD) * koiAlpha);
+            vec2 eyeC = vec2(0.0455, 0.0035);
+            float eyeD = length(s - eyeC);
+            col = mix(col, inkCol, smoothstep(0.0056, 0.0048, eyeD) * koiAlpha);
+            vec3 iris = mix(vec3(1.0, 0.80, 0.38), vec3(0.85, 0.45, 0.12),
+                            smoothstep(0.004, -0.002, s.y - eyeC.y));
+            col = mix(col, iris, smoothstep(0.0044, 0.0039, eyeD) * koiAlpha);
+            col = mix(col, vec3(8.0, 6.0, 14.0) / 255.0, smoothstep(0.0032, 0.0027, eyeD) * koiAlpha);
             col = mix(col, vec3(1.0),
-                      smoothstep(0.0011, 0.0, distance(q, vec2(0.0475, 0.0045))) * 0.85 * koiAlpha);
+                      smoothstep(0.0015, 0.0008, distance(s, eyeC + vec2(0.0013, 0.0014))) * koiAlpha);
+            col = mix(col, vec3(1.0),
+                      smoothstep(0.0008, 0.0003, distance(s, eyeC + vec2(-0.0014, -0.0013))) * 0.85 * koiAlpha);
+            // and, as she is landed, her eye takes the light too.
+            col += gold * exp(-pow(eyeD / 0.006, 2.0)) * sacred * 0.35 * koiAlpha;
+
+            // --- the water, between her and the eye. Everything above
+            // was her; what follows is the water she swims in.
+            float koiM = max(bodyM, 0.7 * max(smoothstep(0.0012, -0.0012, tailSD),
+                                              max(smoothstep(0.0012, -0.0012, dorSD),
+                                                  smoothstep(0.0012, -0.0012, pecSD))));
+            // the light of the surface, playing over her: the net of
+            // caustics belongs to the water, not to her - it stays where
+            // it is as she swims through it.
+            vec2 cw = wr * 70.0 + vec2(u_time * 0.30, -u_time * 0.20);
+            float caustic = smoothstep(0.05, 0.0, abs(noise(cw) - noise(cw * 1.31 + 5.0)));
+            col += vec3(1.0, 0.97, 0.92) * caustic * koiM * 0.30 * koiAlpha;
+            // the ripples' shade, in slow bands across her.
+            col *= 1.0 - 0.12 * koiM * koiAlpha *
+                   (0.5 + 0.5 * sin(wr.x * 42.0 + wr.y * 14.0 + u_time * 1.3));
+            // and the water's own colour over all of her, deeper towards
+            // her belly: she is in it, not on it.
+            float veil = 0.20 + 0.22 * smoothstep(0.020, -0.030, q.y);
+            col = mix(col, water, veil * koiAlpha);
+
+            // --- her breath: bubbles, rising straight up from her mouth
+            // to the surface, wobbling as they go.
+            for (int bb = 0; bb < 3; bb++) {
+              float fb = float(bb);
+              float bph = fract(u_time / 2.8 + fb * 0.37);
+              vec2 bpos = vec2(0.062 + 0.004 * sin(bph * 12.0 + fb * 2.0), -0.002 + bph * 0.080);
+              float brad = 0.0014 + 0.0010 * hash(vec2(fb, floor(u_time / 2.8 + fb * 0.37)));
+              float bd = length(wr - bpos);
+              float bubble = smoothstep(0.0007, 0.0, abs(bd - brad)) * 0.65 +
+                             smoothstep(0.0006, 0.0, length(wr - bpos - vec2(-0.4, 0.4) * brad)) * 0.9;
+              col += vec3(0.95, 0.97, 1.0) * bubble * smoothstep(0.0, 0.08, bph) * (1.0 - bph) * koiAlpha;
+            }
 
             // --- the motes of light, only once the hold is worth
             // announcing: the koi "takes the light" as she is nearly
@@ -1630,16 +1816,20 @@ const float TAU = 6.2831853;
               float tw2 = 0.5 + 0.5 * sin(swim * 2.3 + 4.2);
               float tw3 = 0.5 + 0.5 * sin(swim * 2.3 + 6.3);
               col += vec3(1.0, 0.98, 0.90) * (
-                  koiSparkle(q, vec2(0.032, 0.021), 0.0032 * (0.6 + 0.4 * tw0), hold * tw0) +
-                  koiSparkle(q, vec2(-0.012, 0.026), 0.0032 * (0.6 + 0.4 * tw1), hold * tw1) +
-                  koiSparkle(q, vec2(0.048, -0.008), 0.0032 * (0.6 + 0.4 * tw2), hold * tw2) +
-                  koiSparkle(q, vec2(-0.040, -0.012), 0.0032 * (0.6 + 0.4 * tw3), hold * tw3)) * koiAlpha;
+                  koiSparkle(q, vec2(0.032, 0.021), 0.0040 * (0.6 + 0.4 * tw0), hold * tw0) +
+                  koiSparkle(q, vec2(-0.012, 0.026), 0.0040 * (0.6 + 0.4 * tw1), hold * tw1) +
+                  koiSparkle(q, vec2(0.048, -0.008), 0.0040 * (0.6 + 0.4 * tw2), hold * tw2) +
+                  koiSparkle(q, vec2(-0.040, -0.012), 0.0040 * (0.6 + 0.4 * tw3), hold * tw3)) * koiAlpha;
             }
 
-            // --- the catch's one flourish: the same gold motes, thrown
-            // outward as she vanishes.
+            // --- the catch's one flourish: a flash, a ring of light
+            // thrown outward, and the same gold motes with it, as she
+            // vanishes.
             if (u_koiBurst > 0.001) {
               float bp = clamp(u_koiBurst, 0.0, 1.0);
+              float shock = smoothstep(0.0040, 0.0, abs(length(q) - 0.110 * bp));
+              col += gold * (shock * (1.0 - bp) * 0.9 +
+                             exp(-pow(length(q) / 0.06, 2.0)) * (1.0 - bp) * (1.0 - bp) * 0.5) * koiAlpha;
               for (int bk = 0; bk < 7; bk++) {
                 float ba = (float(bk) / 7.0) * TAU + 0.4;
                 vec2 bc = vec2(cos(ba), sin(ba)) * (0.075 * bp);
@@ -1782,7 +1972,9 @@ const float TAU = 6.2831853;
         // deckLine itself is not declared until after this whole ghost
         // block further down the shader, so it is re-derived here
         // rather than forward-referenced.
-        float gDeckLine = gBoat.y + 0.002;
+        // It is the hull's top edge at this x, not a flat line inside
+        // the hull: a flat line let the legs paint over the gunwale.
+        float gDeckLine = gunwaleY(P.x, gBoat, u_scale);
 
         float gThighD = sdSegment(P, gHip, gKnee);
         float gThighMask = smoothstep(0.012 * u_scale, 0.010 * u_scale, gThighD);
@@ -1990,8 +2182,7 @@ const float TAU = 6.2831853;
         float gCapR = gCapHeadR + 0.002 * u_scale;
         float gCapMask = smoothstep(gCapR, gCapR - 0.001, gCapDist) * step(gHead.y, P.y);
         gCol = mix(gCol, gCapCol, gCapMask);
-        vec2 gVisorCenter = gHead + gCapFaceDir * 0.014 * u_scale + vec2(0.0, 0.002 * u_scale);
-        float gVisor = sdEllipse(P - gVisorCenter, vec2(0.012, 0.003) * u_scale);
+        float gVisor = capVisorSD(P, gHead, gCapFaceDir.x, u_scale);
         float gVisorMask = smoothstep(0.001, -0.001, gVisor);
         gCol = mix(gCol, vec3(0.04, 0.10, 0.28), gVisorMask);
         // The visor is part of the figure, not just a tint on it: it
@@ -2004,7 +2195,32 @@ const float TAU = 6.2831853;
 
         // One translucent blend for the whole figure: a silhouette you
         // can see the water through, not an opaque double of the player.
-        col = mix(col, gCol, gCoverage * 0.62);
+        // It shimmers - faint bands of light running up through it - so
+        // it reads as a spirit, not a second, paler rower.
+        float gShimmer = 0.82 + 0.18 * sin(y * 650.0 - u_time * 4.0);
+        col = mix(col, gCol, gCoverage * 0.48 * gShimmer);
+
+        // Its edge glows: the ghost is drawn in light, not in ink.
+        vec3 gGlow = vec3(0.58, 0.86, 1.0);
+        // The figure only above the deck, like the painted ghost: its
+        // legs are inside the hull, and their outline glowing through
+        // it drew them in the water under the boat.
+        float gFigD = rowerSD(P, gFoot, gKnee, gHip, gShoulder, gElbow, gHand, gHead, u_scale);
+        if (y < gDeckLine) gFigD = 1.0;
+        gFigD = min(gFigD, gHull);
+        float gEdge = smoothstep(0.0035 * u_scale, 0.0, abs(gFigD));
+        float gHalo = exp(-max(gFigD, 0.0) / (0.012 * u_scale)) * step(0.0, gFigD);
+        col += gGlow * (gEdge * 0.55 + gHalo * 0.16) * u_ghostOn;
+        // And it leaves itself behind: two afterimages of its outline,
+        // trailing where it has just been, fainter the further back.
+        float gOutside = smoothstep(0.0, 0.003 * u_scale, gFigD);
+        for (int ge = 1; ge <= 2; ge++) {
+          float gk = float(ge);
+          vec2 gOff = vec2(0.020 * gk * u_scale, 0.0);
+          float gEchoD = rowerSD(P + gOff, gFoot, gKnee, gHip, gShoulder, gElbow, gHand, gHead, u_scale);
+          col += gGlow * smoothstep(0.0030 * u_scale, 0.0, abs(gEchoD)) *
+                 gOutside * (0.20 / gk) * step(gDeckLine, y);
+        }
       }
 
       vec2 hp = P - boatCenter;
@@ -2039,7 +2255,20 @@ const float TAU = 6.2831853;
       float lockMask = smoothstep(0.005, 0.003, distance(P, oarlock));
       col = mix(col, vec3(0.2, 0.2, 0.25), lockMask);
 
-      float deckLine = boatCenter.y + 0.002;
+      // The hull's top edge at this x (the gunwale): what is in the boat
+      // is cut there. It used to be a flat line 0.002 above the hull's
+      // middle - inside the hull - so the shins painted over the
+      // gunwale and showed as skin on the side of the boat.
+      float deckLine = gunwaleY(P.x, boatCenter, u_scale);
+      // The rower's ink: his whole silhouette, laid down a line wider
+      // than the figure and then painted over, so a line is left round
+      // his edge - the same ink as the koi's, so the two belong to the
+      // same picture. Not below the deck: the hull is in front there.
+      vec3 inkCol = vec3(30.0, 18.0, 42.0) / 255.0;
+      float inkW = 0.0024 * u_scale;
+      float figD = rowerSD(P, foot, knee, hip, shoulder, elbow, hand, head, u_scale);
+      col = mix(col, inkCol, smoothstep(inkW, inkW - 0.0010 * u_scale, figD) *
+                             step(deckLine, y) * 0.85);
       vec3 skinCol = vec3(0.92, 0.75, 0.62);
       vec3 shortsCol = u_shorts;
       vec3 shirtCol = u_shirt;
@@ -2109,6 +2338,17 @@ const float TAU = 6.2831853;
       float ws2 = smoothstep(stripeWidth, stripeWidth - 0.0016, abs(torsoSide + stripeOffset));
       col = mix(col, vec3(1.0, 1.0, 1.0),
                 shirtMask * step(deckLine, y) * max(ws1, ws2));
+
+      // The arm passes in front of the torso: a line of ink round it,
+      // so it reads as an arm over a chest and not as one shape. Only
+      // the bare arm, from the end of the sleeve down: the sleeve is
+      // the shirt itself, and a line round it cut it off the torso like
+      // a torn patch.
+      vec2 bareArm = shoulder + (elbow - shoulder) * 0.40;
+      float armD = min(min(sdSegment(P, bareArm, elbow) - 0.010 * u_scale,
+                           sdRoundCone(P, elbow, hand, 0.009 * u_scale, 0.005 * u_scale)),
+                       distance(P, hand) - 0.0075 * u_scale);
+      col = mix(col, inkCol, smoothstep(inkW * 0.8, inkW * 0.8 - 0.0010 * u_scale, armD) * 0.70);
 
       float upperArmD = sdSegment(P, shoulder, elbow);
       float upperArmMask = smoothstep(0.011 * u_scale, 0.009 * u_scale, upperArmD);
@@ -2199,6 +2439,27 @@ const float TAU = 6.2831853;
       vec2 foreheadPos = head + faceDir * 0.008 * u_scale;
       float foreheadHi = headFill * smoothstep(0.005 * u_scale, 0.0, distance(P, foreheadPos));
       col = mix(col, vec3(1.0, 0.95, 0.88), foreheadHi * 0.4);
+      // Sunglasses, under the visor: the one detail that gives him a
+      // face at this size. A lens alone read as a dark blot - neither
+      // an eye nor glasses - so they have what makes glasses glasses:
+      // the arm running back to the ear. The lens wraps to the edge of
+      // his profile, with a glint on it; the ear is a dot of skin.
+      vec2 lookDir = vec2(sign(faceDir.x), 0.0);
+      vec2 earC = head - lookDir * 0.003 * u_scale + vec2(0.0, -0.0035 * u_scale);
+      float earM = smoothstep(0.0036 * u_scale, 0.0026 * u_scale, distance(P, earC));
+      col = mix(col, skinCol * 0.70, earM);
+      col = mix(col, skinCol, earM * smoothstep(0.0024 * u_scale, 0.0012 * u_scale, distance(P, earC)));
+      vec2 glassC = head + lookDir * 0.0135 * u_scale + vec2(0.0, -0.0025 * u_scale);
+      float glass = sdRoundCone(P, glassC - lookDir * 0.0040 * u_scale, glassC + lookDir * 0.0030 * u_scale,
+                                0.0022 * u_scale, 0.0030 * u_scale);
+      float glassM = smoothstep(0.0006 * u_scale, -0.0006 * u_scale, glass) *
+                     smoothstep(headR + 0.0010 * u_scale, headR, headDist);
+      float templeD = sdSegment(P, glassC - lookDir * 0.0040 * u_scale,
+                                earC + vec2(0.0, 0.0012 * u_scale));
+      float templeM = smoothstep(0.0011 * u_scale, 0.0005 * u_scale, templeD);
+      col = mix(col, vec3(0.06, 0.05, 0.10), max(glassM, templeM));
+      col = mix(col, vec3(0.75, 0.90, 1.0),
+                glassM * smoothstep(0.0018 * u_scale, 0.0, distance(P, glassC + vec2(lookDir.x * 0.0015, 0.0010) * u_scale)) * 0.85);
 
       float oarWaterline = boatCenter.y - 0.085 * u_scale;
       bool aboveOarWater = y > oarWaterline;
@@ -2261,13 +2522,43 @@ const float TAU = 6.2831853;
       float bladeStartS = oarLen * 0.85;
       bool inShaft = sAlong > 0.0 && sAlong < bladeStartS;
 
+      // Under the water, the oar does not vanish: the blade and the end
+      // of the shaft are still there through the surface - bent by the
+      // ripples, tinted by the water, fainter the deeper they go.
+      if (!aboveOarWater && sAlong > 0.0 && sAlong < oarLen + 0.003) {
+        vec2 dPw = dP + vec2(0.0012 * u_scale * sin(y * 900.0 + u_time * 3.0), 0.0);
+        float swA = dot(dPw, oarT);
+        float swP = dot(dPw, oarN);
+        float subW = shaftHalfW;
+        vec3 subCol = vec3(0.95);
+        if (swA > bladeStartS) {
+          float sbt = clamp((swA - bladeStartS) / (oarLen - bladeStartS), 0.0, 1.0);
+          subW = mix(0.0022, 0.011, sbt < 0.3 ? sbt / 0.3 : 1.0) * u_scale;
+          subCol = vec3(0.85, 0.18, 0.12);
+        }
+        float subM = smoothstep(0.001, -0.001, abs(swP) - subW);
+        float depthFade = smoothstep(0.050 * u_scale, 0.0, oarWaterline - y);
+        col = mix(col, mix(subCol, col, 0.45), subM * depthFade * 0.70);
+      }
+
       if (inShaft && aboveOarWater) {
         float d = abs(sPerp) - shaftHalfW;
         float shaftMask = smoothstep(0.001, -0.001, d);
+        // An ink line along the shaft, the figure's own.
+        col = mix(col, inkCol, smoothstep(inkW * 0.7, inkW * 0.7 - 0.001, d) * 0.85);
         vec3 shaftCol = vec3(0.95, 0.95, 0.95);
         col = mix(col, shaftCol, shaftMask);
         col = mix(col, shaftCol * 0.75,
                   shaftMask * smoothstep(0.0, shaftHalfW, sPerp));
+        // the light along the top of the shaft.
+        col = mix(col, vec3(1.0),
+                  shaftMask * smoothstep(0.35 * shaftHalfW, 0.0, abs(sPerp + 0.45 * shaftHalfW)) * 0.8);
+        // The handle: a dark rubber grip under his hand, a little
+        // thicker than the shaft.
+        float gripL = 0.022 * u_scale;
+        float gripM = smoothstep(0.001, -0.001, abs(sPerp) - shaftHalfW * 1.25) *
+                      step(sAlong, gripL);
+        col = mix(col, vec3(0.13, 0.12, 0.16), gripM);
       }
 
       if (sAlong > lockS - 0.010 * u_scale && sAlong < lockS + 0.006 * u_scale && aboveOarWater) {
@@ -2283,12 +2574,24 @@ const float TAU = 6.2831853;
         float bladeW = mix(0.0044, 0.022, widthCurve) * u_scale;
         float topEdge    =  bladeW * 0.5;
         float bottomEdge = -bladeW * 0.5;
+        // The ink round the blade, a line outside its edge.
+        float bladeInk = max(abs(sPerp) - bladeW * 0.5, sAlong - oarLen);
+        col = mix(col, inkCol, smoothstep(inkW * 0.8, inkW * 0.8 - 0.001, bladeInk) * 0.85);
         if (sPerp < topEdge && sPerp > bottomEdge) {
           float edgeT = min(topEdge - sPerp, sPerp - bottomEdge);
-          float bladeMask = smoothstep(0.0, 0.002, edgeT);
+          // ...and it ends where the oar ends: the 0.003 of slack the
+          // range above allows is for the ink, not for the paint, or
+          // the tip runs out past its own outline.
+          float bladeMask = smoothstep(0.0, 0.002, edgeT) *
+                            smoothstep(oarLen + 0.0004, oarLen - 0.0004, sAlong);
           vec3 bladeMain = vec3(0.85, 0.18, 0.12);
           float face = (sPerp - bottomEdge) / (topEdge - bottomEdge);
-          bladeMain *= mix(0.85, 1.1, face);
+          // the spoon of the blade: lit along one edge, in shade on
+          // the other, with a hard line between them.
+          bladeMain *= mix(0.78, 1.12, smoothstep(0.45, 0.55, face));
+          // the club's white band across its tip.
+          bladeMain = mix(bladeMain, vec3(0.97, 0.96, 0.94),
+                          smoothstep(0.80, 0.83, bt) * (1.0 - smoothstep(0.91, 0.94, bt)));
           col = mix(col, bladeMain, bladeMask);
         }
       }
@@ -2299,10 +2602,25 @@ const float TAU = 6.2831853;
       float capR = capHeadR + 0.002 * u_scale;
       float capMask = smoothstep(capR, capR - 0.001, capDist) * step(head.y, P.y);
       col = mix(col, u_cap, capMask);
-      vec2 visorCenter = head + capFaceDir * 0.014 * u_scale + vec2(0.0, 0.002 * u_scale);
-      float visor = sdEllipse(P - visorCenter, vec2(0.012, 0.003) * u_scale);
+      float visor = capVisorSD(P, head, capFaceDir.x, u_scale);
       float visorMask = smoothstep(0.001, -0.001, visor);
       col = mix(col, vec3(0.05, 0.15, 0.40), visorMask);
+
+      // A rim of light along his top edge: the low sun behind him,
+      // catching his outline. Where the figure is, but would not be a
+      // step towards the light, is the edge that faces it.
+      // Straight down from the sky: a light from the front lit his
+      // whole chest edge, and on the red shirt that cream line read as
+      // skin showing through it.
+      vec2 sunDir = vec2(0.0, 1.0);
+      float figLit = rowerSD(P + sunDir * 0.0045 * u_scale, foot, knee, hip, shoulder,
+                             elbow, hand, head, u_scale);
+      float rimLight = smoothstep(0.0005 * u_scale, -0.0010 * u_scale, figD) *
+                       smoothstep(-0.0010 * u_scale, 0.0008 * u_scale, figLit) *
+                       step(deckLine, y);
+      // Added, not mixed in: it brightens what is there (the blue cap
+      // stays blue) instead of painting a cream line over it.
+      col += vec3(1.0, 0.85, 0.65) * rimLight * 0.28;
 
       // A shower late in the morning, most days (75%), lighter or heavier
       // from one day to the next. Was 50%/20%-of-cycle (~10% of time rains,

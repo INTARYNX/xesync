@@ -296,15 +296,26 @@ test('the boat and its oar are in front of the koi', async ({ page }) => {
 
   const without = frames.without;
   const withKoi = frames.with;
+  // The oar's own colour: the shaft's grey, and its shaded half.
+  // Neutral - not the white of the shirt, not the tan of the skin,
+  // not the green of the hull, and not the reflections, which are
+  // tinted by the water they are in.
+  function oarColour(j) {
+    if (j < 0 || j >= without.length) return false;
+    const r = without[j], g = without[j + 1], b = without[j + 2];
+    return Math.abs(r - g) <= 3 && Math.abs(g - b) <= 3 && r >= 170 && r <= 250;
+  }
+  const row = BIG.w * 4;
   let oars = 0, painted = 0;
   for (let i = 0; i < without.length; i += 4) {
     const r = without[i], g = without[i + 1], b = without[i + 2];
-    // The oar's own colour: the shaft's grey, and its shaded half.
-    // Neutral - not the white of the shirt, not the tan of the skin,
-    // not the green of the hull, and not the reflections, which are
-    // tinted by the water they are in.
-    if (Math.abs(r - g) > 3 || Math.abs(g - b) > 3) continue;
-    if (r < 170 || r > 250) continue;
+    if (!oarColour(i)) continue;
+    // Its core, not its edge: a pixel half oar and half water can pass
+    // for grey (the colour test alone let one through, once the koi's
+    // halo lit the water behind it). The shaft is a diagonal, so a core
+    // pixel has the oar on both sides of it, across or up and down.
+    if (!((oarColour(i - 4) && oarColour(i + 4)) ||
+          (oarColour(i - row) && oarColour(i + row)))) continue;
     oars++;
     // A hair of tolerance: where the shaft crosses the hull's own
     // edge, the boat's own blending shows a few counts. If she were
@@ -380,8 +391,15 @@ test('the koi swims clear of the score HUD, on a phone held sideways', async ({ 
     document.getElementById('run-koi-wrap').classList.add('on');
     // She surfaces from the depths and settles under the hull.
     RowingAnimation.setFish({ present: true, hold: 0.6 });
+    window.__koiStart = RowingAnimation._internals.sceneClock();
   });
-  await page.waitForTimeout(2500);
+  // 2.5 s of the scene's own time, not of the wall clock: she rises
+  // frame by frame, and this headless browser draws the shader in
+  // software - on a slow frame the scene lives less than the test waits,
+  // and she was measured still on her way up.
+  await expect.poll(() => page.evaluate(() =>
+    RowingAnimation._internals.sceneClock() - window.__koiStart), { timeout: 20000 })
+    .toBeGreaterThan(2.5);
 
   const m = await page.evaluate(() => {
     const canvas = document.getElementById('glCanvas').getBoundingClientRect();
