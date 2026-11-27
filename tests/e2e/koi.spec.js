@@ -377,17 +377,9 @@ test('the koi swims clear of the score HUD, on a phone held sideways', async ({ 
   await page.addStyleTag({ content: 'html,body{height:100%;margin:0;}' });
   await page.evaluate(() => {
     initRowing();
-    // The game HUD, as the game layer leaves it: on, with the day's
-    // marks on it (the push dots make the chip taller).
+    // The game HUD, as the game layer leaves it: on, with the koi's ring.
     const hud = document.getElementById('run-hud');
     hud.style.display = '';
-    const dots = document.getElementById('run-push-dots');
-    dots.style.display = '';
-    for (let i = 0; i < 4; i++) {
-      const d = document.createElement('span');
-      d.className = 'run-push-dot';
-      dots.appendChild(d);
-    }
     document.getElementById('run-koi-wrap').classList.add('on');
     // She surfaces from the depths and settles under the hull.
     RowingAnimation.setFish({ present: true, hold: 0.6 });

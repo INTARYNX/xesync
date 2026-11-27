@@ -10,7 +10,7 @@
   ui.offline = !navigator.onLine;
   ui.debug   = params.get('debug') === 'true';
 
-  Bridge.setHandlers({
+  Bridge.setHandlers(capturedHandlers({
     autoLogin:     onAutoLogin,
     scanResult:    function (m) { showDevices(m); },
     connectResult: onConnectResult,
@@ -21,7 +21,9 @@
     uploadWorkout: onUploadWorkout,
     tagCleared:    function ()  {},
     goHome:        showHome
-  });
+  }));
+
+  if (XESYNC_CONFIG.captureSession) startCapture();
 
   bootTimer = setTimeout(finishBoot, 1500);
 
@@ -84,9 +86,25 @@ var ghostProfile = null;
 var sessionCount = 0;
 var currentLivery = null;
 
-function sessionCountKey() { return 'xesync.sessionCount.v1'; }
+// What the phone keeps for a rower is that rower's own: scoped by the account
+// AND the server it logged in to. The keys used to be one for the whole
+// phone, so a ghost to race or a livery earned on one account dressed the
+// next - a session on a new account raced a stranger's best run (seen on a
+// real session: a 20-minute, 4 km ghost for an account with no workout).
+function cacheScope() { return (ui.username || 'guest') + '@' + ((typeof XESYNC_CONFIG !== 'undefined' && XESYNC_CONFIG.apiBaseUrl) || ''); }
+
+// The old, phone-wide keys. Nobody can say whose they were, so they are dropped.
+function dropLegacyCaches() {
+  try {
+    localStorage.removeItem('xesync.ghostProfile.v1');
+    localStorage.removeItem('xesync.sessionCount.v1');
+  } catch (e) {}
+}
+
+function sessionCountKey() { return 'xesync.sessionCount.v2.' + cacheScope(); }
 
 function loadCachedSessionCount() {
+  dropLegacyCaches();
   try {
     var raw = parseInt(localStorage.getItem(sessionCountKey()), 10);
     return (isFinite(raw) && raw > 0) ? raw : 0;
@@ -134,8 +152,17 @@ function setSessionCount(n) {
 // comes from the server, but a session started without a network should
 // still have something to race against - the cached profile of the last
 // known best run.
-function ghostCacheKey() { return 'xesync.ghostProfile.v1'; }
+function ghostCacheKey() { return 'xesync.ghostProfile.v2.' + cacheScope(); }
+// The server answered and this rower has no run worth racing: whatever is kept
+// is not theirs to race, or is gone. The cache is for a session with no
+// network, not for one that has just been told there is nothing.
+function forgetGhost() {
+  ghostProfile = null;
+  try { localStorage.removeItem(ghostCacheKey()); } catch (e) {}
+  if (typeof setGhostProfile === 'function') setGhostProfile(null);
+}
 function loadCachedGhost() {
+  dropLegacyCaches();
   try {
     var raw = localStorage.getItem(ghostCacheKey());
     if (!raw) return null;
@@ -249,6 +276,9 @@ function hideRegisterSuccess() { goScreen('login'); }
 function setSession(token, username) {
   ui.token = token; ui.username = username;
   setUserBadge(username);
+  // A login makes the capture queue sendable: what could not go out while
+  // there was no session goes now.
+  capFlush();
 }
 function clearSession() {
   ui.token = null; ui.username = null;
@@ -358,6 +388,12 @@ function stopScan() {
 }
 
 function showDevices(msg) {
+  // The scan could not be done at all (Bluetooth off or not allowed): say so,
+  // instead of the empty list of a room with no rower in it.
+  if (msg && msg.error) {
+    renderScanError(msg.error);
+    return;
+  }
   var seen = {};
   var devices = (msg.devices || []).reduce(function (acc, d) {
     var parts = (d.id || '').trim().split(/\s+/);
@@ -397,6 +433,7 @@ function onConnectResult(msg) {
   // the live session.
   if (ui.overlay === 'reconnect') {
     if (msg.success) {
+      capMark('reconnected');
       stopReconnect();
       closeOverlay();        // back to the live rowing screen, tracking intact
     }
@@ -417,14 +454,43 @@ function onConnectResult(msg) {
     ui.connected = true;
     rememberDevice(pendingDevice);
     enterRowing();
+    capMark('connect');
   } else {
     setConnectingLabel(msg.error || 'CONNECTION FAILED');
     setTimeout(function () { goScreen('scan'); }, 2000);
   }
 }
 
+// A session starts on the first stroke - so a rower who strokes before they have
+// chosen a mode would start one they never chose, in the mode the app happened to
+// have, and the menu would vanish under them. A mode has to be chosen on the menu,
+// every time; until it is, the session does not start and the screen says STOP
+// ROWING (see ftms_integration.js's canStartSession / onFtmsTooEarly).
+var modeChosen = false;
+var tooEarlyTimer = null;
+
+function hideTooEarly() {
+  if (tooEarlyTimer) { clearTimeout(tooEarlyTimer); tooEarlyTimer = null; }
+  if (typeof GameModesView !== 'undefined') GameModesView.showTooEarly(false);
+}
+
+window.canStartSession = function () {
+  return ui.screen !== 'ready' || modeChosen;
+};
+
+// Called by every packet that shows the rower rowing while the menu waits. The
+// message stays up for as long as they row and for three seconds after.
+window.onFtmsTooEarly = function () {
+  if (!tooEarlyTimer) capMark('too_early');
+  if (tooEarlyTimer) clearTimeout(tooEarlyTimer);
+  if (typeof GameModesView !== 'undefined') GameModesView.showTooEarly(true);
+  tooEarlyTimer = setTimeout(hideTooEarly, 3000);
+};
+
 function enterRowing() {
   showLoadingOverlay();
+  modeChosen = false;
+  hideTooEarly();
   // The screen that waits for the first stroke. Not the rowing screen:
   // that one belongs to the session, and a session starts cold - the
   // score, the chain and the lift all begin at zero. The scene and the
@@ -461,6 +527,7 @@ var reconnectAbandoned = false;
 
 function onDisconnected() {
   if (ui.overlay === 'reconnect') return;  // already reconnecting
+  capMark('disconnected');
   reconnectTries = 0;
   openOverlay('reconnect');
   attemptReconnect();
@@ -519,19 +586,213 @@ function debugMode() {
 
 // -- FTMS raw data ---------------------------------------------------
 function onFtmsData(data) {
+  // Captured before the app sees it: if this very frame is what breaks the
+  // app, it has to be in the record already.
+  if (typeof Capture !== 'undefined') Capture.frame(data);
   ingestData(data);
-  if (XESYNC_CONFIG.logRawData) logRaw(data);
 }
 
-function logRaw(data) {
-  if (!ui.token) return;   // server rejects tokenless calls; don't bother it
-  var d = new Date();
-  var p = function (n, w) { return String(n).padStart(w || 2, '0'); };
-  var dateStr = p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' +
-                p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()) + '.' +
-                p(d.getMilliseconds(), 3);
-  Api.logRawData(ui.token, dateStr, data);
+// -- Capture (capture builds only) ------------------------------------
+// config.js's captureSession turns capture.js on: every frame, the instant
+// it arrived, and what the app did with it, uploaded for a replay. capture.js
+// is pure; what it needs from the app - the upload, the meta - is given here.
+// Everything below is inert in a normal build: capture.js ignores every call
+// until init(), which only startCapture() makes.
+function startCapture() {
+  if (typeof Capture === 'undefined') return;
+  var storage = null;
+  try { storage = window.localStorage; } catch (e) {}
+  Capture.init({
+    upload: function (id, seq, body) {
+      // No session yet (the capture can start before a login): reject, so
+      // the chunk stays queued instead of being refused. It is the app that
+      // has no session, not the server that is down, and the badge says which.
+      if (!ui.token) {
+        var e = new Error('not logged in');
+        e.notLoggedIn = true;
+        return Promise.reject(e);
+      }
+      return Api.logCapture(ui.token, id, seq, body);
+    },
+    probe: function () { return Api.ping(); },
+    meta: captureMeta,
+    storage: storage,
+    onStatus: function (s) { setCaptureBadge(s); }
+  });
+  // The app going to the background may be the last thing it does.
+  document.addEventListener('visibilitychange', function () {
+    capMark('visibility', document.visibilityState);
+    if (document.visibilityState === 'hidden') capFlush();
+  });
+  window.addEventListener('online',  function () { capMark('network', 'online'); });
+  window.addEventListener('offline', function () { capMark('network', 'offline'); });
+  // A bug that throws is the best thing a capture can hold.
+  window.addEventListener('error', function (e) {
+    capMark('error', {
+      message: e.message, source: e.filename, line: e.lineno, col: e.colno,
+      stack: e.error && e.error.stack ? String(e.error.stack).slice(0, 2000) : null
+    });
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e.reason;
+    capMark('error', { message: String(r && r.message || r), stack: r && r.stack ? String(r.stack).slice(0, 2000) : null });
+  });
+  observeApp();
+  // The capture opens here, at the launch: from the first moment to the last,
+  // not from the moment the rower connects.
+  capMark('boot', { screen: ui.screen, online: navigator.onLine, visible: document.visibilityState, storage: storageSnapshot() });
 }
+
+// What the app had saved on the phone when it started: the rower it remembers
+// (the scan connects to it by itself), the ghost and the session count it kept,
+// the way to row it was left on. They are inputs the app reads at launch, so a
+// replay needs them as they were. Never a secret - the login token lives in the
+// native store, not in localStorage - and never the capture's own queue.
+function storageSnapshot() {
+  var out = {};
+  try {
+    for (var i = 0; i < localStorage.length; i++) {
+      var key = localStorage.key(i);
+      if (key.indexOf('xesync.capture.') === 0) continue;
+      var value = localStorage.getItem(key);
+      if (value !== null && value.length <= 300000) out[key] = value;
+    }
+  } catch (e) {}
+  return out;
+}
+
+// What the rower did and saw, from the launch on: the taps, the screens, what
+// the native layer told the app, what the server answered. With the frames,
+// that is every input the app has - so a replay can do the same things at the
+// same moments, and show the same screens.
+//
+// Observation only: each wrapper calls the original with the same arguments
+// and hands its result back untouched. Nothing here decides anything, and it
+// is only installed in a capture build.
+function observeApp() {
+  // Every tap, before the app handles it.
+  document.addEventListener('click', function (e) { capMark('tap', tapSummary(e)); }, true);
+
+  // Which screen, and which overlay, the rower was on - and when it changed.
+  ['goScreen', 'openOverlay', 'closeOverlay'].forEach(function (name) {
+    var original = globalThis[name];
+    if (typeof original !== 'function') return;
+    globalThis[name] = function () {
+      var result = original.apply(this, arguments);
+      capMark('screen', { screen: ui.screen, overlay: ui.overlay, via: name });
+      return result;
+    };
+  });
+
+  // What the server answered, and how long it took: the status, never the
+  // content (a login carries a token).
+  Object.keys(Api).forEach(function (name) {
+    if (name === 'logCapture' || name === 'ping') return;
+    var original = Api[name];
+    Api[name] = function () {
+      var t = Date.now();
+      var p = original.apply(Api, arguments);
+      Promise.resolve(p).then(function (r) {
+        // The server's own words for a refusal ("Invalid or expired token"): they
+        // are what the rower reads on the screen, and a fixed string, not a secret.
+        capMark('api', { name: name, ms: Date.now() - t, status: r && r.status,
+                         message: r && r.status === 'error' ? r.error : undefined,
+                         // Whose account: the caches the app keeps are scoped by it.
+                         user: r && (r.username || r.username_out) || undefined,
+                         rows: Array.isArray(r) ? r.length : undefined });
+      }, function (e) {
+        capMark('api', { name: name, ms: Date.now() - t, error: String(e && e.message || e) });
+      });
+      return p;
+    };
+  });
+
+  // The two things the scene is dressed with that come from elsewhere than the
+  // rower: the ghost to race, and how many sessions the rower has done. Without
+  // them a replay could not show a ghost - or know why there was none.
+  var setGhost = globalThis.setGhostProfile;
+  if (typeof setGhost === 'function') {
+    globalThis.setGhostProfile = function (profile) {
+      capMark('ghost', profile || null);
+      return setGhost.apply(this, arguments);
+    };
+  }
+  var setCount = globalThis.setSessionCount;
+  if (typeof setCount === 'function') {
+    globalThis.setSessionCount = function (n) {
+      capMark('sessionCount', n);
+      return setCount.apply(this, arguments);
+    };
+  }
+}
+
+// A tap, as a replay can find it again: the nearest id and the path from it,
+// the coordinates, and what it says - never what is typed in a field.
+function tapSummary(e) {
+  var el = e.target;
+  var tap = { path: selectorOf(el), x: Math.round(e.clientX), y: Math.round(e.clientY) };
+  if (el && el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') {
+    tap.text = String(el.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  }
+  return tap;
+}
+
+function selectorOf(el) {
+  var parts = [];
+  while (el && el.nodeType === 1 && el !== document.body) {
+    if (el.id) { parts.unshift('#' + el.id); break; }
+    var index = 1;
+    for (var sib = el.previousElementSibling; sib; sib = sib.previousElementSibling) {
+      if (sib.tagName === el.tagName) index++;
+    }
+    parts.unshift(el.tagName.toLowerCase() + ':nth-of-type(' + index + ')');
+    el = el.parentElement;
+  }
+  return parts.join(' > ');
+}
+
+// Every message the native layer sends the app. The handlers are wrapped, and
+// each message goes through to its handler untouched.
+function capturedHandlers(map) {
+  if (!XESYNC_CONFIG.captureSession) return map;
+  var out = {};
+  Object.keys(map).forEach(function (action) {
+    out[action] = function (msg) {
+      // The rower's frames are recorded as frames, with the ones the bridge dropped.
+      if (action !== 'ftmsData') capMark('native', nativeSummary(action, msg));
+      return map[action](msg);
+    };
+  });
+  return out;
+}
+
+// What happened - never what is secret or large: a token, a stored workout.
+function nativeSummary(action, msg) {
+  var s = { action: action };
+  if (action === 'autoLogin') s.hasToken = !!(msg && msg.token);
+  else if (action === 'scanResult') { s.devices = msg && msg.devices; if (msg && msg.error) s.error = msg.error; }
+  else if (action === 'connectResult') { s.success = !!(msg && msg.success); if (msg && msg.error) s.error = msg.error; }
+  else if (action === 'uploadWorkout') s.workout = msg && msg.workout;
+  return s;
+}
+
+// What a replay has to reproduce: the build, the screen, the clock's zone
+// (the day's course is read off the local date), and the mode.
+function captureMeta() {
+  return {
+    appVersion: XESYNC_CONFIG.appVersion,
+    renderMode: XESYNC_CONFIG.renderMode,
+    // The server the app is logged in to: the caches it keeps are scoped by it.
+    apiBaseUrl: XESYNC_CONFIG.apiBaseUrl,
+    userAgent: navigator.userAgent,
+    screen: { w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio || 1 },
+    tzOffsetMin: new Date().getTimezoneOffset(),
+    gameMode: gameMode
+  };
+}
+
+function capMark(name, data) { if (typeof Capture !== 'undefined') Capture.mark(name, data); }
+function capFlush() { if (typeof Capture !== 'undefined') Capture.flush(); }
 
 function onUploadWorkout(msg) {
   // Native storage returns serialized JSON; the RPC expects a JSON object.
@@ -553,6 +814,7 @@ function onUploadWorkout(msg) {
 // Decides online (Api) vs offline (Bridge to native storage), then
 // reports 'online' | 'offline' back through `done`.
 window.onWorkoutSave = function (tag, payload, done) {
+  capMark('save', { tag: tag });
   function saveOffline() {
     // The current bridge returns a promise that resolves only once the
     // payload is actually persisted. Fall back to a fixed delay for any
@@ -592,12 +854,15 @@ window.onWorkoutSave = function (tag, payload, done) {
 };
 
 window.onLeaveRowing = function () {
+  capMark('leave');
   CoachingView.reset();
   setConnectingLabel('');
   goScreen('connecting');
 };
 
 window.onWorkoutComplete = function (savedState, extra) {
+  // The piece is over: send what is held now, rather than in five seconds.
+  capFlush();
   renderPostWorkout(savedState, !!ui.token,
                     extra && extra.splitsTable,
                     extra && extra.coachingSummary,
@@ -653,7 +918,10 @@ function gameFeatures() {
 }
 function chooseGameMode(key) {
   if (typeof GameModes === 'undefined' || !GameModes.has(key)) return;
+  modeChosen = true;
+  hideTooEarly();
   gameMode = key;
+  capMark('mode', key);
   saveGameMode();
   var f = gameFeatures();
   Coaching.setMode(f.coaching ? 'coaching' : 'justRow');
@@ -678,9 +946,8 @@ function applyGameModes() {
   // The day's par. The sky still follows the day - that is the scene's
   // weather, not the game's business.
   RunScore.setDailyPar(runState, m.daily ? dailyCourse : null);
-  RunView.setDailyCourse(m.daily ? dailyCourse : null);
 
-  // The koi: the push calls it only when the game is on.
+  // The koi: it only swims when the game is on.
   RunScore.setFishEnabled(runState, m.koi);
   if (!m.koi) {
     if (typeof setFish === 'function') {
@@ -723,7 +990,7 @@ function loadGhost() {
       // done, which is what the livery is read from.
       setSessionCount(list.length);
       var best = Ghost.bestRun(list);
-      if (!best) return null;
+      if (!best) { forgetGhost(); return null; }
       return Api.getWorkout(ui.token, best.workout_id)
         .then(function (row) {
           if (!row || !row.samples || !row.samples.length) return null;
@@ -740,6 +1007,7 @@ function loadGhost() {
 }
 
 window.onFtmsSessionStart = function () {
+  hideTooEarly();
   Coaching.reset();
   // The way to row, and the coaching it implies.
   loadGameMode();
@@ -773,15 +1041,17 @@ window.onFtmsSessionStart = function () {
   // And the ghost of the best run. The cached one is put in place
   // straight away, so a session without a network still has a ghost;
   // the fresh one replaces it a moment later if the server knows better.
+  // This rower's own, or none: the ghost of the previous account, still in
+  // memory when someone else logs in without the app having restarted, does
+  // not stay.
   var cached = loadCachedGhost();
-  if (cached) {
-    ghostProfile = cached;
-    if (typeof setGhostProfile === 'function') setGhostProfile(cached);
-  }
+  ghostProfile = cached;
+  if (typeof setGhostProfile === 'function') setGhostProfile(cached);
 
   // Then the switches, last: they are what applies the chip, the par,
   // the ghost, the dressing and the koi to the session that is starting.
   applyGameModes();
+  capMark('session_start', { gameMode: gameMode, day: dailyCourse });
 
   // The rower has started: the screen that waited for it has done its
   // job, and the session gets the screen it belongs to.
@@ -789,10 +1059,30 @@ window.onFtmsSessionStart = function () {
   if (typeof GameModesView !== 'undefined') GameModesView.hideWaiting();
 };
 window.onFtmsPause = function () {
+  capMark('pause');
+  // A paused session has no clock for a koi to swim on: it lets go.
+  var released = RunScore.release(runState);
+  if (released) capMark('run', released);
+  showFish();
   Coaching.onPause();
   CoachingView.hideChallenge();
 };
-window.onFtmsResume = function () { Coaching.onResume(); };
+window.onFtmsResume = function () { capMark('resume'); Coaching.onResume(); };
+// What the game says about the koi, to the scene and to the HUD.
+function showFish() {
+  var fishState = RunScore.fishState(runState);
+  if (typeof setFish === 'function') setFish(fishState);
+  if (typeof RunView !== 'undefined') RunView.setFish(fishState);
+}
+
+// The rower has stopped sending packets (ftms_integration.js's watchdog): time
+// passes and the boat does not, so the koi swims away and leaves the screen.
+window.onFtmsIdle = function (snapshot) {
+  var evt = RunScore.idle(runState, snapshot);
+  if (evt) capMark('run', evt);
+  showFish();
+};
+
 window.onFtmsTick = function (snapshot) {
   var evt = Coaching.tick(snapshot);
   if (evt) CoachingView.showMessage(CoachingText.resolve(evt.textKey, evt.textArgs));
@@ -802,6 +1092,9 @@ window.onFtmsTick = function (snapshot) {
   // coaching layer and vice versa: both are just readers of the same
   // measures.
   var runEvt = RunScore.tick(runState, snapshot);
+  // What the game decided - the koi appearing, being landed, diving, the
+  // chain moving. The replay of a capture has to arrive at the same events.
+  if (runEvt) capMark('run', runEvt);
   RunView.render(runState);
 
   // The scene's half of the game layer: the chain level goes to the
@@ -810,18 +1103,12 @@ window.onFtmsTick = function (snapshot) {
   if (typeof setChainLevel === 'function') {
     setChainLevel(RunScore.chainLevel(runState));
   }
-  // The koi. The game layer says whether it is there and how close it
-  // is to being landed; the scene swims it, and the HUD shows the hold.
-  // The mode's whole point is that koi, so the hold has to be readable:
-  // the ring fills while the chain keeps it, and turns gold when one is
+  // The koi. The game layer says whether it is there and how far ahead
+  // it is; the scene swims it, and the HUD's ring is the distance closed
+  // so far. The mode's whole point is that koi, so it has to be readable:
+  // the ring fills as the boat gains on it, and turns gold when one is
   // landed.
-  var fishState = RunScore.fishState(runState);
-  if (typeof setFish === 'function') {
-    setFish(fishState);
-  }
-  if (typeof RunView !== 'undefined') {
-    RunView.setFish(fishState);
-  }
+  showFish();
   if (runEvt && runEvt.type === 'chain_up' && typeof pulseChain === 'function') {
     pulseChain();
   }

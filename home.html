@@ -134,7 +134,15 @@
           .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       }
 
-      function renderCard(w, runScore, dailyPar, koiLanded) {
+      // How many koi a session landed, from a row of list_workout_kois. A server
+      // from before the count says only that one was landed, which was one koi.
+      function koiOf(k) {
+        if (!k) return 0;
+        if (typeof k.koi_count === 'number' && k.koi_count > 0) return k.koi_count;
+        return k.koi_landed === true ? 1 : 0;
+      }
+
+      function renderCard(w, runScore, dailyPar, koiCount) {
         // The score, when the session had one. Old workouts have none and
         // simply do not show it.
         var score = (runScore === null || runScore === undefined)
@@ -148,14 +156,16 @@
             + ' stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/>'
             + '<path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg></div>'
           : '';
-        // The koi, when one was landed: a small mark, the way the course
-        // of the day leaves one.
-        var koi = koiLanded === true
-          ? '<div class="card-koi" title="a koi was landed">'
+        // The koi, when any was landed: a small mark, the way the course
+        // of the day leaves one - and how many, when it was more than one.
+        var koi = koiCount > 0
+          ? '<div class="card-koi" title="' + (koiCount === 1 ? 'a koi was landed' : koiCount + ' koi were landed') + '">'
             + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"'
             + ' stroke-linecap="round" stroke-linejoin="round">'
             + '<path d="M3 12c3.5-4 11-4 14.5 0C14 16 6.5 16 3 12z"/>'
-            + '<path d="M17.5 12L21 8.5v7L17.5 12z"/></svg></div>'
+            + '<path d="M17.5 12L21 8.5v7L17.5 12z"/></svg>'
+            + (koiCount > 1 ? '<span class="card-koi-n">&times;' + koiCount + '</span>' : '')
+            + '</div>'
           : '';
         return '<div class="rowing-card" onclick="openWorkout(\'' + escHtml(w.workout_id) + '\')">'
           + '<div class="card-header">' + escHtml(fmtDate(w.workout_date)) + par + koi + score + '</div>'
@@ -348,11 +358,19 @@
         }
 
         var charts = [
-          { title: 'Pace',       idx: 5, color: '#00A2E8', avg: w.avg_pace_sec, fmt: fmtPace,                                  unit: '/500m' },
+          // The pace of a session recorded before the first sample stopped carrying the
+          // recorder's own default (150 s, at t = 0) starts on a point nobody rowed: leave it out.
+          { title: 'Pace',       idx: 5, color: '#00A2E8', avg: w.avg_pace_sec, fmt: fmtPace, tick: fmtPace, unit: '/500m',
+            skip: function (s) { return +s[0] === 0 && +s[5] === 150; } },
           { title: 'Watts',      idx: 3, color: '#fa3',    avg: w.avg_watts,    fmt: function(v){ return Math.round(v); },      unit: 'W'     },
           { title: 'SPM',        idx: 2, color: '#6cf',    avg: w.avg_spm,      fmt: function(v){ return (+v).toFixed(1); },    unit: ''      },
           { title: 'Heart Rate', idx: 4, color: '#f55',    avg: w.avg_hr,       fmt: function(v){ return Math.round(v); },      unit: 'bpm'   }
         ];
+
+        // One time axis for the four charts: the session's own, from its first sample to its
+        // last. Each chart used to run from its own first sample to its own last, so a series
+        // that began a little later was stretched, and the four did not line up.
+        var span = { xMin: +samples[0][0], xMax: +samples[samples.length - 1][0] };
 
         container.innerHTML = summaryHtml
           + '<div class="charts-grid">'
@@ -361,15 +379,34 @@
               return '<div class="chart-wrap">'
                 + '<div class="chart-title">' + c.title + '</div>'
                 + '<div class="chart-current" style="color:' + c.color + '">' + avgDisp + '</div>'
-                + svgChart(samples, c.idx, c.color)
+                + svgChart(samples, c.idx, c.color, { xMin: span.xMin, xMax: span.xMax, tick: c.tick || null, skip: c.skip || null })
                 + '</div>';
             }).join('')
           + '</div>';
       }
 
-      function svgChart(samples, idx, color) {
+      // The range a series is drawn in: from its 2nd to its 98th percentile, so a few seconds of
+      // start-up (the boat standing still, the first strokes) do not set the scale of the
+      // whole row and flatten everything that matters into a line at the bottom. What lies
+      // outside is clipped to the edge. And never below zero for what cannot be: no
+      // watts, strokes or pace under nothing.
+      function chartRange(ys) {
+        var sorted = ys.slice().sort(function (a, b) { return a - b; });
+        var n = sorted.length;
+        var cut = n >= 20 ? Math.floor(n * 0.02) : 0;
+        var lo = sorted[cut], hi = sorted[n - 1 - cut];
+        var pad = (hi - lo) * 0.12 || 1;
+        var yMin = lo - pad, yMax = hi + pad;
+        if (sorted[0] >= 0 && yMin < 0) yMin = 0;
+        return { yMin: yMin, yMax: yMax };
+      }
+
+      function svgChart(samples, idx, color, opts) {
+        opts = opts || {};
         var W = 600, H = 160, padL = 36, padR = 12, padT = 14, padB = 22;
-        var valid = samples.filter(function (s) { return s[idx] != null; });
+        var valid = samples.filter(function (s) {
+          return s[idx] != null && !(opts.skip && opts.skip(s));
+        });
         if (!valid.length) {
           return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="chart-svg" preserveAspectRatio="none">'
                + '<text x="' + (W/2) + '" y="' + (H/2) + '" text-anchor="middle" class="chart-label">no data</text>'
@@ -378,23 +415,29 @@
         var n    = valid.length;
         var xs   = valid.map(function (s) { return +s[0]; });
         var ys   = valid.map(function (s) { return +s[idx]; });
-        var xMin = xs[0], xMax = xs[n - 1];
-        var yMin = Math.min.apply(null, ys);
-        var yMax = Math.max.apply(null, ys);
-        var yPad = (yMax - yMin) * 0.12 || 1;
-        yMin -= yPad; yMax += yPad;
+        var xMin = opts.xMin != null ? opts.xMin : xs[0];
+        var xMax = opts.xMax != null ? opts.xMax : xs[n - 1];
+        var range = chartRange(ys);
+        var yMin = range.yMin, yMax = range.yMax;
 
         var sx = function (x) { return padL + (x - xMin) / (xMax - xMin || 1) * (W - padL - padR); };
         var sy = function (y) { return H - padB - (y - yMin) / (yMax - yMin || 1) * (H - padT - padB); };
 
+        var yTop = padT, yBottom = H - padB;
+        var clip = function (y) { return Math.max(yTop, Math.min(yBottom, y)); };
         var pts = [];
-        for (var i = 0; i < n; i++) pts.push([sx(xs[i]), sy(ys[i])]);
+        for (var i = 0; i < n; i++) pts.push([sx(xs[i]), clip(sy(ys[i]))]);
 
         var d = 'M' + pts[0][0].toFixed(1) + ',' + pts[0][1].toFixed(1);
         for (var i = 0; i < pts.length - 1; i++) {
           var p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
           var cp1x = p1[0] + (p2[0] - p0[0]) / 6, cp1y = p1[1] + (p2[1] - p0[1]) / 6;
           var cp2x = p2[0] - (p3[0] - p1[0]) / 6, cp2y = p2[1] - (p3[1] - p1[1]) / 6;
+          // The curve is smooth, but it stays between the two points it joins: a spline that
+          // overshoots draws a dip below zero, or a peak that was never rowed.
+          var segLo = Math.min(p1[1], p2[1]), segHi = Math.max(p1[1], p2[1]);
+          cp1y = Math.max(segLo, Math.min(segHi, cp1y));
+          cp2y = Math.max(segLo, Math.min(segHi, cp2y));
           d += ' C' + cp1x.toFixed(1) + ',' + cp1y.toFixed(1)
              + ' ' + cp2x.toFixed(1) + ',' + cp2y.toFixed(1)
              + ' ' + p2[0].toFixed(1) + ',' + p2[1].toFixed(1);
@@ -408,7 +451,7 @@
           var v  = yMin + (yMax - yMin) * (k / 3);
           var yp = sy(v).toFixed(1);
           yTicks += '<line x1="' + padL + '" x2="' + (W-padR) + '" y1="' + yp + '" y2="' + yp + '" stroke="#1a1a1a" stroke-width="1"/>'
-                  + '<text x="' + (padL-5) + '" y="' + (parseFloat(yp)+3) + '" text-anchor="end" class="chart-label">' + Math.round(v) + '</text>';
+                  + '<text x="' + (padL-5) + '" y="' + (parseFloat(yp)+3) + '" text-anchor="end" class="chart-label">' + (opts.tick ? opts.tick(v) : Math.round(v)) + '</text>';
         }
 
         return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="chart-svg" preserveAspectRatio="none">'
@@ -424,7 +467,10 @@
              + '</svg>';
       }
 
-      function renderSummary(rows, koiCount) {
+      // koiByWorkout is the koi landed per session ({ workout_id: n }), or null
+      // when the server could not answer - then no koi is shown anywhere in the
+      // summary. Zero is a real answer, and it is shown.
+      function renderSummary(rows, koiByWorkout) {
         var now = new Date();
         var startOfWeek = new Date(now);
         startOfWeek.setHours(0,0,0,0);
@@ -435,11 +481,12 @@
         var startOfYear  = new Date(now.getFullYear(), 0, 1);
 
         var buckets = {
-          week:     { dist: 0, dur: 0, count: 0 },
-          lastWeek: { dist: 0, dur: 0, count: 0 },
-          month:    { dist: 0, dur: 0, count: 0 },
-          year:     { dist: 0, dur: 0, count: 0 }
+          week:     { dist: 0, dur: 0, count: 0, koi: 0 },
+          lastWeek: { dist: 0, dur: 0, count: 0, koi: 0 },
+          month:    { dist: 0, dur: 0, count: 0, koi: 0 },
+          year:     { dist: 0, dur: 0, count: 0, koi: 0 }
         };
+        var koiTotal = koiByWorkout ? 0 : null;
 
         // Simple, honest personal bests (AMELIORATIONS_PRODUIT.md section 5):
         // longest distance and longest duration only - no 1km PB here, since
@@ -450,14 +497,34 @@
         rows.forEach(function (w) {
           var d = new Date(w.workout_date);
           var dist = w.distance_m || 0, dur = w.duration_sec || 0;
-          if (d >= startOfWeek)          { buckets.week.dist     += dist; buckets.week.dur     += dur; buckets.week.count++;     }
-          else if (d >= startOfLastWeek) { buckets.lastWeek.dist += dist; buckets.lastWeek.dur += dur; buckets.lastWeek.count++; }
-          if (d >= startOfMonth) { buckets.month.dist += dist; buckets.month.dur += dur; buckets.month.count++; }
-          if (d >= startOfYear)  { buckets.year.dist  += dist; buckets.year.dur  += dur; buckets.year.count++;  }
+          var koi = koiByWorkout ? (koiByWorkout[w.workout_id] || 0) : 0;
+          if (koiByWorkout) koiTotal += koi;
+          if (d >= startOfWeek)          { buckets.week.dist     += dist; buckets.week.dur     += dur; buckets.week.count++;     buckets.week.koi     += koi; }
+          else if (d >= startOfLastWeek) { buckets.lastWeek.dist += dist; buckets.lastWeek.dur += dur; buckets.lastWeek.count++; buckets.lastWeek.koi += koi; }
+          if (d >= startOfMonth) { buckets.month.dist += dist; buckets.month.dur += dur; buckets.month.count++; buckets.month.koi += koi; }
+          if (d >= startOfYear)  { buckets.year.dist  += dist; buckets.year.dur  += dur; buckets.year.count++;  buckets.year.koi  += koi; }
 
           if (!bestDistance || dist > bestDistance.dist) bestDistance = { dist: dist, date: w.workout_date };
           if (!bestDuration || dur  > bestDuration.dur)  bestDuration = { dur: dur,   date: w.workout_date };
         });
+
+        // The koi mark: the fish that is the reason for the number. It is the
+        // same one in the period blocks and in the total.
+        var koiIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"'
+          + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+          + '<path d="M2.4 12c3.7-4.5 11.8-4.5 15.5 0-3.7 4.5-11.8 4.5-15.5 0z"/>'
+          + '<path d="M17.9 12l3.7-3.4v6.8L17.9 12z"/>'
+          + '</svg>';
+
+        // The koi landed in a period: a line of its own under the sessions, the
+        // way the total below has one. Nothing at all when the server could
+        // not say (koiByWorkout is null).
+        function koiLine(b) {
+          if (!koiByWorkout) return '';
+          return '<span class="summary-koi-line" title="'
+            + (b.koi === 1 ? '1 koi caught' : b.koi + ' koi caught') + '">'
+            + b.koi + koiIcon + '</span>';
+        }
 
         function block(label, b, compareLine) {
           return '<div class="summary-block">'
@@ -466,6 +533,7 @@
             + '<span>' + (b.dist / 1000).toFixed(1) + ' km</span>'
             + '<span>' + fmtDuration(b.dur) + '</span>'
             + '<span>' + b.count + ' session' + (b.count === 1 ? '' : 's') + '</span>'
+            + koiLine(b)
             + (compareLine ? '<span class="summary-compare">' + compareLine + '</span>' : '')
             + '</div></div>';
         }
@@ -493,10 +561,10 @@
             + '<div class="summary-stats">' + lines + '</div></div>';
         }
 
-        // The koi caught, all of them. The mode is called Carp Quest, and
-        // the quest leaves a mark: this is how many koi the rower has
-        // landed. A memory, not a target - there is no "3/15" anywhere,
-        // and a koi that was missed is not counted either.
+        // The koi caught, all of them - every one of every session. The mode
+        // is called Carp Quest, and the quest leaves a mark: this is how many
+        // koi the rower has landed. A memory, not a target - there is no
+        // "3/15" anywhere, and a koi that was missed is not counted either.
         //
         // koiCount is null when the server could not answer: then the
         // block is simply not there. Zero is a real answer, and it is
@@ -506,11 +574,7 @@
           return '<div class="summary-block">'
             + '<div class="summary-label">Koi caught</div>'
             + '<div class="summary-stats"><span class="summary-koi">' + count
-            + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"'
-            + ' stroke-linecap="round" stroke-linejoin="round">'
-            + '<path d="M2.4 12c3.7-4.5 11.8-4.5 15.5 0-3.7 4.5-11.8 4.5-15.5 0z"/>'
-            + '<path d="M17.9 12l3.7-3.4v6.8L17.9 12z"/>'
-            + '</svg></span></div></div>';
+            + koiIcon + '</span></div></div>';
         }
 
         function encouragement(week) {
@@ -527,7 +591,7 @@
           + block('This month', buckets.month)
           + block('This year',  buckets.year)
           + bestsBlock()
-          + koiBlock(koiCount)
+          + koiBlock(koiTotal)
           + '</div>';
       }
 
@@ -589,17 +653,13 @@
           if (!both) return;
           // The summary needs the koi count, so it is drawn here, once
           // every optional call has answered.
-          var koiCount = null;
-          if (Array.isArray(both.kois)) {
-            koiCount = both.kois.filter(function (k) { return k.koi_landed === true; }).length;
-          }
-          renderSummary(both.rows, koiCount);
+          var byKoi = {};
+          (both.kois || []).forEach(function (k) { byKoi[k.workout_id] = koiOf(k); });
+          renderSummary(both.rows, Array.isArray(both.kois) ? byKoi : null);
           var byId = {};
           (both.scores || []).forEach(function (s) { byId[s.workout_id] = s.run_score; });
           var byPar = {};
           (both.pars || []).forEach(function (p) { byPar[p.workout_id] = p.daily_par_reached; });
-          var byKoi = {};
-          (both.kois || []).forEach(function (k) { byKoi[k.workout_id] = k.koi_landed; });
           dashEl.innerHTML = both.rows.map(function (r) {
             return renderCard(r, byId[r.workout_id], byPar[r.workout_id], byKoi[r.workout_id]);
           }).join('');

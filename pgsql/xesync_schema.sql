@@ -79,6 +79,19 @@ ALTER TABLE xesync.workouts
 ALTER TABLE xesync.workouts
     ADD COLUMN IF NOT EXISTS koi_landed BOOLEAN;
 
+-- How many koi were landed during that run. The koi is a pacer now, and
+-- they come one after the other, each faster than the last: a session lands
+-- one, or ten. NULL when none was landed or the session predates the koi,
+-- like koi_landed - which stays, because it is what older apps read.
+-- A session saved before the count existed landed at most one (that was the
+-- rule then), so a koi_landed row without a count is one koi.
+ALTER TABLE xesync.workouts
+    ADD COLUMN IF NOT EXISTS koi_count INTEGER;
+
+UPDATE xesync.workouts
+   SET koi_count = 1
+ WHERE koi_landed IS TRUE AND koi_count IS NULL;
+
 CREATE INDEX IF NOT EXISTS idx_workouts_user ON xesync.workouts (user_id);
 CREATE INDEX IF NOT EXISTS idx_workouts_date ON xesync.workouts (workout_date);
 
@@ -136,6 +149,24 @@ ALTER TABLE xesync.ftms_rawdata
     REFERENCES xesync.users(user_id) ON DELETE CASCADE;
 
 CREATE INDEX IF NOT EXISTS idx_ftms_rawdata_user ON xesync.ftms_rawdata (user_id);
+
+
+-- Capture of a whole session, for replaying it (see capture.js). Written
+-- only by log_capture(), which requires a valid session token.
+--
+-- One row per chunk: a capture is a stay at the rower, uploaded in pieces
+-- of ~200 records, and (user_id, capture_id, part) is what makes a retried
+-- chunk the same chunk instead of a duplicate. payload is the chunk as the
+-- client built it: { v, capture, seq, t0, frames, events, meta? }.
+CREATE TABLE IF NOT EXISTS xesync.capture_chunks (
+    id           BIGSERIAL PRIMARY KEY,
+    user_id      BIGINT       NOT NULL REFERENCES xesync.users(user_id) ON DELETE CASCADE,
+    capture_id   VARCHAR(64)  NOT NULL,
+    part         INTEGER      NOT NULL CHECK (part >= 0),
+    payload      JSONB        NOT NULL,
+    received_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    UNIQUE (user_id, capture_id, part)
+);
 
 
 CREATE TABLE IF NOT EXISTS xesync.email_queue (
@@ -661,7 +692,7 @@ BEGIN
         workout_id, user_id, data_version,
         duration_sec, distance_m, total_strokes,
         calories, avg_spm, avg_pace_sec, avg_watts, avg_hr,
-        run_score, daily_par_reached, koi_landed
+        run_score, daily_par_reached, koi_landed, koi_count
     ) VALUES (
         workout,
         v_user_id,
@@ -688,6 +719,14 @@ BEGIN
         CASE
             WHEN (data -> 'runScore' -> 'fish' ->> 'name') IS NOT NULL
                 THEN TRUE
+            ELSE NULL
+        END,
+        -- How many. A summary from before the count carries the koi without
+        -- one: that was one koi.
+        CASE
+            WHEN (data -> 'runScore' -> 'fish' ->> 'name') IS NOT NULL
+                THEN GREATEST(COALESCE(
+                         NULLIF(data -> 'runScore' -> 'fish' ->> 'count', '')::INTEGER, 1), 1)
             ELSE NULL
         END
     );
@@ -870,6 +909,146 @@ $$;
 
 
 -- ============================================================================
+-- SESSION CAPTURE (debug builds)
+-- ============================================================================
+
+-- One chunk of a capture. The token is resolved before anything is written,
+-- same rule as save_workout().
+--
+-- Idempotent on (user, session_id, seq): the client keeps a chunk until the
+-- server has taken it, so a lost response means the same chunk arrives
+-- again, and that must be a success, not a second row.
+--
+-- The client treats 'Invalid or expired token' as "keep it for the next
+-- login" and any other error as "the server refused this chunk, drop it" -
+-- so the strings below are an interface, not just a message.
+CREATE OR REPLACE FUNCTION xesync.log_capture(
+    token       TEXT,
+    session_id  TEXT,
+    seq         INTEGER,
+    chunk       JSONB
+)
+RETURNS TABLE (status TEXT, error TEXT)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = xesync, public
+AS $$
+DECLARE
+    v_user_id BIGINT;
+BEGIN
+    v_user_id := xesync.user_id_from_token(token);
+    IF v_user_id IS NULL THEN
+        RETURN QUERY SELECT 'error'::TEXT, 'Invalid or expired token'::TEXT;
+        RETURN;
+    END IF;
+
+    -- t0 is read as a number by list_captures(), so it has to be one here.
+    IF session_id IS NULL OR session_id !~ '^[A-Za-z0-9_-]{1,64}$'
+       OR seq IS NULL OR seq < 0
+       OR jsonb_typeof(chunk) IS DISTINCT FROM 'object'
+       OR jsonb_typeof(chunk -> 'frames') IS DISTINCT FROM 'array'
+       OR jsonb_typeof(chunk -> 'events') IS DISTINCT FROM 'array'
+       OR jsonb_typeof(chunk -> 't0')     IS DISTINCT FROM 'number' THEN
+        RETURN QUERY SELECT 'error'::TEXT, 'Malformed capture chunk'::TEXT;
+        RETURN;
+    END IF;
+
+    -- A chunk is ~200 records, a few tens of kB. These bounds are an order
+    -- of magnitude past that: they stop abuse, not a long session.
+    IF octet_length(chunk::TEXT) > 262144 THEN
+        RETURN QUERY SELECT 'error'::TEXT, 'Capture chunk too large'::TEXT;
+        RETURN;
+    END IF;
+    IF jsonb_array_length(chunk -> 'frames') > 2000
+       OR jsonb_array_length(chunk -> 'events') > 2000 THEN
+        RETURN QUERY SELECT 'error'::TEXT, 'Too many records'::TEXT;
+        RETURN;
+    END IF;
+
+    INSERT INTO xesync.capture_chunks (user_id, capture_id, part, payload)
+    VALUES (v_user_id, session_id, seq, chunk)
+    ON CONFLICT (user_id, capture_id, part) DO NOTHING;
+
+    RETURN QUERY SELECT 'success'::TEXT, NULL::TEXT;
+EXCEPTION
+    WHEN OTHERS THEN
+        RAISE WARNING 'log_capture failed: %', SQLERRM;
+        RETURN QUERY SELECT 'error'::TEXT, 'Failed to store capture chunk'::TEXT;
+END;
+$$;
+
+
+-- The caller's captures, newest first. Empty for an invalid token, like
+-- list_workouts().
+CREATE OR REPLACE FUNCTION xesync.list_captures(token TEXT)
+RETURNS TABLE (
+    capture_id     TEXT,
+    started_at     TIMESTAMPTZ,
+    parts          INTEGER,
+    frames         BIGINT,
+    events         BIGINT,
+    last_received  TIMESTAMPTZ,
+    app_version    TEXT,
+    game_mode      TEXT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = xesync, public
+AS $$
+DECLARE
+    v_user_id BIGINT;
+BEGIN
+    v_user_id := xesync.user_id_from_token(token);
+    IF v_user_id IS NULL THEN
+        RETURN;
+    END IF;
+
+    RETURN QUERY
+    SELECT
+        c.capture_id::TEXT,
+        to_timestamp(min((c.payload ->> 't0')::NUMERIC) / 1000.0),
+        count(*)::INTEGER,
+        sum(jsonb_array_length(c.payload -> 'frames'))::BIGINT,
+        sum(jsonb_array_length(c.payload -> 'events'))::BIGINT,
+        max(c.received_at),
+        max(c.payload -> 'meta' ->> 'appVersion'),
+        max(c.payload -> 'meta' ->> 'gameMode')
+    FROM xesync.capture_chunks c
+    WHERE c.user_id = v_user_id
+    GROUP BY c.capture_id
+    ORDER BY max(c.received_at) DESC
+    LIMIT 100;
+END;
+$$;
+
+
+-- The chunks of one capture, in order. The caller puts them back together
+-- (dev/fetch_capture.js); a missing part is visible as a gap in `part`.
+CREATE OR REPLACE FUNCTION xesync.get_capture(token TEXT, session_id TEXT)
+RETURNS TABLE (part INTEGER, payload JSONB)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = xesync, public
+AS $$
+DECLARE
+    v_user_id BIGINT;
+BEGIN
+    v_user_id := xesync.user_id_from_token(token);
+    IF v_user_id IS NULL THEN
+        RETURN;
+    END IF;
+
+    RETURN QUERY
+    SELECT c.part, c.payload
+    FROM xesync.capture_chunks c
+    WHERE c.user_id = v_user_id
+      AND c.capture_id = session_id
+    ORDER BY c.part;
+END;
+$$;
+
+
+-- ============================================================================
 -- WORKER HELPERS (cron script only — not exposed to web_anon)
 -- ============================================================================
 
@@ -997,13 +1176,19 @@ END;
 $$;
 
 
--- Which sessions landed a koi. Same shape as the scores and the pars:
--- a separate, additive endpoint, because list_workouts cannot change its
--- return type.
-CREATE OR REPLACE FUNCTION xesync.list_workout_kois(token TEXT)
+-- Which sessions landed a koi, and how many. Same shape as the scores and
+-- the pars: a separate, additive endpoint, because list_workouts cannot
+-- change its return type.
+--
+-- It gained a column (koi_count), and a function cannot change its return
+-- type in place: it is dropped and made again, in the same run. A client
+-- that only knows koi_landed ignores the new field.
+DROP FUNCTION IF EXISTS xesync.list_workout_kois(TEXT);
+CREATE FUNCTION xesync.list_workout_kois(token TEXT)
 RETURNS TABLE (
     workout_id  TEXT,
-    koi_landed  BOOLEAN
+    koi_landed  BOOLEAN,
+    koi_count   INTEGER
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -1020,7 +1205,8 @@ BEGIN
     RETURN QUERY
     SELECT
         w.workout_id::TEXT,
-        w.koi_landed
+        w.koi_landed,
+        COALESCE(w.koi_count, CASE WHEN w.koi_landed IS TRUE THEN 1 END)
     FROM xesync.workouts w
     WHERE w.user_id = v_user_id
       AND w.koi_landed IS NOT NULL
@@ -1417,6 +1603,9 @@ GRANT EXECUTE ON FUNCTION xesync.change_password(TEXT, TEXT, TEXT)      TO web_a
 GRANT EXECUTE ON FUNCTION xesync.delete_account(TEXT, TEXT)             TO web_anon;
 GRANT EXECUTE ON FUNCTION xesync.export_account(TEXT)                   TO web_anon;
 GRANT EXECUTE ON FUNCTION xesync.log_rawdata(TEXT, TEXT, TEXT)          TO web_anon;
+GRANT EXECUTE ON FUNCTION xesync.log_capture(TEXT, TEXT, INTEGER, JSONB) TO web_anon;
+GRANT EXECUTE ON FUNCTION xesync.list_captures(TEXT)                    TO web_anon;
+GRANT EXECUTE ON FUNCTION xesync.get_capture(TEXT, TEXT)                TO web_anon;
 
 -- Legacy no-op, kept reachable only so pre-token app builds (Play Store
 -- versionCode <= 14) get their existing 'ok' response instead of a

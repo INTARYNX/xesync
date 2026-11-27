@@ -5,14 +5,27 @@
 // is handed the run state produced by run_score.js and draws it. All
 // the rules live in run_score.js; all the orchestration in controller.js.
 //
-// The HUD is deliberately quiet, the way Alto's score counter is: a
-// number, a ring that fills as the chain grows, and nothing else. No
-// message, no banner, no celebration - the game is seen, not heard.
+// The HUD is deliberately quiet, the way Alto's score counter is: the
+// score, and the koi's ring. No message, no banner, no celebration - the
+// game is seen, not heard.
 //
-// One exception, and it is the point of the mode: the koi. The hold is
-// a ring of its own that fills while the chain keeps a koi alongside,
-// and it turns gold when one is landed. Still no words - a shape and a
-// colour, like the rest of the HUD.
+// The koi's ring is the point of the mode: it shows the distance to the koi
+// against where it surfaced. Empty there; it fills, clockwise, as the boat
+// gains on the koi; and it runs the other way, counter-clockwise and paler,
+// when the boat is too slow and the koi pulls away. It turns gold when one
+// is landed. A shape and a colour, no words. And beside the score, the koi landed
+// so far in this session: a gold number, there from the first one on.
+//
+// It is ALWAYS on the chip, with or without a koi: it is the gauge of the
+// game, not an accessory of the fish. A koi that has pulled away past the
+// edge of the screen still exists, and the ring still says how far it is; with
+// no koi at all (the first seconds, the beat between two) it is simply empty.
+//
+// (The chain, the lift and the day's pushes used to have their own marks
+// on this chip: a ring with a multiplier, a bar, a row of dots. Nobody
+// could tell what they were for, and the koi no longer depends on them,
+// so they are gone from the screen. The chain is still computed - the
+// multiplier is in the score, and the scene moves faster with it.)
 //
 // The chip is hidden in the calm mode (Coaching 'justRow'), because that
 // mode promises a screen with nothing but the measures.
@@ -21,25 +34,18 @@
 var RunView = (function () {
   'use strict';
 
-  // Radius of the chain ring, in the SVG's own units.
+  // Radius of the koi's ring, in the SVG's own units.
   var RING_R = 26;
   var RING_C = 2 * Math.PI * RING_R;
 
   var root = null;
   var scoreEl = null;
-  var multEl = null;
-  var ringEl = null;
-  var liftEl = null;
-  var parEl = null;
-  var pushDotsEl = null;
-  var pushDots = [];
-  var dailyCourse = null;
   var hidden = false;
 
-  // The koi's own ring. Same geometry as the chain's, so the two read as
-  // the same family of shapes.
   var koiWrapEl = null;
   var koiRingEl = null;
+  var koiCountEl = null;
+  var koiCountNEl = null;
 
   function el(id) { return document.getElementById(id); }
 
@@ -48,17 +54,10 @@ var RunView = (function () {
     root = el('run-hud');
     if (!root) return;
     scoreEl = el('run-score-value');
-    multEl = el('run-chain-mult');
-    ringEl = el('run-chain-ring');
-    liftEl = el('run-lift-fill');
-    parEl = el('run-chain-par');
-    pushDotsEl = el('run-push-dots');
     koiWrapEl = el('run-koi-wrap');
     koiRingEl = el('run-koi-ring');
-    if (ringEl) {
-      ringEl.setAttribute('stroke-dasharray', RING_C);
-      ringEl.setAttribute('stroke-dashoffset', RING_C);
-    }
+    koiCountEl = el('run-koi-count');
+    koiCountNEl = el('run-koi-count-n');
     if (koiRingEl) {
       koiRingEl.setAttribute('stroke-dasharray', RING_C);
       koiRingEl.setAttribute('stroke-dashoffset', RING_C);
@@ -73,62 +72,19 @@ var RunView = (function () {
     if (root) root.style.display = v ? '' : 'none';
   }
 
-  // The course of the day. Two marks, and not one word:
-  //
-  //   - a notch on the ring, at the angle where the day's chain par
-  //     sits. The chain fills towards it, and nothing else is needed to
-  //     know what today is;
-  //   - one dot per push the day asks for, lighting up as they land.
-  //
-  // There is no label, no counter, no reminder. If the par is missed,
-  // nothing happens at all.
-  function setDailyCourse(course) {
-    dailyCourse = course || null;
-    if (!root) mount();
-
-    if (parEl) {
-      if (dailyCourse) {
-        var f = DailyCourse.parFraction(dailyCourse.chainPar);
-        // The ring fills clockwise from three o'clock; the notch starts
-        // at twelve.
-        var angle = f * 360 - 90;
-        parEl.setAttribute('transform', 'rotate(' + angle.toFixed(2) + ' 32 32)');
-        parEl.style.display = '';
-      } else {
-        parEl.style.display = 'none';
-      }
-    }
-
-    if (pushDotsEl) {
-      pushDotsEl.innerHTML = '';
-      pushDots = [];
-      if (dailyCourse) {
-        for (var i = 0; i < dailyCourse.pushPar; i++) {
-          var dot = document.createElement('span');
-          dot.className = 'run-push-dot';
-          pushDotsEl.appendChild(dot);
-          pushDots.push(dot);
-        }
-        pushDotsEl.style.display = '';
-      } else {
-        pushDotsEl.style.display = 'none';
-      }
-    }
-  }
-
   function fmtScore(n) {
     // No thousands separator: the counter ticks up, and a separator that
     // changes width makes it jitter.
     return String(Math.round(n));
   }
 
-  // The koi, as the game layer sees it: is it there, how close is it to
-  // being landed, and has one been landed. The view draws it - a ring
-  // that fills with the hold, the fish in the middle, and gold once one
-  // is caught. It stays on screen after the catch: that gold ring is the
-  // mode's whole point, and it says so for the rest of the session.
+  // The koi, as the game layer sees it: is it there, how much of the
+  // distance to it has been closed, and has one just been landed. The
+  // view draws it - a ring that fills as the boat gains on it, the fish
+  // in the middle, and gold for the moment one is caught, before the next
+  // one surfaces and the ring starts again.
   //
-  // A koi that dived leaves nothing behind: the ring goes with it, and
+  // A koi that got away leaves nothing behind: the ring goes with it, and
   // the game never says what was missed.
   function setFish(st) {
     if (!root) mount();
@@ -140,10 +96,29 @@ var RunView = (function () {
     if (typeof hold !== 'number' || !isFinite(hold)) hold = 0;
     hold = Math.max(0, Math.min(1, hold));
 
+    // The ring is signed: positive as the boat closes in, negative as the koi
+    // pulls away (a koi that is getting away is still on it); a caller that
+    // only knows the hold gets the hold.
+    var ring = typeof fish.ring === 'number' && isFinite(fish.ring) ? fish.ring : hold;
+    ring = Math.max(-1, Math.min(1, ring));
+    var away = present && ring < 0;
+    // The koi landed so far: from the first on, it stays.
+    var count = typeof fish.count === 'number' && isFinite(fish.count) ? Math.max(0, Math.floor(fish.count)) : 0;
+    if (koiCountEl) {
+      koiCountEl.classList.toggle('on', count > 0);
+      if (koiCountNEl) koiCountNEl.textContent = String(count);
+    }
+
+    // `on` is only whether there is a koi: the ring is there either way.
     koiWrapEl.classList.toggle('on', present || landed);
     koiWrapEl.classList.toggle('caught', landed);
+    koiWrapEl.classList.toggle('away', away);
     if (koiRingEl) {
-      koiRingEl.setAttribute('stroke-dashoffset', String(RING_C * (1 - hold)));
+      koiRingEl.setAttribute('stroke-dashoffset', String(RING_C * (1 - Math.abs(ring))));
+      // Running the other way: the circle, flipped over its own horizontal axis, is
+      // drawn from the same top point in the opposite direction.
+      if (away) koiRingEl.setAttribute('transform', 'translate(0 64) scale(1 -1)');
+      else koiRingEl.removeAttribute('transform');
     }
   }
 
@@ -151,79 +126,31 @@ var RunView = (function () {
   function render(state) {
     if (!root) mount();
     if (!root || !state) return;
-
     if (scoreEl) scoreEl.textContent = fmtScore(state.score);
-    if (multEl) multEl.textContent = '×' + state.multiplier;
-
-    // The ring fills with the progress towards the next tier: the
-    // fractional part of the chain heat.
-    if (ringEl) {
-      var heat = state.heat || 0;
-      var frac = heat - Math.floor(heat);
-      if (state.multiplier >= MAX_MULTIPLIER_REACHED) frac = 1;
-      ringEl.setAttribute('stroke-dashoffset', String(RING_C * (1 - frac)));
-    }
-
-    // The lift: how far above your own norm you are right now. It is
-    // the thing the game is about, so it gets a shape of its own.
-    if (liftEl) {
-      var lift = state.liftSpm || 0;
-      var pct = Math.max(0, Math.min(1, lift / LIFT_FULL_SCALE));
-      liftEl.style.height = (pct * 100).toFixed(0) + '%';
-      liftEl.style.opacity = lift > 0 ? '1' : '0.25';
-    }
-
-    // The ring turns green while there is a lift: the one piece of
-    // colour that tells you, without a word, that you are above your
-    // own pace.
-    if (root) {
-      root.classList.toggle('lifting', (state.liftSpm || 0) > 0);
-    }
-
-    // The day's marks: the notch lights up when the chain gets there,
-    // the dots light up as the pushes land.
-    if (parEl && dailyCourse) {
-      parEl.classList.toggle('reached',
-        (state.maxMultiplier || 1) >= dailyCourse.chainPar);
-    }
-    for (var i = 0; i < pushDots.length; i++) {
-      pushDots[i].classList.toggle('lit', (state.pushes || 0) > i);
-    }
   }
 
   function reset() {
     if (scoreEl) scoreEl.textContent = '0';
-    if (multEl) multEl.textContent = '×1';
-    if (ringEl) ringEl.setAttribute('stroke-dashoffset', String(RING_C));
-    if (liftEl) { liftEl.style.height = '0%'; liftEl.style.opacity = '0.25'; }
-    if (root) root.classList.remove('lifting');
-    if (parEl) parEl.classList.remove('reached');
-    for (var i = 0; i < pushDots.length; i++) {
-      pushDots[i].classList.remove('lit');
-    }
-    // A new session is a new run, and the water forgets: no koi, no
-    // hold, nothing caught yet.
+    // A new session is a new run, and the water forgets: no koi, nothing
+    // caught yet.
     if (koiWrapEl) {
       koiWrapEl.classList.remove('on');
       koiWrapEl.classList.remove('caught');
+      koiWrapEl.classList.remove('away');
     }
-    if (koiRingEl) koiRingEl.setAttribute('stroke-dashoffset', String(RING_C));
+    if (koiRingEl) {
+      koiRingEl.setAttribute('stroke-dashoffset', String(RING_C));
+      koiRingEl.removeAttribute('transform');
+    }
+    if (koiCountEl) koiCountEl.classList.remove('on');
+    if (koiCountNEl) koiCountNEl.textContent = '0';
   }
-
-  // The maximum multiplier the chain can reach, and the lift that counts
-  // as a full bar. Both mirror run_score.js; the view only needs them to
-  // draw a proportion.
-  var MAX_MULTIPLIER_REACHED = 6;
-  var LIFT_FULL_SCALE = 4;
 
   return {
     mount: mount,
     render: render,
     reset: reset,
     setVisible: setVisible,
-    setDailyCourse: setDailyCourse,
-    setFish: setFish,
-    MAX_MULTIPLIER_REACHED: MAX_MULTIPLIER_REACHED,
-    LIFT_FULL_SCALE: LIFT_FULL_SCALE
+    setFish: setFish
   };
 })();

@@ -72,7 +72,7 @@ function inlineScripts(html, base) {
 // (Playwright starts all of them in parallel), so a single shared output
 // path would race two builds writing the same file with different config
 // baked in, and whichever finished last would silently win for both ports.
-function build(apiBaseUrl, outDir, homeUrl, renderMode) {
+function build(apiBaseUrl, outDir, homeUrl, renderMode, captureSession) {
   // The default is 'phases' (see the header): a test build that needs a
   // GPU is a test build that times out on a machine without one.
   renderMode = renderMode || 'phases';
@@ -125,12 +125,23 @@ function build(apiBaseUrl, outDir, homeUrl, renderMode) {
   // Which renderer the rowing scene uses. Defaults to 'phases' (no GPU
   // needed); APP_RENDER_MODE=webgl puts the real GLSL scene back.
   if (renderMode) {
+    // Checked by the pattern, not by "did the text change": asking for the mode
+    // that is already in config.js ('webgl', the default) changes nothing, and
+    // that is not a missing pattern.
+    if (!/renderMode:\s*(['"]).*?\1/.test(app)) throw new Error('renderMode override requested but the pattern was not found in config.js');
+    app = app.replace(/renderMode:\s*(['"]).*?\1/, `renderMode: '${renderMode}'`);
+  }
+
+  // A capture build: the app records everything it is given from its launch
+  // (capture.js). The replay needs it on in the build it replays on, and the
+  // round-trip spec in the build it records on. It is part of the BUILD, not
+  // patched into the page on the way: a page whose response a test replaces
+  // (route.fulfill) loses its address space, and Chromium then refuses it any
+  // request to localhost.
+  if (captureSession) {
     const before = app;
-    app = app.replace(
-      /renderMode:\s*(['"]).*?\1/,
-      `renderMode: '${renderMode}'`
-    );
-    if (app === before) throw new Error('renderMode override requested but the pattern was not found in config.js');
+    app = app.replace(/captureSession:\s*false/, 'captureSession: true');
+    if (app === before) throw new Error('captureSession override requested but the pattern was not found in config.js');
   }
 
   fs.rmSync(outDir, { recursive: true, force: true });
@@ -169,7 +180,8 @@ if (require.main === module) {
     argValue('--api-base-url', process.env.APP_API_BASE_URL || null),
     argValue('--out-dir', path.join(__dirname, '.build')),
     argValue('--home-url', process.env.APP_HOME_URL || null),
-    argValue('--render-mode', process.env.APP_RENDER_MODE || 'phases')
+    argValue('--render-mode', process.env.APP_RENDER_MODE || 'phases'),
+    process.argv.includes('--capture')
   );
 }
 

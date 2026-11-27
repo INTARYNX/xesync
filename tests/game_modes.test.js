@@ -28,8 +28,24 @@ test('there are three ways to row', () => {
     assert.ok(m.label && m.label.length > 0, m.key + ' needs a label');
     assert.ok(m.hint && m.hint.length > 0, m.key + ' needs a hint');
     assert.ok(m.icon && m.icon.length > 0, m.key + ' needs an icon');
-    assert.ok(m.objective && m.objective.length > 0, m.key + ' needs an objective');
   }
+});
+
+test('a hint is short enough to be read from the rower', () => {
+  // The phone is on the console, not in the hand: the hint is drawn at about 26 px
+  // on two lines, in the width left beside the name. Past about 45 characters it
+  // takes a third line, and the row is out of room.
+  for (const m of GameModes.MODES) {
+    assert.ok(m.hint.length <= 45, `${m.key}: ${m.hint.length} characters`);
+    assert.equal(m.objective, undefined, 'the hint is the explanation: there is no second line any more');
+  }
+});
+
+test('each mode says in plain words what it does', () => {
+  assert.match(GameModes.find('justRow').hint, /no score/i);
+  assert.match(GameModes.find('justRow').hint, /no coach/i);
+  assert.match(GameModes.find('coached').hint, /coach/i);
+  assert.match(GameModes.find('coached').hint, /sprint/i);
 });
 
 test('the three ways to row are called ZEN, GUIDED and CARP QUEST', () => {
@@ -40,11 +56,13 @@ test('the three ways to row are called ZEN, GUIDED and CARP QUEST', () => {
 });
 
 test('carp quest says that the koi is the point of the mode', () => {
-  // The mode is called Carp Quest: its objective has to say the koi, or
-  // the name promises something the mode never tells the rower about.
+  // The mode is called Carp Quest: its hint has to say the koi, or the name
+  // promises something the mode never tells the rower about.
   const m = GameModes.find('run');
-  assert.match(m.objective, /koi/i);
-  assert.match(m.objective, /chain/i);
+  assert.match(m.hint, /koi/i);
+  // And what to do about it: the koi swims ahead at the rower's own speed,
+  // and speeding up is how it is closed in on.
+  assert.match(m.hint, /speed up/i);
 });
 
 test('zen is the measures and nothing else', () => {

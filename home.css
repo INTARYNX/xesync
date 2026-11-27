@@ -26,14 +26,20 @@ body.rowing-dashboard {
   padding: 2rem 0;
 }
 
+/* The message sits on the same line as the settings button (fixed, 1rem from
+   the top, 42px tall): the box is as tall as the button and starts where it
+   does, so the text and the icon share one centre line. */
 .summary-message {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
+  min-height: 42px;
   text-align: center;
   font-size: 1.1em;
   letter-spacing: 0.15em;
   color: #00A2E8;
-  margin: 0.5rem 0 1.5rem;
+  margin: -0.5rem 0 1.5rem;
 }
 
 .summary-container {
@@ -88,20 +94,28 @@ body.rowing-dashboard {
 .summary-stats small { color: #666; font-size: 0.8em; letter-spacing: 0.03em; }
 
 /* The koi caught: the number, and the fish that is the reason for it.
-   Red-orange like the koi itself, like the mark on the session card. */
-.summary-koi {
-  display: inline-flex !important;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-size: 1.5em;
+   Red-orange like the koi itself, like the mark on the session card.
+
+   An icon next to text is set against the text's own baseline, in em: the
+   fish is as tall as the digits' em and sits so its middle is the middle of
+   the digits (0.35em above the baseline - half their height), whatever the
+   line box around them is. Centring it in the line box (flex) put it where
+   the font's spacing is, not where the digits are. */
+.summary-koi,
+.summary-koi-line {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.summary-koi svg {
-  width: 20px;
-  height: 20px;
+.summary-koi { font-size: 1.5em; }
+
+.summary-koi svg,
+.summary-koi-line svg {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-left: 0.3em;
+  vertical-align: -0.15em;
   color: #ff8a5c;
 }
 
@@ -380,31 +394,35 @@ body.rowing-dashboard {
 /* The course of that day was met: a small gold mark on the card. The
    only colour in the history that is not a number. */
 .card-par {
-  display: inline-flex;
-  align-items: center;
+  display: inline;
   color: #ffd76a;
-  margin-right: 8px;
-  vertical-align: middle;
+  margin-left: 8px;
 }
 
-.card-par svg {
-  width: 15px;
-  height: 15px;
+/* Icons in a card header sit on the date's baseline (see .summary-koi): the
+   middle of the icon on the middle of the digits, 0.35em above it. */
+.card-par svg,
+.card-koi svg {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.225em;
 }
 
 /* A koi was landed: a small mark, the way the course of the day leaves
    one. Red like the fish itself, because it is the fish. */
 .card-koi {
-  display: inline-flex;
-  align-items: center;
+  display: inline;
   color: #ff8a5c;
-  margin-right: 8px;
-  vertical-align: middle;
+  margin-left: 8px;
 }
 
-.card-koi svg {
-  width: 16px;
-  height: 16px;
+/* How many, when a session landed more than one. */
+.card-koi-n {
+  margin-left: 3px;
+  font-size: 0.8em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .card-score span {

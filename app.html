@@ -99,20 +99,23 @@
   <!-- ── START MENU (the screen that waits for the first stroke) ───────────
        The session always starts cold - the score, the chain and the lift
        all begin at zero - so the rower is asked not to row yet. This is
-       also where the three ways to row are chosen: three big tiles, side
-       by side, because the app is landscape-locked and used with a
-       thumb. Nothing else is on screen: the scene and the measures wait
-       for the real start. -->
+       also where the three ways to row are chosen: three big rows, because
+       the phone is on the rower's console and not in the hand. Nothing else
+       is on screen: the scene and the measures wait for the real start. -->
   <div id="screen-ready" class="screen">
     <div id="game-panel" class="game-panel">
+      <!-- The two things to do, in order. -->
       <div class="gi-head">
-        <div class="gi-title">CHOOSE YOUR MODE</div>
-        <div class="gi-sub">don't row yet - the session starts cold</div>
+        <div class="gi-step"><span class="gi-num">1</span>PICK A MODE</div>
+        <div class="gi-arrow" aria-hidden="true">&rarr;</div>
+        <div class="gi-step"><span class="gi-num">2</span>THEN START ROWING</div>
       </div>
-      <!-- What the chosen mode is for. It follows the selection: a mode
-           whose goal is never said is a mode nobody plays on purpose. -->
-      <div id="game-objective" class="gi-objective"></div>
       <div id="game-panel-rows" class="gi-rows"></div>
+      <!-- The rower started before choosing: the session has not started. -->
+      <div id="game-too-early" class="gi-too-early" role="alert">
+        <div class="gi-too-early-title">STOP ROWING</div>
+        <div class="gi-too-early-text">Pick a mode first, then start rowing</div>
+      </div>
     </div>
   </div>
 
@@ -154,6 +157,7 @@
   <script src="state.js"></script>
   <script src="view.js"></script>
   <script src="api.js"></script>
+  <script src="capture.js"></script>
   <script src="bridge.js"></script>
   <script src="debug.js"></script>
   <script src="coaching_text.js"></script>

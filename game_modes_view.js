@@ -10,9 +10,12 @@
 // screen belongs to the session, and the rower should not have to look
 // at a panel of choices to reach the water.
 //
-// The app is landscape-locked and used with a thumb: the three ways to
-// row are three big tiles, side by side, each with its own drawing.
-// A choice that has to be read is a choice that gets missed.
+// The app is landscape-locked, and the phone is on the rower's console,
+// not in the hand: the three ways to row are three big rows, one under the
+// other, each with its own drawing, its name at about 40 px and what it
+// does in a line at about 26 px. A choice that has to be read is a choice
+// that gets missed - and a line that cannot be read from the rower is not
+// read.
 //
 // Reads what controller.js hands it, decides nothing itself - same
 // contract as coaching_view.js.
@@ -53,15 +56,14 @@ var GameModesView = (function () {
 
   function panel() { return document.getElementById('game-panel'); }
   function rowsHost() { return document.getElementById('game-panel-rows'); }
-  function objectiveHost() { return document.getElementById('game-objective'); }
+  function tooEarlyHost() { return document.getElementById('game-too-early'); }
 
-  // The line that says what the chosen mode is for. It follows the
-  // selection: the menu always says what the rower is about to start.
-  function renderObjective(selected) {
-    var host = objectiveHost();
-    if (!host || typeof GameModes === 'undefined') return;
-    var mode = GameModes.find(selected);
-    host.textContent = mode && mode.objective ? mode.objective : '';
+  // The rower has started to row before choosing a mode: the session does not
+  // start (it would start in a mode they never chose, and the menu would vanish
+  // under them) and the screen says so, as big as it can.
+  function showTooEarly(on) {
+    var host = tooEarlyHost();
+    if (host) host.classList.toggle('visible', !!on);
   }
 
   // One choice: a drawing, a name, a line of explanation, and the mark
@@ -130,24 +132,25 @@ var GameModesView = (function () {
       rows[i].classList.toggle('selected', on);
       rows[i].setAttribute('aria-pressed', on ? 'true' : 'false');
     }
-    renderObjective(selected);
   }
 
   // The start menu: the choices are built and show what the rower
   // chose last time.
   function showWaiting() {
     buildRows();
+    showTooEarly(false);
     if (typeof renderGameModes === 'function') renderGameModes();
-    else renderObjective(GameModes.defaultMode());
+    else render(GameModes.defaultMode());
   }
 
   // The session has started: the screen goes away with it, and the game
   // keeps whatever the rower chose.
-  function hideWaiting() {}
+  function hideWaiting() { showTooEarly(false); }
 
   return {
     showWaiting: showWaiting,
     hideWaiting: hideWaiting,
+    showTooEarly: showTooEarly,
     render: render
   };
 })();

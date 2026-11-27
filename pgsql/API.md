@@ -278,7 +278,9 @@ attributed to the calling user.
 write-only endpoint into `ftms_rawdata`. It now resolves the token before
 writing, and rejects frames longer than 512 characters.
 
-Off by default in the client; `logRawData` in `config.js` gates it.
+No client calls it any more: a capture build uses `/rpc/log_capture` below,
+which keeps the session in order and in chunks. This one stays for the same
+reason the two-argument form below does (installed builds).
 
 **Request**
 ```json
@@ -297,6 +299,78 @@ Off by default in the client; `logRawData` in `config.js` gates it.
 
 `error` is deliberately opaque: an invalid token, an oversized frame and a
 malformed timestamp are indistinguishable to the caller.
+
+---
+
+### `POST /rpc/log_capture`
+
+One chunk of a **captured session**: everything the rower sent, with the
+instant it arrived, and what the app decided with it, so the session can be
+replayed (see `capture.js`, `dev/replay_capture.js`). Written only by a
+capture build (`capacitor/build-capacitor.ps1 -Capture`, which points it at the
+local dev stack); nothing in a release build calls it. Additive: a new
+function, no existing signature touched.
+
+**Requires a valid token**, resolved before anything is written.
+
+**Request**
+```json
+{
+  "token":      "ab1974e2...",
+  "session_id": "cap_20261127153012_k3f9",
+  "seq":        0,
+  "chunk": {
+    "v": 1, "capture": "cap_20261127153012_k3f9", "seq": 0,
+    "t0": 1795878612000,
+    "frames": [[0, "2,40,0,..."], [100, null, "dup"], [250, "2,41,0,..."]],
+    "events": [[0, "connect"], [310, "session_start", {"gameMode": "run"}]],
+    "meta":   { "appVersion": "2.06+capture", "gameMode": "run" }
+  }
+}
+```
+
+`t0` is the epoch milliseconds of the capture's first record; every record's
+first element is the milliseconds since `t0`. A frame is `[dt, csv]`, or
+`[dt, csv, "first"]` / `[dt, null, "dup"]` for a frame the native bridge
+dropped before the app saw it. `meta` rides with chunk 0 only.
+
+**Idempotent** on `(user, session_id, seq)`: a chunk the server already has is
+answered `success` and not stored twice, because a lost response means the
+client sends it again.
+
+**Response**
+```json
+[ { "status": "success", "error": null } ]
+[ { "status": "error", "error": "Invalid or expired token" } ]
+[ { "status": "error", "error": "Malformed capture chunk" } ]
+[ { "status": "error", "error": "Capture chunk too large" } ]
+[ { "status": "error", "error": "Too many records" } ]
+[ { "status": "error", "error": "Failed to store capture chunk" } ]
+```
+
+The strings are an interface: the client keeps the chunk on `Invalid or
+expired token` (waits for the next login) and drops it on any other error (the
+server has refused this very chunk, and no retry will change that).
+**Limits:** `session_id` matches `^[A-Za-z0-9_-]{1,64}$`; a chunk is at most
+256 kB and 2000 frames / 2000 events (a normal one is ~200 records).
+
+### `POST /rpc/list_captures`
+
+The caller's captures, newest first (at most 100). Empty for an invalid token.
+Request `{ "token": "..." }`.
+
+```json
+[ { "capture_id": "cap_20261127153012_k3f9", "started_at": "2026-11-27T15:30:12+01:00",
+    "parts": 49, "frames": 480, "events": 267,
+    "last_received": "2026-11-27T15:34:05+01:00",
+    "app_version": "2.06+capture", "game_mode": "run" } ]
+```
+
+### `POST /rpc/get_capture`
+
+The chunks of one capture, in order - `[{ "part": 0, "payload": <the chunk> }, ...]`.
+Empty for an invalid token or an unknown id. A missing `part` is a chunk that
+never arrived. `dev/fetch_capture.js` puts them back together.
 
 ---
 

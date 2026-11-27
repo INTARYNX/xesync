@@ -27,6 +27,10 @@
 
   var INACTIVITY_MS   = DEBUG ? 10000 : 5000;
   var INACTIVITY_TICK = 500;
+  // After this much silence the game is told that time is passing with no rower
+  // (see onFtmsIdle). Packets come about once a second and a late one is 1.5 s
+  // late, so this is longer than any gap a rower who is rowing leaves.
+  var IDLE_AFTER_MS   = 2000;
   var INITIAL_PACE    = 150;
   var PACE_WINDOW_MS  = 30000;
 
@@ -100,6 +104,9 @@
       //                 stored per sample.
       machinePace:   INITIAL_PACE,
       rollingPace:   INITIAL_PACE,
+      // False until the rolling pace has been measured from real distance: before that
+      // it is INITIAL_PACE, a number for the display to show, not something the rower did.
+      paceMeasured:  false,
       paceHistory:   [],
       samples:       [],
       droppedSamples: 0
@@ -228,7 +235,10 @@
       var averagePace = (dTime / dDist) * 500;
       // Below the movement threshold we keep the previous value rather than
       // spiking to infinity, so rollingPace is a held-last-good figure.
-      if (isFinite(averagePace) && averagePace > 0) session.rollingPace = averagePace;
+      if (isFinite(averagePace) && averagePace > 0) {
+        session.rollingPace = averagePace;
+        session.paceMeasured = true;
+      }
     }
   }
 
@@ -244,7 +254,10 @@
       spm:      p.spm,
       watts:    p.watts,
       hr:       p.hr === HR_ABSENT ? null : p.hr,
-      pace:     session.rollingPace
+      // Nothing, rather than the default, until a pace has been measured: the first
+      // sample of a session used to carry INITIAL_PACE, and the pace curve started
+      // on a point the rower never rowed.
+      pace:     session.paceMeasured ? session.rollingPace : null
     });
   }
 
@@ -466,6 +479,11 @@
     if (phase !== 'ACTIVE') return;
     var silent = Date.now() - lastActiveAt;
     if (silent > INACTIVITY_MS) { goPaused(); return; }
+    // The game runs on packets, and a rower who has stopped sends none: tell it
+    // the clock is moving and the distance is not.
+    if (silent > IDLE_AFTER_MS && typeof window.onFtmsIdle === 'function') {
+      window.onFtmsIdle({ activeSeconds: sessionSeconds(), distance: totalDistance() });
+    }
     // Progressively decay SPM and pace display toward zero after 1s of silence
     if (silent > 1000 && lastPacket) {
       var decay = 1 - (silent - 1000) / (INACTIVITY_MS - 1000);
@@ -520,6 +538,13 @@
       // session, though.
       lastPacket = p;
       if (!isSessionStart(p, prev)) return;
+      // The app may not want a session yet: the menu is waiting for a mode to be
+      // chosen, and a rower who strokes first would start one they never chose.
+      // (A start, not a resume: a paused session has its mode.)
+      if (phase === 'IDLE' && typeof window.canStartSession === 'function' && !window.canStartSession()) {
+        if (typeof window.onFtmsTooEarly === 'function') window.onFtmsTooEarly();
+        return;
+      }
       goActive();
     } else {
       lastPacket = p;
@@ -598,7 +623,7 @@
           Math.round(x.spm * 10) / 10,
           Math.round(x.watts),
           x.hr == null ? null : Math.round(x.hr),
-          Math.round(x.pace)
+          x.pace == null ? null : Math.round(x.pace)
         ];
       })
     };

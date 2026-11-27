@@ -21,3 +21,18 @@ VALUES (
     TRUE
 )
 ON CONFLICT (user_name) DO NOTHING;
+
+-- The account to log in with by hand (the phone, a browser): test / test.
+-- Inserted directly, like the one above: xesync.create_user() and register()
+-- refuse a password under 8 characters, and that rule is production's, not
+-- something to loosen for a throwaway database. Nothing automated uses this
+-- account, so a login by hand never logs a test out (an account has one token).
+INSERT INTO xesync.users (user_name, email, password_hash, email_verified, is_active)
+VALUES (
+    'test',
+    'test@xesync.test',
+    crypt('test', gen_salt('bf', 10)),
+    TRUE,
+    TRUE
+)
+ON CONFLICT (user_name) DO NOTHING;

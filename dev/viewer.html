@@ -1,0 +1,178 @@
+<!doctype html>
+<!-- dev/viewer.html - a captured session, played again in real time in the browser.
+
+     The page holds the app in an iframe at the phone's own screen size and does
+     to it what the session did, at the pace it happened: the taps, the messages
+     the native layer sent, the rower's frames, the ghost the scene was given. The
+     app runs on the real clock, on this machine's GPU - so what is on screen is
+     what the scene does, smooth or not. (dev/replay_capture.js is the other tool:
+     deterministic, for checking decisions and taking screenshots; it is not for
+     watching.)
+
+     Served by dev/viewer.js, which builds the app and puts the capture next to
+     this file as capture.json. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>XEsync - session viewer</title>
+<style>
+  body { margin: 0; background: #101010; color: #cfd8dc; font: 14px system-ui, sans-serif; }
+  #bar { display: flex; gap: 18px; align-items: center; padding: 10px 16px; background: #1b1b1b; border-bottom: 1px solid #333; }
+  button { font: inherit; padding: 6px 18px; background: #00A2E8; color: #000; border: 0; border-radius: 4px; cursor: pointer; }
+  button[disabled] { opacity: .4; cursor: default; }
+  #wrap { padding: 16px; }
+  iframe { border: 1px solid #333; background: #000; display: block; }
+  #log { padding: 0 16px 24px; font: 13px/1.7 ui-monospace, Consolas, monospace; color: #9ab; }
+  #log .koi { color: #f90; }
+  #log .err { color: #f55; }
+  .dim { color: #78909c; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <b>Session viewer</b>
+  <button id="play" disabled>Loading...</button>
+  <span id="clock" class="dim"></span>
+  <span id="screen" class="dim"></span>
+</div>
+<div id="wrap"><iframe id="app"></iframe></div>
+<div id="log"></div>
+
+<script>
+(async function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const fmt = (ms) => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const say = (text, cls) => { const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = text; $('log').appendChild(d); };
+  const params = new URLSearchParams(location.search);
+
+  const cap = await (await fetch('capture.json')).json();
+  const screen = (cap.meta && cap.meta.screen) || { w: 904, h: 406 };
+  const frame = $('app');
+  // The phone's own screen: the scene is laid out from it.
+  frame.style.width = screen.w + 'px';
+  frame.style.height = screen.h + 'px';
+
+  // -- what the app had saved when the session started ------------------------
+  const boot = cap.events.find((e) => e[1] === 'boot');
+  const saved = Object.assign({}, (boot && boot[2] && boot[2].storage) || {});
+  // A capture made before the saved state was recorded: the rower the scan connected to by
+  // itself is the one the scan found.
+  const firstScan = cap.events.find((e) => e[1] === 'native' && e[2] && e[2].action === 'scanResult');
+  if (!saved.xesync_last_device && firstScan && firstScan[2].devices && firstScan[2].devices[0]) {
+    const parts = String(firstScan[2].devices[0].id).trim().split(/\s+/);
+    saved.xesync_last_device = JSON.stringify({ id: parts[0], name: parts.slice(1).join(' ') });
+  }
+  // The ghost the scene was given at session start is what the app had cached.
+  const ghostEvent = cap.events.find((e) => e[1] === 'ghost' && e[2]);
+  if (ghostEvent) saved['xesync.ghostProfile.v2.test@http://localhost:3001'] = JSON.stringify(ghostEvent[2]);
+  try { localStorage.clear(); Object.keys(saved).forEach((k) => localStorage.setItem(k, saved[k])); } catch (e) { /* none */ }
+
+  // -- the app, started and logged in to the dev server ------------------------
+  // The scene tells its page it is ready with window.parent.postMessage: as a page of
+  // its own (the phone) that parent is the app itself, which then lifts its LOADING
+  // screen. Here the app is in a frame, so the parent is this page and the app never
+  // hears it - and stays on LOADING for ever. Hand the message on to the app.
+  window.addEventListener('message', (e) => {
+    if (e.source === frame.contentWindow && e.data && e.data.type === 'shaderReady') frame.contentWindow.postMessage(e.data, '*');
+  });
+  frame.src = 'app.html';
+  await new Promise((r) => frame.addEventListener('load', r, { once: true }));
+  const win = frame.contentWindow;
+  for (let i = 0; i < 100 && !(win.ui && win.Api && win.setSession); i++) await sleep(100);
+  await sleep(1800);                                        // the boot splash
+  const login = await win.Api.login('test', 'test');
+  if (!login || login.status !== 'success') { say('Could not log in to the dev server (test / test): is it up? ' + JSON.stringify(login), 'err'); return; }
+  win.setSession(login.token, login.username_out);
+  win.showHome();
+  // The dev account has no workout of its own and nothing here is saved: the
+  // recorded ghost is what the session raced, and stays.
+  win.forgetGhost = function () {};
+  win.Api.listWorkouts = async () => [];
+  win.Api.saveWorkout = async () => ({ status: 'success' });
+  win.addEventListener('error', (e) => say('app error: ' + e.message, 'err'));
+
+  // -- what the session did, in order ------------------------------------------
+  function nativeMessage(d) {
+    switch (d.action) {
+      case 'autoLogin': case 'uploadWorkout': return null;      // this viewer logs in itself
+      case 'scanResult': return { action: 'scanResult', devices: d.devices || [], error: d.error };
+      case 'connectResult': return { action: 'connectResult', success: !!d.success, error: d.error };
+      default: return { action: d.action };
+    }
+  }
+  let items = [];
+  cap.frames.forEach((f) => { if (f[2] === undefined && f[1] != null) items.push({ t: f[0], kind: 'frame', csv: f[1] }); });
+  cap.events.forEach((e) => {
+    const t = e[0], name = e[1], d = e[2];
+    if (name === 'native') { const m = nativeMessage(d || {}); if (m) items.push({ t, kind: 'native', msg: m }); }
+    else if (name === 'tap' && d && d.path) items.push({ t, kind: 'tap', path: d.path, x: d.x, y: d.y, text: d.text });
+    else if (name === 'ghost') items.push({ t, kind: 'ghost', profile: d });
+    else if (name === 'sessionCount') items.push({ t, kind: 'count', n: d });
+    else if (name === 'run' && d) {
+      const koi = d.fish ? d.fish.type : (/^fish_/.test(d.type) ? d.type : null);
+      if (koi) items.push({ t, kind: 'note', text: 'koi: ' + koi.replace('fish_', ''), cls: 'koi' });
+    } else if (name === 'session_start') items.push({ t, kind: 'note', text: 'the session starts' });
+    else if (name === 'pause') items.push({ t, kind: 'note', text: 'paused (the rower stopped)' });
+  });
+  // From the tap on SCAN FOR ROWER: what came before is the login and the wait.
+  const scanTap = items.find((i) => i.kind === 'tap' && /SCAN FOR ROWER/.test(i.text || ''));
+  if (scanTap) items = items.filter((i) => i.t >= scanTap.t);
+  items.forEach((it, i) => { it.i = i; });
+  items.sort((a, b) => a.t - b.t || a.i - b.i);
+
+  // The pace is the session's own - except a wait nobody wants to sit through.
+  let pt = 0, prev = items[0].t;
+  items.forEach((it) => { const gap = it.t - prev; pt += gap > 6000 ? 2500 : gap; prev = it.t; it.pt = pt; });
+  const lastT = items[items.length - 1].t;
+
+  function apply(it) {
+    try {
+      if (it.kind === 'frame') win.onFtmsData(it.csv);
+      else if (it.kind === 'native') win.handleAppResponse(JSON.stringify(it.msg));
+      else if (it.kind === 'ghost') { win.ghostProfile = it.profile; win.setGhostProfile(it.profile); }
+      else if (it.kind === 'count') win.setSessionCount(it.n);
+      else if (it.kind === 'tap') {
+        const el = win.document.querySelector(it.path);
+        if (!el) { say('tap target not found: ' + it.path, 'err'); return; }
+        el.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true, view: win, clientX: it.x, clientY: it.y }));
+        say(fmt(it.t) + '  tap  ' + (it.text || it.path));
+      } else if (it.kind === 'note') say(fmt(it.t) + '  ' + it.text, it.cls);
+    } catch (e) { say('could not apply ' + it.kind + ': ' + e.message, 'err'); }
+  }
+
+  // -- play, in real time -----------------------------------------------------
+  let paused = false, startedAt = 0, pausedAt = 0, started = false;
+  const elapsed = () => (paused ? pausedAt : performance.now()) - startedAt;
+  async function run() {
+    started = true; startedAt = performance.now();
+    for (const it of items) {
+      for (;;) {
+        const wait = it.pt - elapsed();
+        if (wait <= 0 && !paused) break;
+        await sleep(Math.min(Math.max(wait, 5), 100));
+      }
+      apply(it);
+      $('clock').textContent = 'recorded time ' + fmt(it.t) + ' / ' + fmt(lastT);
+      $('screen').textContent = 'screen: ' + win.ui.screen;
+    }
+    say('end of the session');
+    document.title = 'XEsync - session viewer (done)';
+  }
+  const btn = $('play');
+  btn.disabled = false;
+  btn.textContent = 'Play the session';
+  say('Ready: ' + items.length + ' inputs, the session from the tap on SCAN FOR ROWER (' + fmt(scanTap ? scanTap.t : 0) + ' in the capture). ' +
+      'Real time; waits longer than 6 s are cut to 2.5 s.');
+  btn.addEventListener('click', () => {
+    if (!started) { btn.textContent = 'Pause'; run(); return; }
+    paused = !paused;
+    if (paused) { pausedAt = performance.now(); btn.textContent = 'Resume'; }
+    else { startedAt += performance.now() - pausedAt; btn.textContent = 'Pause'; }
+  });
+  if (params.has('autoplay')) btn.click();
+})().catch((e) => { const d = document.createElement('div'); d.className = 'err'; d.textContent = 'viewer failed: ' + e.message; document.getElementById('log').appendChild(d); });
+</script>
+</body>
+</html>

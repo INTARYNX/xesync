@@ -201,6 +201,85 @@ test('inactivity pauses the session after the timeout, not before', () => {
   assert.strictEqual(h.document._visible('pauseDialog'), true);
 });
 
+test('a session that the app does not want yet does not start, and the app is told why', () => {
+  // The menu waits for a mode to be chosen: a rower who strokes first would start
+  // a session in a mode they never chose.
+  const h = startedSession();
+  let tooEarly = 0, mayStart = false;
+  h.window.canStartSession = () => mayStart;
+  h.window.onFtmsTooEarly = () => { tooEarly++; };
+  h.api.ingest(buildFrame({ spm: 0 }));
+  h.api.ingest(buildFrame({ spm: 24, distance: 100, strokes: 10, watts: 120 }));
+  assert.strictEqual(h.internals.getPhase(), 'IDLE', 'no session');
+  assert.strictEqual(tooEarly, 1);
+  h.api.ingest(buildFrame({ spm: 24, distance: 104, strokes: 11, watts: 120 }));
+  assert.strictEqual(tooEarly, 2, 'and again at every packet that shows the rower still rowing');
+  assert.strictEqual(h.internals.getPhase(), 'IDLE');
+
+  mayStart = true;                      // the mode is chosen
+  h.api.ingest(buildFrame({ spm: 24, distance: 108, strokes: 12, watts: 120 }));
+  assert.strictEqual(h.internals.getPhase(), 'ACTIVE', 'the next stroke starts it');
+});
+
+test('a rower who is not rowing is not told they started too early', () => {
+  const h = startedSession();
+  let tooEarly = 0;
+  h.window.canStartSession = () => false;
+  h.window.onFtmsTooEarly = () => { tooEarly++; };
+  h.api.ingest(buildFrame({ spm: 0, distance: 4000, strokes: 900 }));
+  h.api.ingest(buildFrame({ spm: 0, distance: 4000, strokes: 900 }));
+  assert.strictEqual(tooEarly, 0);
+});
+
+test('a paused session resumes without asking the menu', () => {
+  const h = startedSession();
+  h.api.ingest(buildFrame({ spm: 24, distance: 100, strokes: 10 }));
+  h.clock.advance(6000);
+  h.tick();
+  assert.strictEqual(h.internals.getPhase(), 'PAUSED');
+  h.window.canStartSession = () => false;     // a gate that applies to the menu, not to a pause
+  h.window.onFtmsTooEarly = () => { throw new Error('a paused session is not a start'); };
+  h.clock.advance(1000);
+  h.api.ingest(buildFrame({ spm: 24, distance: 110, strokes: 12 }));
+  assert.strictEqual(h.internals.getPhase(), 'ACTIVE');
+});
+
+test('after two seconds of silence the watchdog tells the game, with the clock and the distance', () => {
+  const idle = [];
+  const h = startedSession();
+  h.window.onFtmsIdle = (snap) => idle.push(snap);
+  h.api.ingest(buildFrame({ spm: 24, distance: 100, strokes: 10 }));
+  h.api.ingest(buildFrame({ spm: 24, distance: 110, strokes: 11 }));    // 10 m into the session
+
+  h.clock.advance(1500);                // a packet that is late, not a rower who stopped
+  h.tick();
+  assert.strictEqual(idle.length, 0, 'normal gaps between packets are not silence');
+
+  h.clock.advance(1000);                // 2.5 s: the rower has stopped
+  h.tick();
+  assert.strictEqual(idle.length, 1);
+  assert.strictEqual(idle[0].distance, 10, 'the boat has not moved: the session distance of the last packet'); 
+  assert.ok(idle[0].activeSeconds > 0, 'but the clock has');
+
+  h.clock.advance(500);
+  h.tick();
+  assert.strictEqual(idle.length, 2, 'and again at every tick of the watchdog');
+
+  h.clock.advance(3000);                // the pause
+  h.tick();
+  assert.strictEqual(h.internals.getPhase(), 'PAUSED');
+  const n = idle.length;
+  h.tick();
+  assert.strictEqual(idle.length, n, 'nothing while paused');
+});
+
+test('a session where the game is not wired in has no idle hook to call', () => {
+  const h = startedSession();
+  h.api.ingest(buildFrame({ spm: 24, distance: 100, strokes: 10 }));
+  h.clock.advance(3000);
+  assert.doesNotThrow(() => h.tick());
+});
+
 test('rowing again resumes a paused session and excludes paused time', () => {
   const h = startedSession();
   h.api.ingest(buildFrame({ spm: 24, distance: 100, strokes: 10 }));

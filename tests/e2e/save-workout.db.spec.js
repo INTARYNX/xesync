@@ -80,6 +80,11 @@ test.describe('save_workout against real PostgREST', () => {
 
     await page.locator('#tbar-scan-btn').click();
     await page.locator('.device-item').first().click();
+    // A session does not start until a mode has been chosen, as a rower chooses it.
+    // CARP QUEST: the one whose session carries a score and a koi count - the part of
+    // the saved workout this test reads back below.
+    await page.locator('#screen-ready.active').waitFor({ state: 'visible' });
+    await page.locator('#game-panel-rows .gi-row').nth(2).click();
     await page.locator('#screen-rowing.active').waitFor({ state: 'visible' });
     await expect(page.locator('#spm')).not.toHaveText('0', { timeout: 4000 });
 
@@ -135,6 +140,50 @@ test.describe('save_workout against real PostgREST', () => {
     for (const k of kois) {
       expect(typeof k.workout_id).toBe('string');
       expect(typeof k.koi_landed).toBe('boolean');
+      expect(typeof k.koi_count).toBe('number');
     }
+  });
+
+  test('the number of koi landed is saved with the workout, and read back', async ({ request }) => {
+    // The koi come one after the other, each faster than the last: the server
+    // keeps how many, not only whether there was one. No browser here - the
+    // payload is what the app sends (runScore.fish comes from run_score.js's
+    // summarize()), straight to the real save_workout().
+    const loginRes = await request.post(`${postgrestUrl}/rpc/login`, { data: TEST_USER });
+    const rows = await loginRes.json();
+    const token = (Array.isArray(rows) ? rows[0] : rows).token;
+    expect(token, 'logged in').toBeTruthy();
+
+    const stamp = Date.now().toString(16);
+    const payload = (runScore) => ({
+      version: 1,
+      summary: { duration: 60, distance: 240, strokes: 30 },
+      samples: [[0, 0, 0, 24, 150, null, 150], [30, 120, 15, 24, 150, null, 150], [60, 240, 30, 24, 150, null, 150]],
+      runScore
+    });
+    const save = async (id, runScore) => {
+      const res = await request.post(`${postgrestUrl}/rpc/save_workout`, {
+        data: { token, workout: id, data: payload(runScore) }
+      });
+      const out = await res.json();
+      expect((Array.isArray(out) ? out[0] : out).status, `saved ${id}`).toBe('success');
+    };
+    const three = `workout_20261127000001_${stamp}a`.slice(0, 40);
+    const oldOne = `workout_20261127000002_${stamp}b`.slice(0, 40);
+    const none = `workout_20261127000003_${stamp}c`.slice(0, 40);
+    await save(three, { score: 900, fish: { name: 'koi', count: 3, bonus: 6000 } });
+    // A summary from before the count: the koi, and no number. That was one koi.
+    await save(oldOne, { score: 700, fish: { name: 'koi', bonus: 2000 } });
+    // A session where none was landed: no fish in the summary at all.
+    await save(none, { score: 500 });
+
+    const koiRes = await request.post(`${postgrestUrl}/rpc/list_workout_kois`, { data: { token } });
+    const kois = await koiRes.json();
+    const byId = Object.fromEntries(kois.map(k => [k.workout_id, k]));
+    expect(byId[three], 'the session with three koi is listed').toBeTruthy();
+    expect(byId[three].koi_count).toBe(3);
+    expect(byId[three].koi_landed).toBe(true);
+    expect(byId[oldOne].koi_count, 'a koi with no count is one koi').toBe(1);
+    expect(byId[none], 'a session with none is not listed').toBeUndefined();
   });
 });

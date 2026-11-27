@@ -58,11 +58,29 @@ var Api = (function () {
     getWorkout: function (token, workout) {
       return post('/rpc/get_workout', { token: token, workout: workout });
     },
-    // Debug-only, and token-gated server-side: ftms_rawdata rows are
-    // attributed to the logged-in user, so an anonymous caller gets nothing.
-    logRawData: function (token, dateStr, data) {
-      return post('/rpc/log_rawdata', { token: token, date: dateStr, data: data })
-        .catch(function () {});
+    // Whether the server is there at all: PostgREST answers its root with 200
+    // and no credentials, so this tells the network from the account. Gives up
+    // after a few seconds - a WiFi that accepts the connection and then says
+    // nothing would otherwise leave the answer pending forever. Rejects with
+    // what went wrong, for the capture build's badge to show.
+    ping: function () {
+      var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 5000);
+      return fetch(base() + '/', { method: 'GET', signal: ctl ? ctl.signal : undefined })
+        .then(function (r) {
+          clearTimeout(timer);
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+        }, function (e) {
+          clearTimeout(timer);
+          throw new Error(e && e.name === 'AbortError' ? 'no answer in 5 s' : 'cannot reach ' + base());
+        });
+    },
+    // Debug-only, and token-gated server-side: a capture chunk is attributed
+    // to the logged-in user. Resolves to { status, error } and REJECTS on a
+    // network failure - capture.js tells the two apart: a chunk it cannot
+    // send is kept and retried, one the server refuses is dropped.
+    logCapture: function (token, captureId, seq, chunk) {
+      return post('/rpc/log_capture', { token: token, session_id: captureId, seq: seq, chunk: chunk });
     }
   };
 })();

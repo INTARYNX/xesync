@@ -26,17 +26,36 @@ const ROOT = path.join(__dirname, '..', '..');
 const OUT = path.join(ROOT, 'docs', 'images');
 const FILE = 'file://' + path.join(ROOT, 'rowing_display.html').replace(/\\/g, '/');
 const VIEWPORT = { width: 520, height: 330 };
-// Cropped and zoomed on the water the koi swims in, with the boat's
-// oar crossing in front of her - the depth, in one picture.
-const CROP = { x: 205, y: 182, width: 135, height: 74 };
-const ZOOM = 4;
+// Cropped and zoomed on her, wherever she is: the crop follows her. (It used to
+// be a fixed window under the hull, where she used to swim; she now swims ahead
+// of the boat, and is closer to it as the boat gains on her.)
+const CROP_W = 190, CROP_H = 100;
+const ZOOM = 3;
 
-async function shootKoi(page, hold) {
-  await page.evaluate((h) => { setFish({ present: true, hold: h }); }, hold);
-  // A few animation frames so the koi has swum in and settled into
-  // its station before the shot.
-  await page.waitForTimeout(900);
-  return page.screenshot();
+// `lead` is how far she is from the boat, as a share of where she surfaced; `hold`
+// is how much of that distance has been closed, and warms her towards gold.
+async function shootKoi(page, hold, lead) {
+  await page.evaluate(([h, l]) => {
+    RowingAnimation._internals.forceFishGone();
+    setFish({ present: true, landed: false, hold: h, lead: l });
+  }, [hold, lead]);
+  // She swims in from the edge at her own pace: wait until she is where the
+  // game put her, then a moment for the water to settle round her.
+  await page.waitForFunction(([l]) => {
+    const I = RowingAnimation._internals;
+    const station = I.stationFor(window.innerWidth / window.innerHeight);
+    return Math.abs(I.fishX() - I.fishTargetFor(window.innerWidth / window.innerHeight, l)) < 0.02 && station > 0;
+  }, [lead], { timeout: 90000 });
+  await page.waitForTimeout(400);
+  const koi = await page.evaluate(() => {
+    const I = RowingAnimation._internals;
+    return { fishX: I.fishX(), y: I.koiUniforms().y, scale: I.koiUniforms().scale };
+  });
+  const cx = VIEWPORT.width / 2 + koi.fishX * VIEWPORT.height;
+  const cy = VIEWPORT.height - koi.y * VIEWPORT.height;
+  const x = Math.max(0, Math.min(VIEWPORT.width - CROP_W, Math.round(cx - CROP_W * 0.55)));
+  const y = Math.max(0, Math.min(VIEWPORT.height - CROP_H, Math.round(cy - CROP_H * 0.5)));
+  return { buf: await page.screenshot(), crop: { x, y, width: CROP_W, height: CROP_H } };
 }
 
 (async () => {
@@ -49,15 +68,15 @@ async function shootKoi(page, hold) {
   await page.addStyleTag({ content: 'html,body{height:100%;margin:0;}' });
   await page.evaluate(() => { initRowing(); });
 
-  const calmBuf = await shootKoi(page, 0.0);
-  const heldBuf = await shootKoi(page, 0.95);
+  const calmShot = await shootKoi(page, 0.0, 1.0);
+  const heldShot = await shootKoi(page, 0.9, 0.2);
   await browser.close();
 
   // Compose in a second, plain page (no WebGL needed here - just the
   // two pictures already captured).
   const browser2 = await chromium.launch();
   const page2 = await browser2.newPage();
-  const out = await page2.evaluate(async ({ calmB64, heldB64, crop, zoom }) => {
+  const out = await page2.evaluate(async ({ calmB64, heldB64, calmCrop, heldCrop, zoom }) => {
     function loadImg(b64) {
       return new Promise((resolve, reject) => {
         const im = new Image();
@@ -69,10 +88,10 @@ async function shootKoi(page, hold) {
     const calm = await loadImg(calmB64);
     const held = await loadImg(heldB64);
     const PAD = 12, LABEL_H = 20;
-    const w = Math.round(crop.width * zoom), h = Math.round(crop.height * zoom);
+    const w = Math.round(calmCrop.width * zoom), h = Math.round(calmCrop.height * zoom);
 
     // One crop, zoomed in, on its own.
-    function cropped(img) {
+    function cropped(img, crop) {
       const c = document.createElement('canvas');
       c.width = w;
       c.height = h;
@@ -92,18 +111,19 @@ async function shootKoi(page, hold) {
     ctx.fillStyle = '#e8e2f0';
     ctx.font = '14px sans-serif';
     ctx.fillText('la carpe', PAD, 16);
-    ctx.drawImage(calm, crop.x, crop.y, crop.width, crop.height,
+    ctx.drawImage(calm, calmCrop.x, calmCrop.y, calmCrop.width, calmCrop.height,
                   PAD, LABEL_H, w, h);
     const x2 = PAD * 2 + w;
-    ctx.fillText('la carpe, tenue pleine', x2, 16);
-    ctx.drawImage(held, crop.x, crop.y, crop.width, crop.height,
+    ctx.fillText('la carpe, presque pêchée', x2, 16);
+    ctx.drawImage(held, heldCrop.x, heldCrop.y, heldCrop.width, heldCrop.height,
                   x2, LABEL_H, w, h);
     return {
-      calm: cropped(calm),
-      held: cropped(held),
+      calm: cropped(calm, calmCrop),
+      held: cropped(held, heldCrop),
       compare: sheet.toDataURL('image/png')
     };
-  }, { calmB64: calmBuf.toString('base64'), heldB64: heldBuf.toString('base64'), crop: CROP, zoom: ZOOM });
+  }, { calmB64: calmShot.buf.toString('base64'), heldB64: heldShot.buf.toString('base64'),
+       calmCrop: calmShot.crop, heldCrop: heldShot.crop, zoom: ZOOM });
   await browser2.close();
 
   fs.mkdirSync(OUT, { recursive: true });
