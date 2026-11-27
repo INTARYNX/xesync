@@ -32,3 +32,5 @@ playwright-report/
 test-results/
 # Snapshots the browser tooling drops in the working tree
 .playwright-mcp/
+# Captured sessions (dev/fetch_capture.js): real rowing data, kept local
+captures/

@@ -121,12 +121,15 @@ test.describe('rowing session (debug simulator)', () => {
     await boot(page);
     await connectWithGame(page);
 
-    // The game layer's chip: a number, a ring that fills with the chain,
-    // and the lift bar. Quiet by design - no text, no banner.
+    // The game layer's chip: the score, and the koi's ring when there is a
+    // koi. Quiet by design - no text, no banner - and nothing else: the
+    // chain, the lift and the day's pushes have no mark on it.
     const hud = page.locator('#run-hud');
     await hud.waitFor({ state: 'visible', timeout: 10000 });
-    await expect(page.locator('#run-chain-mult')).toHaveText(/^\u00d7[1-6]$/);
     await expect(page.locator('#run-score-value')).toHaveText(/^\d+$/);
+    for (const gone of ['#run-chain-mult', '#run-chain-ring', '#run-chain-par', '#run-lift', '#run-push-dots']) {
+      await expect(page.locator(gone), gone + ' is not on the chip').toHaveCount(0);
+    }
 
     const before = Number(await page.locator('#run-score-value').textContent());
     await page.waitForTimeout(4000);
@@ -183,24 +186,10 @@ test.describe('rowing session (debug simulator)', () => {
     assert.ok(new Set(seen).size >= 3, `only ${new Set(seen).size} phase(s) seen: ${seen.join(' -> ')}`);
   });
 
-  test('the course of the day shows in the HUD, and the sky follows it', async ({ page }) => {
+  test('the scene is under the day\'s sky', async ({ page }) => {
     test.setTimeout(45000);
     await boot(page);
     await connectWithGame(page);
-
-    // The par of the day is a notch on the ring. No label, no text -
-    // just a mark at the angle where today's chain par sits.
-    const par = page.locator('#run-chain-par');
-    await expect(par).toBeVisible({ timeout: 10000 });
-    const transform = await par.getAttribute('transform');
-    assert.ok(/rotate\(-?\d/.test(transform || ''),
-      `the notch should be placed on the ring (${transform})`);
-
-    // One dot per push the day asks for.
-    const dots = page.locator('#run-push-dots .run-push-dot');
-    await expect(dots.first()).toBeVisible({ timeout: 10000 });
-    const count = await dots.count();
-    assert.ok(count >= 1 && count <= 3, `the day should ask for 1 to 3 pushes (${count})`);
 
     // The scene is under the day's sky: the same index for everyone
     // rowing today.
@@ -213,7 +202,7 @@ test.describe('rowing session (debug simulator)', () => {
 
     // A picture, because "does it look right" is not a unit test.
     await page.locator('#run-hud').screenshot({
-      path: 'tests/e2e/.build/run-hud-daily.png'
+      path: 'tests/e2e/.build/run-hud.png'
     });
   });
 
@@ -223,7 +212,7 @@ test.describe('rowing session (debug simulator)', () => {
     await connectWithGame(page);
     // The session has to have started: the dressing is put on when the
     // run starts, not before.
-    await expect(page.locator('#run-chain-par')).toBeVisible({ timeout: 10000 });
+    await page.waitForFunction(() => window.runState && window.runState.totalSeconds > 0, null, { timeout: 15000 });
 
     // Nobody behind the account yet: the club livery, the colours the
     // boat always had.
@@ -363,10 +352,10 @@ test.describe('rowing session (debug simulator)', () => {
     await boot(page);
     await connectWithGame(page);
 
-    // The debug simulator rows for ten seconds: the norm never
-    // establishes, so the game never pushes and no koi is called. The
-    // koi's own rules are checked in tests/run_score.test.js; what this
-    // checks is the way the koi travels - from the rules, through the
+    // The debug simulator rows for ten seconds: far too short for the game
+    // to know the rower's cruising speed, so no koi surfaces. The koi's
+    // own rules are checked in tests/run_score.test.js; what this checks
+    // is the way the koi travels - from the rules, through the
     // controller, to the scene, packet after packet.
     const before = await page.evaluate(() => ({
       sceneIsDefined: typeof window.setFish === 'function',
@@ -375,13 +364,12 @@ test.describe('rowing session (debug simulator)', () => {
     assert.ok(before.sceneIsDefined, 'the scene does not expose setFish');
     assert.equal(before.on, 0, 'no koi to start with');
 
-    // The rules say there is one, and how close it is to being landed.
-    // The run is reset when the session starts, so the wait comes
-    // first: the state has to be set on a run that is already going.
+    // The rules say there is one, and how far off it is: 7/15 of the
+    // distance closed, 8/15 to go. The run is reset when the session
+    // starts, so the wait comes first.
     await page.waitForFunction(() => window.runState.totalSeconds > 0, null, { timeout: 15000 });
     await page.evaluate(() => {
-      runState.fish.present = true;
-      runState.fish.holdSeconds = 7;
+      window.RunScore.fishState = () => ({ present: true, landed: false, hold: 7 / 15, lead: 8 / 15 });
     });
 
     // The next packet carries it to the scene.
@@ -391,11 +379,14 @@ test.describe('rowing session (debug simulator)', () => {
     const after = await page.evaluate(() => ({
       on: window.RowingAnimation._internals.fishOn(),
       hold: window.RowingAnimation._internals.fishHold(),
+      lead: window.RowingAnimation._internals.fishLead(),
       x: window.RowingAnimation._internals.fishX()
     }));
     assert.equal(after.on, 1, 'the koi should be in the scene');
     assert.ok(Math.abs(after.hold - 7 / 15) < 0.02,
       `the hold should be carried over (${after.hold})`);
+    assert.ok(Math.abs(after.lead - 8 / 15) < 0.02,
+      `and so should the distance to the koi (${after.lead})`);
     assert.ok(after.x !== 0, 'the koi should have a place on the water');
   });
 });

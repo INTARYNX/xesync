@@ -42,6 +42,19 @@ comments for full detail on each; short version:
   client for location deny list` in logcat). The plugin's own manifest
   declares it bare; overridden in `AndroidManifest.xml` with
   `tools:node="replace"`.
+- **The Bluetooth is started when it is needed, and a scan that cannot be done
+  says why.** `BleClient.initialize()` used to run once, at launch. If it failed
+  (the permission dialog not answered yet, the adapter off), or if the scan
+  itself failed, the bridge answered `scanResult` with no devices - the answer of
+  an empty room - and kept answering it until the app was quit and started again:
+  SCAN FOR ROWER "did nothing", with no way to know why. `ensureBle()` now starts
+  it again whenever a scan or a connect needs it, and a failure goes back as
+  `scanResult { devices: [], error }` with something to do ("Bluetooth is off -
+  turn it on", "allow Nearby devices..."), which the scan screen shows in place
+  of "No rower found" (`tests/capacitor-bridge.test.js`,
+  `tests/controller-persistence.test.js`). Found 2026-11-27 reading the code
+  after a session where the scan did nothing; whether that is what happened on
+  the phone that morning is not established - the log does not go back that far.
 - **No FTMS byte trim.** AI2's blocks dropped the first+last byte of the
   raw notification (`segment(start=2, length=len-2)`), compensating for
   extra framing bytes that extension's own BLE API added. Capacitor's
@@ -102,8 +115,9 @@ android` silently drops them:
 | `android/app/src/main/AndroidManifest.xml` | `<uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" tools:node="replace" />` | see "no service-UUID filter" note above — required for scan results to reach JS at all |
 | `android/app/src/main/java/appinventor/ai_intarynx/XEsync/MainActivity.java` | immersive mode (hides status bar + nav bar, `WindowInsetsControllerCompat`) | replaces AI2's Barstool extension; this is a rowing console screen, no system chrome should be visible/tappable mid-workout |
 | `android/app/build.gradle` | `versionCode 12`, `versionName "2.02"`, signing config block | must stay ahead of AI2's last shipped `versionCode` (11); signing config loads `key.properties` (see Publishing below) |
+| `android/app/src/debug/AndroidManifest.xml` (new file) | `android:usesCleartextTraffic="true"` | a debug-only source set: lets a capture build (below) upload to `http://<pc>:3001`. Release builds never get it |
 
-If `android/` ever gets deleted and regenerated, redo all four before
+If `android/` ever gets deleted and regenerated, redo all of them before
 building again.
 
 ## Build
@@ -151,6 +165,151 @@ MIUI/HyperOS quirks hit while testing:
   useful for testing away from the PC (e.g. actually at the rower) but
   drops when the phone leaves WiFi range or sleeps — reconnect via USB
   and re-run `adb tcpip 5555` when that happens.
+
+### Capture build: record a session off the rower, replay it at the desk
+
+To fix a bug that only shows on the real rower (the koi, say), the session
+itself has to come back to the PC. A capture build records the session **from
+the launch of the app to its end**, and uploads it, in chunks, to the **local
+dev stack** over the WiFi. Nothing goes to production. What it holds, each with
+the instant it happened:
+
+- **what the rower did**: every tap (which element, where, what it said - never
+  what is typed in a field), so which screen they were on, how long the
+  connection took, whether they chose CARP QUEST or ZEN;
+- **what the app was told**: every message of the native layer (the scan, the
+  connection, a drop and a reconnect) and every FTMS frame, including the
+  frames the bridge dropped;
+- **what the server answered**: the status and how long it took (never the
+  content - a login carries a token);
+- **what the app showed and decided**: every change of screen or overlay, the
+  session start and pause, the chain and the koi, and every error thrown;
+- **what the scene was dressed with**: the ghost it raced and the number of
+  sessions behind the livery.
+
+```powershell
+podman compose -f dev/docker-compose.yml up -d        # the dev server on :3001: API + the pages production serves
+.\build-capacitor.ps1 -Capture -SkipImageBuild         # debug APK, server = http://<this PC's LAN IP>:3001
+# or: -ApiBaseUrl http://192.168.68.56:3001
+capacitor\.platform-tools-win\adb.exe install -r capacitor\android\app\build\outputs\apk\debug\app-debug.apk
+```
+
+The dev server does what production's nginx does for xesync (`dev/nginx.conf`):
+the API under `/rpc/` and the pages the app shows - the home screen after login
+is `/home.html`, the real one. So the debug build behaves like the normal app:
+same screens, same flow, only against the local server.
+
+On the phone, log in with **`test` / `test`** (`dev/db-init/70-seed.sql`) -
+accounts made through the app need an email that this stack cannot send. A line
+in the bottom-left corner says what
+the capture is doing, from the moment the app opens: `REC · server OK · <frames>
+frames · sent <n>` in **green** when the phone reached the server (it asks the
+server at launch, and again every 10 s while it cannot), **orange** with the
+reason when it did not (`server UNREACHABLE · cannot reach http://...`, `no
+answer in 5 s`), or when a chunk is waiting on an error. The chunks wait in the
+phone and go on the next launch. `not logged in` means the server is there but
+the app has no session yet. The version in the top bar ends in `+capture`.
+
+Back at the PC:
+
+```powershell
+node dev/fetch_capture.js --list                       # what the server has
+node dev/fetch_capture.js --latest                     # -> captures/<id>.json, prints the koi's timeline
+node dev/replay_capture.js captures/<id>.json          # replay it; says SAME or DIFFERENT
+node dev/replay_capture.js captures/<id>.json --shots 3,10,60     # + a screenshot of the screen at those seconds
+node dev/viewer.js                                     # WATCH the latest capture in Chrome, in real time, on the GPU
+```
+
+`dev/viewer.js` is the one for *looking*: it serves the app and a page that does to it,
+at the pace it happened, what the session did (the taps, the scan, the connection, the
+rower's frames, the ghost) - on the real clock and the PC's GPU, so the scene is what it
+is live. It needs the dev stack up (it logs in as `test` / `test`), does not save anything,
+and stops with Ctrl+C. `dev/replay_capture.js` is the deterministic one (it checks
+decisions and takes screenshots); it is not for watching - see below.
+
+`fetch_capture` reads the dev database through its container and does **not**
+log in: an account has a single token, so a login from the PC (`--rpc`, or a
+`curl` of `/rpc/login` as the fixture user) logs the phone out in the middle of
+a session and its uploads then wait for a new login on the phone.
+
+The replay starts the real app under a fake clock, **stopped at the instant the
+app was launched**, and does each recorded input at its recorded moment: the
+taps, the native messages, the frames, the server's answers after the delay they
+took. The app runs on the wall clock, so frames alone are not enough - and its
+timers (the inactivity watchdog) have to start at the instant they started.
+`SAME` means the replay made the screens and the decisions the app made live, to
+the tick: the capture holds the session. `--shots` saves the screen at the
+seconds asked for, at the phone's own screen size (it is in the capture), so
+what the rower saw can be looked at. The replay reaches nothing real: the server
+is answered from the capture, the home page from the repo.
+
+**The replay does not draw the scene frame by frame**, so it does not need a GPU
+and does not load the PC: the draw calls are switched off except for the few
+images just before a screenshot (the scene's state - where the koi is, the
+ghost's pose - moves exactly as it does live). It is therefore not a video: the
+clock moves in jumps (one per rower frame, about a second), so a window watching
+it shows a slideshow, whatever the GPU. To *look* at the scene use `--shots`;
+`--headed --chrome` opens the Chrome installed on the PC, which does use its GPU.
+`--probe-ghost 2230,2236` steps the clock image by image in that window (seconds)
+and measures the ghost's stroke pose at each: how it moves, as a number.
+
+The app saves things on the phone that it reads when it starts - the rower it
+remembers (the scan connects to it by itself), the ghost and the session count it
+kept, the way to row it was left on. They are inputs too: the capture holds them
+as they were at the launch (never the login token, which is not in that storage),
+and the replay starts with them. They are kept **per account and per server**.
+
+A capture made before the launch was recorded (it starts at the connection, and
+holds frames but not taps or screens) cannot be replayed: record it again. One
+made before the saved state was recorded replays with nothing saved, so a screen
+that depended on it (the automatic connection to the remembered rower) differs.
+
+Why it is built the way it is, and what it is not:
+
+- **`-Capture` cannot be combined with `-Release`**, and the `config.js` /
+  `capacitor.config.json` changes it makes are applied to this one build only
+  (`www/config.js`; `capacitor.config.json` is patched for `cap sync` and put
+  back byte for byte, even if the build fails). It is a debug tool; it must
+  not reach the Play Store.
+- Two permissions make `http://<pc>:3001` work from the app, and both are
+  scoped: `android/app/src/debug/AndroidManifest.xml` (cleartext traffic - a
+  debug source set, so no release build has it) and `allowMixedContent` (the
+  WebView page is `https://localhost`; patched on for this build only).
+- `apexHomeUrl` points at the dev server's `home.html` (`<server>/home.html`),
+  not production's: the home page validates the app's token against its own
+  API, so it has to come from the server the app logs in to. Nothing is put on
+  screen but the one-line REC indicator.
+- A capture build installs over a Play Store install of the same package only
+  after `adb uninstall` (different signing key) - see "Package name & Play
+  Store continuity" above.
+
+**The phone must be able to reach the PC.** Podman on Windows publishes
+`:3001` on `127.0.0.1` only (the `wslrelay` process), and the firewall has no
+inbound rule for it. Either:
+
+1. *Open it to the local network* - once, from an **elevated** PowerShell
+   (use the PC's own LAN IP; the rule is limited to the local subnet):
+   ```powershell
+   netsh interface portproxy add v4tov4 listenaddress=192.168.68.56 listenport=3001 connectaddress=127.0.0.1 connectport=3001
+   New-NetFirewallRule -DisplayName "xesync dev PostgREST (capture build)" -Direction Inbound -Protocol TCP -LocalPort 3001 -RemoteAddress LocalSubnet -Action Allow -Profile Any
+   ```
+   and take it down when done:
+   ```powershell
+   netsh interface portproxy delete v4tov4 listenaddress=192.168.68.56 listenport=3001
+   Remove-NetFirewallRule -DisplayName "xesync dev PostgREST (capture build)"
+   ```
+   Anyone on the LAN can then reach the dev stack (a throwaway database with a
+   known test password). If the PC's address changes, rebuild with the new one.
+2. *Or tunnel it over adb, with nothing opened*: with the phone connected by
+   adb (USB, or wireless - see above), run `adb reverse tcp:3001 tcp:3001`,
+   and build with `-ApiBaseUrl http://localhost:3001`.
+
+`tests/e2e/capture-roundtrip.db.spec.js` runs the whole chain without a phone
+(scripted rower -> app -> server -> fetch -> replay in a new browser) and is
+what `npm run test:e2e` uses to keep it honest; it needs the dev stack up. It
+leaves its own capture in the dev database on every run (they all start at
+`2026-11-27 14:00 UTC`, so they are easy to tell from yours in `--list`); wipe
+them with `podman exec dev-db-1 psql -U postgres -d xesync -c "delete from xesync.capture_chunks"`.
 
 ### On-device debugging (removed from the shipped build)
 

@@ -37,7 +37,7 @@ function toValue(bytes) {
 }
 
 function loadBridge(bleClient) {
-  const calls = { ftmsData: [], connectResult: [] };
+  const calls = { ftmsData: [], connectResult: [], scanResult: [] };
   const context = {
     console,
     window: {},
@@ -64,7 +64,8 @@ function loadBridge(bleClient) {
   const source = fs.readFileSync(SRC, 'utf8').replace(/^import .*;\r?\n/gm, '');
   vm.runInContext(source, context, { filename: SRC });
   context.Bridge.setHandlers({
-    autoLogin() {}, scanResult() {}, disconnected() {},
+    autoLogin() {}, disconnected() {},
+    scanResult:    (m) => calls.scanResult.push(JSON.parse(JSON.stringify(m))),
     connectResult: (m) => calls.connectResult.push(m),
     ftmsData:      (m) => calls.ftmsData.push(m)
   });
@@ -138,4 +139,84 @@ test('non-stale frames that are genuinely identical back-to-back are still dedup
 
   notifyCb(toValue(frameBytes({ spm: 26, distance: 12, strokes: 2 })));
   assert.equal(calls.ftmsData.length, 2);
+});
+
+// -- the scan ---------------------------------------------------------------
+//
+// The scan used to fail in silence. The Bluetooth was started once, when the
+// app launched; if that failed (the permission dialog not answered yet, the
+// adapter off), or if the scan itself failed, the app was told "no devices" -
+// the same answer as an empty room - and kept being told it until the app was
+// quit and started again. A rower who saw SCAN FOR ROWER do nothing had no way
+// to know why, or what to do.
+
+test('a Bluetooth that could not start at launch is started again by the next scan', async () => {
+  let initCalls = 0, scans = 0, onResult = null;
+  const { context, calls } = loadBridge({
+    async initialize() { initCalls++; if (initCalls === 1) throw new Error('permission dialog not answered'); },
+    async requestLEScan(opts, cb) { scans++; onResult = cb; }
+  });
+  await flush();                                   // launch: the first initialize() fails
+  assert.equal(initCalls, 1);
+
+  await context.Bridge.send('scan');
+  assert.equal(initCalls, 2, 'the scan tries to start the Bluetooth again');
+  assert.equal(scans, 1, 'and then really scans');
+  assert.equal(calls.scanResult.length, 0, 'no empty answer in the meantime');
+
+  onResult({ device: { deviceId: 'AA:BB', name: 'XEBEX-AR2-1' }, localName: '' });
+  assert.deepEqual(calls.scanResult.map(r => r.devices.length), [1]);
+  assert.equal(calls.scanResult[0].error, undefined);
+});
+
+test('once started, the Bluetooth is not started over and over', async () => {
+  let initCalls = 0;
+  const { context } = loadBridge({ async initialize() { initCalls++; } });
+  await flush();
+  await context.Bridge.send('scan');
+  await context.Bridge.send('scan');
+  assert.equal(initCalls, 1);
+});
+
+test('a scan that cannot start says why, instead of answering "no device"', async () => {
+  const { context, calls } = loadBridge({
+    async initialize() { throw new Error('Permission denied: BLUETOOTH_SCAN'); }
+  });
+  await flush();
+  await context.Bridge.send('scan');
+  assert.equal(calls.scanResult.length, 1);
+  assert.deepEqual(calls.scanResult[0].devices, []);
+  assert.match(calls.scanResult[0].error, /not allowed/i, 'it says what is wrong');
+  assert.match(calls.scanResult[0].error, /nearby|settings|allow/i, 'and what to do about it');
+});
+
+test('a scan that fails once it is running says why too', async () => {
+  const { context, calls } = loadBridge({
+    async requestLEScan() { throw new Error('Bluetooth is not enabled'); }
+  });
+  await flush();
+  await context.Bridge.send('scan');
+  assert.equal(calls.scanResult.length, 1);
+  assert.deepEqual(calls.scanResult[0].devices, []);
+  assert.match(calls.scanResult[0].error, /bluetooth is off|turn it on/i);
+});
+
+test('an unknown failure is still said, with the phone\'s own words', async () => {
+  const { context, calls } = loadBridge({
+    async requestLEScan() { throw new Error('SCAN_FAILED_APPLICATION_REGISTRATION_FAILED'); }
+  });
+  await flush();
+  await context.Bridge.send('scan');
+  assert.match(calls.scanResult[0].error, /SCAN_FAILED_APPLICATION_REGISTRATION_FAILED/);
+});
+
+test('a connect with the Bluetooth not started tries to start it', async () => {
+  let initCalls = 0;
+  const { context, calls } = loadBridge({
+    async initialize() { initCalls++; if (initCalls === 1) throw new Error('not ready'); }
+  });
+  await flush();
+  await context.Bridge.send('connect', { deviceId: 'AA:BB:CC:DD:EE:FF' });
+  assert.equal(initCalls, 2);
+  assert.equal(calls.connectResult[0].success, true);
 });

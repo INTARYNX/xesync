@@ -32,13 +32,17 @@ async function bootLogin(page) {
 // (debug.js) - both real setTimeouts, sped up by the installed fake clock.
 //
 // The app now lands on the screen that waits for the first stroke, and
-// only moves to the rowing screen when the session actually starts. So
-// this waits for the rowing screen, which means waiting for the first
-// strokes of the simulated session.
+// only moves to the rowing screen when the session actually starts - and
+// a session does not start until a mode has been chosen on that screen, the
+// way a rower chooses it (a rower who strokes first is told to stop). So
+// this chooses the app's default, GUIDED, and then waits for the rowing
+// screen, which means waiting for the first strokes of the simulated session.
 async function connectToRower(page) {
   await page.locator('#tbar-scan-btn').click();
   await page.locator('.device-item').waitFor({ state: 'visible' });
   await page.locator('.device-item').first().click();
+  await page.locator('#screen-ready.active').waitFor({ state: 'visible' });
+  await page.locator('#game-panel-rows .gi-row').nth(1).click();   // GUIDED
   await page.locator('#screen-rowing.active').waitFor({ state: 'visible' });
 }
 

@@ -258,3 +258,40 @@ test('a completed sprint is reported against a pre-existing personal best', asyn
   assert.match(app.document.getElementById('pw-coaching-summary').innerHTML, /new best/i);
   assert.doesNotMatch(app.document.getElementById('pw-splits-table').innerHTML, /Sprint|new best/i);
 });
+
+test('the first sample of a session carries no pace: the default is not something the rower rowed', async () => {
+  // The recorder starts its rolling pace on a default (2:30 /500m) so the display has something
+  // to show. A sample taken before any distance was measured used to carry it, and the pace curve
+  // of the session began on a point nobody rowed - then jumped to the real, much slower, start.
+  const app = loadApp();
+  const w = app.window;
+  let captured = null;
+  const original = w.onBeforeSave;
+  w.onBeforeSave = function (payload) { original(payload); captured = payload; };
+
+  w.initFtmsTracking();
+  // A standing start, as a rower does it: the boat has not moved when the first stroke is counted.
+  const frame = (t) => buildFrame({
+    spm: 20, strokes: t, distance: Math.round(Math.max(0, t - 1) * 3.2), pace: 150,
+    watts: 100, cals: t, hr: 145, elapsed: t
+  });
+  for (let t = 1; t <= 40; t++) {
+    w.ingestData(frame(t));
+    app.clock.advance(1000);
+  }
+
+  const samples = app.window.FtmsInternals.getSession().samples;
+  assert.ok(samples.length > 20, 'there are samples to look at');
+  assert.equal(samples[0].pace, null, 'nothing is said about the pace before it has been measured');
+  const measured = samples.filter((s) => s.pace != null);
+  assert.ok(measured.length >= samples.length - 3, 'and it is measured within the first few seconds');
+  for (const s of measured) assert.ok(isFinite(s.pace) && s.pace > 0, `a real pace: ${s.pace}`);
+
+  w.saveWorkout();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(captured, 'the payload was built');
+  // Saved as nothing, not as a pace of zero - which would be a boat faster than any. (A row is
+  // [time, distance, strokes, spm, watts, hr, pace].)
+  assert.equal(captured.samples[0][6], null);
+  assert.ok(captured.samples.slice(5).every((row) => row[6] > 0));
+});

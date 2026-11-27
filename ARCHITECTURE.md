@@ -20,6 +20,7 @@ Each file has one responsibility. Dependencies flow one way:
 | `debug.js` | Debug-build fakes (fake scan, fake connect). Removable without touching prod code. | `state`, `debug_sim` |
 | `ftms_integration.js` | FTMS packet parsing + workout session state machine. Delegates saving via callbacks. | `view` helpers |
 | `debug_sim.js` | Generates fake FTMS data for debug mode. | - |
+| `capture.js` | The black box of a capture build: every frame with its instant, the app's decisions, uploaded in chunks. Pure; inert unless `config.js`'s `captureSession` is on. | - |
 | `controller.js` | Orchestration. Handles user actions and bridge messages, mutates state, calls view/api/bridge. | all |
 | `rowing_display.js` | The rowing scene: stroke cycle, pose track, and the two renderers (`webgl`, `phases`). | - |
 | `run_score.js` | The game layer: the run's score, the chain and the lift, measured against the rower's own recent norm. Pure rules, no DOM. | - |
@@ -45,7 +46,12 @@ score is attached to the saved workout as `payload.runScore`, alongside
 
 `rowing_display.js` owns the stroke cycle: the tracker that locks the cycle
 onto the rower's stroke ticks, the pose track the shader reads, the boat
-surge and the drive fraction. It has two renderers, picked by
+surge and the drive fraction. (The stroke counter is known to a packet - about
+a second - so the interval between two ticks is good to about a second and no
+better: at the second tick of a row the tracker uses it to BOUND the period given
+by the machine's own rate, not to replace it. A real machine's first two strokes
+came a packet apart when the rower rowed every 2.1 s, and the rower was drawn at
+60 strokes a minute for six seconds - `tests/rowing_sync.test.js`.) It has two renderers, picked by
 `config.js`'s `renderMode`:
 
 - **`webgl`** (default, ships) — the GLSL scene, drawn on `#glCanvas`.
@@ -281,6 +287,61 @@ Add `?offline=true` to start in the offline (no-login) flow.
 
 All debug behaviour is contained in `debug.js` / `debug_sim.js`; deleting
 those two files and the `?debug` checks removes it cleanly.
+
+## Capture builds
+
+A debug APK built with `capacitor/build-capacitor.ps1 -Capture` keeps every
+input the app has, from its launch to its end, so a session can be done again
+at a desk - and looked at. `capture.js` is a pure module (the controller gives
+it the upload, the meta and the clock); `config.js`'s `captureSession` is what
+turns it on, and a normal build never does. The app is otherwise the normal
+app: it logs in to, and shows the pages of, the dev server, which does what
+production's nginx does (`dev/nginx.conf`).
+
+```
+launch ─▶ startCapture() ─▶ Capture opens ('boot')
+the rower's taps ───────────────▶ document click (capture phase) ─▶ capMark('tap')
+the native layer's messages ────▶ capturedHandlers() wraps Bridge.setHandlers ─▶ capMark('native')
+the rower's frames ─────────────▶ bridge.src.js ─┬─ dropped ─▶ Capture.frame(.., 'first'|'dup')
+                                                 └─ onFtmsData ─▶ Capture.frame(csv) ─▶ ingestData
+the server's answers ───────────▶ Api.* wrapped ─▶ capMark('api', status, ms)
+the screen the rower is on ─────▶ goScreen/openOverlay/closeOverlay wrapped ─▶ capMark('screen')
+the ghost, the session count ───▶ setGhostProfile/setSessionCount wrapped ─▶ capMark('ghost'|'sessionCount')
+what the app decides ───────────▶ session start, pause, the game's events, errors ─▶ capMark
+Capture ─▶ chunks of ~200 records / 5 s ─▶ Api.logCapture ─▶ /rpc/log_capture ─▶ xesync.capture_chunks
+```
+
+Every record carries the milliseconds since the capture opened, read off
+`Date.now()` - the clock the app itself reads (`parsePacket` stamps every
+packet with it; the session clock, the pace window and the inactivity
+watchdog follow it). That is what makes a replay possible: the inputs are all
+there, and `dev/replay_capture.js` starts the real app under a fake clock
+stopped at the instant it was launched and does each input at its moment. The
+app then does, and shows, what it did live. The screens and the game's
+decisions are captured too, so the replay is *checked* against the session -
+not just run - and `--shots` shows what the rower saw.
+
+The observation hooks (`observeApp`, `capturedHandlers` in `controller.js`) only
+look: each wrapper calls the original with the same arguments and hands back its
+result untouched, and they are installed only when `captureSession` is on. A
+secret never goes in: a typed field is never recorded, a login's status is
+recorded but not its token.
+
+A chunk is identified by (capture id, seq): the server takes a retry for the
+same chunk, and a chunk that cannot go out waits in a queue kept in the
+phone's storage. A session that has expired keeps the chunk for the next
+login; a chunk the server refuses is dropped, or it would block those behind
+it. A capture is one run of the app, from its launch.
+
+Everything the capture needs from the app goes through `capMark` / `capFlush`
+and the hooks above in `controller.js`, and `noteDropped` in
+`capacitor/bridge.src.js`, all inert without `Capture` initialised. Back at the
+PC, `dev/fetch_capture.js` puts the chunks back together (and says which one
+never arrived), `dev/replay_capture.js` replays the file.
+`tests/e2e/capture-roundtrip.db.spec.js` runs the whole chain against the dev
+stack: a rower who logs in, scans, picks a rower, chooses CARP QUEST and rows,
+recorded from the launch, put back together from the server and replayed - the
+same screens, the same decisions.
 
 ## Connectivity x session
 

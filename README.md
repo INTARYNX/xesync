@@ -100,7 +100,7 @@ server/
 var XESYNC_CONFIG = {
   apiBaseUrl:  'https://your-server/api',   // PostgREST root
   apexHomeUrl: 'https://your-server/',      // home dashboard loaded in the iframe
-  logRawData:  false                        // set true to POST every FTMS packet (debug only)
+  captureSession: false                     // record + upload every FTMS frame (capture builds only - see below)
 };
 ```
 
@@ -115,7 +115,9 @@ The app calls PostgREST RPC endpoints under `apiBaseUrl/rpc/*`:
 | POST | `/rpc/validate_token`      | `{token}` → `{status, username}`; extends expiry |
 | POST | `/rpc/save_workout`        | `{token, workout, data}` → persists summary + samples |
 | POST | `/rpc/list_workouts`       | `{token}` → workouts for the user, newest first |
-| POST | `/rpc/log_rawdata`         | `{token, date, data}` → raw FTMS frame (debug, guarded by `logRawData`) |
+| POST | `/rpc/log_capture`         | `{token, session_id, seq, chunk}` → one chunk of a captured session (capture builds only) |
+| POST | `/rpc/list_captures`       | `{token}` → the caller's captures, newest first |
+| POST | `/rpc/get_capture`         | `{token, session_id}` → the chunks of one capture, in order |
 
 All endpoints return a JSON array with a `status` field (`"success"` / `"error"`). See [API.md](API.md) for full schemas.
 
@@ -292,8 +294,11 @@ podman compose -f dev/docker-compose.yml down -v    # stop, wipe data
 `dev/db-init/` mirrors the manual prod setup (roles, schema, grants — see
 [pgsql/API.md](pgsql/API.md#security-notes)) and seeds one pre-verified user
 (`e2e_test_user`) for the Playwright specs, since there's no local SMTP to
-complete real email verification. PostgREST comes up on `localhost:3001`,
-Postgres on `localhost:5433`.
+complete real email verification, and one to log in with by hand (`test` /
+`test`). The stack's web server (`dev/nginx.conf`) comes up on `localhost:3001`
+and does what production's nginx does for xesync: the API under `/rpc/` and the
+pages (`/home.html`, ...). PostgREST itself is on `localhost:3002`, Postgres on
+`localhost:5433`.
 
 Applying `pgsql/xesync_schema.sql` against this stack is exactly what
 `pgsql/migrate.sh` does against production — reapply the whole idempotent
@@ -309,6 +314,26 @@ PostgreSQL 16 + PostgREST 12.2.3, same ports, same schema, same seed user:
 ./dev/dev-stack.sh down    # stop
 ./dev/dev-stack.sh reset   # stop, wipe the data, start over
 ```
+
+### Capture builds (replaying a session from the real rower)
+
+A bug that only shows on the real rower - the koi, say - needs the real
+session. `capacitor/build-capacitor.ps1 -Capture` builds a debug APK that
+records the session from the launch of the app to its end - every tap, the
+screen the rower was on, every message of the native layer, every FTMS frame,
+the server's answers, what the game decided - each with the instant it happened,
+and uploads it to this local stack over the WiFi; then:
+
+```bash
+node dev/fetch_capture.js --latest              # -> captures/<id>.json, prints the koi's timeline
+node dev/replay_capture.js captures/<id>.json   # replays it under a fake clock: SAME or DIFFERENT
+node dev/replay_capture.js captures/<id>.json --shots 3,10,60   # + the screen at those seconds
+```
+
+Setup, what the phone needs to reach the PC, and why it is built the way it
+is: [capacitor/README.md](capacitor/README.md#capture-build-record-a-session-off-the-rower-replay-it-at-the-desk).
+Applying `pgsql/xesync_schema.sql` to a stack created before this existed is
+the same reapply-the-whole-file step as a migration (see above).
 
 ---
 
@@ -356,8 +381,9 @@ XEBEX air rowers use a non-standard 20-byte FTMS payload where 16-bit values are
       the biome the history has earned, and they breathe when the chain
       is up — and slowly take angles as it holds — the ambiance Alto
       makes, without a word
-- [x] The koi: the push calls it, the chain keeps it for fifteen seconds,
-      and it is worth points — the collectible the game was missing
+- [x] The koi: a pacer that swims ahead at the rower's cruising speed -
+      speed up to close in, and each one landed makes the next faster: a
+      game of rhythm, and worth points - the collectible the game was missing
       ([docs/GAMIFICATION.md](docs/GAMIFICATION.md))
 - [x] The concept of the game layer, in one reading, after lots 1 to 5
       ([docs/CONCEPT.md](docs/CONCEPT.md))

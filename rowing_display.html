@@ -14,20 +14,10 @@
       <div id="gl-loading"></div>
       <div id="phase-strip"></div>
 
-      <!-- Game layer: score, chain ring and lift. Hidden in the calm mode. -->
+      <!-- Game layer: the koi's ring, the score and the koi landed. Hidden in the calm mode. -->
       <div id="run-hud">
-        <div class="run-ring-wrap">
-          <svg viewBox="0 0 64 64" aria-hidden="true">
-            <circle class="run-ring-track" cx="32" cy="32" r="26"></circle>
-            <circle id="run-chain-ring" class="run-ring-fill" cx="32" cy="32" r="26"></circle>
-            <!-- The course of the day: a notch at the angle where today's
-                 chain par sits. Drawn by run_view.js, no label. -->
-            <line id="run-chain-par" class="run-ring-par" x1="32" y1="9" x2="32" y2="3"></line>
-          </svg>
-          <div id="run-chain-mult">&times;1</div>
-        </div>
-        <!-- The koi: the hold, filling. It is there while a koi swims
-             alongside, and it stays - gold - once one has been landed.
+        <!-- The koi: the distance closed on it, filling. It is there while
+             a koi swims ahead, and gold for the beat after one is landed.
              Drawn by run_view.js, no words. -->
         <div class="run-koi-wrap" id="run-koi-wrap">
           <svg class="run-koi-ring-svg" viewBox="0 0 64 64" aria-hidden="true">
@@ -43,11 +33,15 @@
         <div class="run-score-block">
           <div id="run-score-value">0</div>
           <div class="run-label">SCORE</div>
-          <!-- One dot per push the day asks for. -->
-          <div id="run-push-dots" class="run-push-dots"></div>
         </div>
-        <div id="run-lift" title="how far above your own pace you are">
-          <div id="run-lift-fill"></div>
+        <!-- The koi landed so far this session: there from the first one on,
+             and it stays. A number and the fish, no words. Drawn by run_view.js. -->
+        <div class="run-koi-count" id="run-koi-count">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.4 12c3.7-4.5 11.8-4.5 15.5 0-3.7 4.5-11.8 4.5-15.5 0z"/>
+            <path d="M17.9 12l3.7-3.4v6.8L17.9 12z"/>
+          </svg>&times;<span id="run-koi-count-n">0</span>
         </div>
       </div>
 
@@ -698,18 +692,20 @@ const float TAU = 6.2831853;
 
         // How many buildings, and what kind of place this is.
         //
-        // The landmark of a hamlet is rare: one in five has a church,
-        // one in eight a mill, one in twelve a tower. The rest are
-        // houses, barns and haystacks - the furniture of a slope. (The
-        // old roll made every building its own lottery, and a hamlet of
-        // two came out with a church in it half the time.)
+        // The landmark of a hamlet is rare: one in five has a church, one in
+        // three a mill, one in sixteen a tower. The rest are houses, barns and
+        // haystacks - the furniture of a slope. (The old roll made every
+        // building its own lottery, and a hamlet of two came out with a church
+        // in it half the time. The mill was one in thirteen for a while, and a
+        // rower rowing past villages that are events went whole sessions without
+        // seeing one turn: it is the thing the shore is looked at for.)
         float size = hash(vec2(slotId, 91.0));
         float n = 1.0 + step(0.22, size) + step(0.52, size) + step(0.86, size);
         float character = hash(vec2(slotId, 3300.0));
         float landmark = -1.0;
         if (character > 0.80) landmark = 2.0;        // a church
-        else if (character > 0.72) landmark = 1.0;   // a mill
-        else if (character > 0.66) landmark = 3.0;   // a tower
+        else if (character > 0.47) landmark = 1.0;   // a mill
+        else if (character > 0.41) landmark = 3.0;   // a tower
         // Which of the buildings is the landmark.
         float landmarkSlot = floor(hash(vec2(slotId, 5500.0)) * n);
         // How close together they stand: a hamlet is a gathering, but a
@@ -1240,7 +1236,11 @@ const float TAU = 6.2831853;
         base = mix(base, farCol, smoothstep(0.7, 1.0, yw));
         float crest = pow(waves, mix(1.5, 3.5, depth));
         col = base + vec3(0.30, 0.22, 0.18) * crest * mix(0.3, 1.0, depth) * (1.0 - darknessW * 0.6);
-        vec2 glintG = vec2((u - flow * 4.0) * 80.0, yw * 60.0);
+        // The glints are on the water, so they go with it: at the pace of the waves
+        // they sit on (q above is (u - flow)). They used to run four times faster
+        // than that, and the reflections streamed across a lake that was hardly
+        // moving - which is the thing that made the water not credible.
+        vec2 glintG = vec2((u - flow) * 80.0, yw * 60.0);
         vec2 glintF = fract(glintG) - 0.5;
         float glintH = hash(floor(glintG) + 5.0);
         vec2 glintPos = (vec2(fract(glintH * 31.0), fract(glintH * 57.0)) - 0.5) * 0.6;
@@ -1653,6 +1653,15 @@ const float TAU = 6.2831853;
             bodyD = min(bodyD, sdRoundCone(s, vec2(-0.0220, 0.0018), vec2(-0.0410, 0.0005), 0.0118, 0.0045));
             float bodyM = smoothstep(0.0012, -0.0012, bodyD);
 
+            // --- the shadow she throws on the water, a little heavier
+            // below her. A pearl fish on a pale evening water is the
+            // lightest thing in her corner of the scene; without a dark
+            // rim of water round her she was the same colour as it, and
+            // the outline alone (a pixel wide) could not carry her.
+            float shadowM = smoothstep(0.034, 0.002, bodyD) *
+                            (0.65 + 0.35 * smoothstep(0.004, -0.014, s.y));
+            col = mix(col, col * vec3(0.50, 0.45, 0.62), 0.55 * shadowM * koiAlpha);
+
             // --- the fins' colour: the marking's red at the rim,
             // turning to gold with the hold, like the markings.
             vec3 finEdge = mix(koiRed, vec3(1.0, 0.92, 0.78), 0.25);
@@ -1726,7 +1735,7 @@ const float TAU = 6.2831853;
 
             // The ink, round her edge: thin on the lit back, heavy on
             // the shadow side - a manga line, not a uniform stroke.
-            float inkW = mix(0.0010, 0.0022, under);
+            float inkW = mix(0.0018, 0.0034, under);
             col = mix(col, inkCol, smoothstep(inkW + 0.0005, inkW - 0.0003, inner) * bodyM * 0.88 * koiAlpha);
             // the gill line, one stroke behind her head.
             float gill = koiCurveDist(s, vec2(0.0400, 0.0118), vec2(0.0352, 0.0030), vec2(0.0398, -0.0085));
@@ -1791,7 +1800,7 @@ const float TAU = 6.2831853;
                    (0.5 + 0.5 * sin(wr.x * 42.0 + wr.y * 14.0 + u_time * 1.3));
             // and the water's own colour over all of her, deeper towards
             // her belly: she is in it, not on it.
-            float veil = 0.20 + 0.22 * smoothstep(0.020, -0.030, q.y);
+            float veil = 0.07 + 0.10 * smoothstep(0.020, -0.030, q.y);
             col = mix(col, water, veil * koiAlpha);
 
             // --- her breath: bubbles, rising straight up from her mouth

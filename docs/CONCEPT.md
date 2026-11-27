@@ -55,9 +55,9 @@ Trois propriétés en découlent :
    pousser.
 3. **Elle ne harcèle jamais.** Personne ne reçoit « accélère ».
 
-Le HUD montre une barre deux coups/min au-dessus de la norme — c'est une
-**valeur d'affichage**, pas une porte à franchir. La chaîne ne dépend que du
-LIFT, et le LIFT n'a pas de seuil.
+La barre deux coups/min au-dessus de la norme est une **valeur de calcul**, pas une
+porte à franchir (elle n'est plus affichée). La chaîne ne dépend que du LIFT, et le
+LIFT n'a pas de seuil.
 
 ### Pourquoi continu, et pas binaire
 
@@ -128,48 +128,56 @@ Ce qu'elle fait :
 - elle paie (250 × multiplicateur) ;
 - elle **rehausse la norme** pour les trente secondes qui suivent : le risque
   est dans la mécanique, pas dans une règle cachée ;
-- elle **appelle la carpe**.
+- elle compte pour la chaîne et le par du jour ; la carpe, elle, n'en dépend plus
+  (voir plus bas).
 
 ---
 
 ## 5. La carpe
 
-**La poussée l'appelle. La chaîne la garde.**
+**Un lièvre qui nage devant le bateau, à la vitesse de croisière du rameur.**
 
-- Une fois là, elle se **tient** : **15 secondes** avec la chaîne, et elle est
-  pêchée. Elle n'est pas attrapée, elle est gardée — une séance d'aviron n'a pas
-  de réflexe, et une récompense qui en demande un ne lui va pas.
-- Si le rameur lâche la chaîne plus de **8 secondes** (la même grâce que la
-  chaîne), elle replonge. **Rien n'est dit** : une carpe qui n'a pas été pêchée
-  n'est pas un échec, elle ne laisse aucune trace.
+- Le rameur tient son rythme : la distance ne bouge pas. Il accélère un peu : il
+  s'en approche, et à zéro elle est **pêchée**. Il ralentit : elle s'éloigne, et
+  si elle prend trop d'avance elle s'en va. **Rien n'est dit** : une carpe qui
+  n'a pas été pêchée n'est pas un échec, elle ne laisse aucune trace.
+- Pêcher une carpe rend la suivante plus rapide (la croisière est devenue la
+  vitesse qu'il a fallu pour la rattraper). En laisser filer une ne coûte rien :
+  la suivante repart de la vitesse réelle du rameur. Pour en pêcher beaucoup, il
+  faut accélérer au bon moment et ne pas trop se fatiguer : **c'est un jeu de
+  rythme**.
 - Elle vaut **2 000 points × la chaîne** (4 000 à ×2, 8 000 à ×4). Le terrain
   vaut ce qu'il valait avant : la carpe est un **bonus**, jamais une condition.
 
-**Et si on ne pousse jamais ?** On n'attrape pas de carpe — et ce n'est pas un
+**Et si on n'accélère jamais ?** On n'attrape pas de carpe — et ce n'est pas un
 échec, c'est **ZEN** qu'il faut. Les deux modes ne demandent pas la même chose :
-CARP QUEST demande un effort au-dessus de sa propre norme, ZEN n'en demande
-aucun. Un compteur de carpes à zéro n'est donc pas un manque, c'est la mesure
-d'un rameur qui rame comme il veut — et le mode qui lui va est ailleurs.
+CARP QUEST demande de relever son rythme, ZEN n'en demande aucun. Un compteur de
+carpes à zéro n'est donc pas un manque, c'est la mesure d'un rameur qui rame
+comme il veut — et le mode qui lui va est ailleurs.
 
-**Ce qu'on voit.** Elle nage **sous** le bateau, sur la houle — et la rame du
-bateau passe devant elle — et **le rouge se réchauffe vers l'or à mesure que
-la tenue se remplit** : le rameur est renseigné sans un mot, dans la langue que
+**Ce qu'on voit.** Elle nage **devant** le bateau, sur la houle — et la rame du
+bateau passe devant elle quand elle s'en approche — et **le rouge se réchauffe
+vers l'or à mesure qu'on la rattrape** : le rameur est renseigné sans un mot, dans la langue que
 la scène parle déjà. Un halo doré et quelques étincelles s'allument quand la
 tenue est assez avancée pour mériter d'être annoncée.
 
-![la carpe seule / la tenue pleine](images/scene-koi-compare.png)
+![la carpe seule / presque pêchée](images/scene-koi-compare.png)
 
-*À gauche la carpe ; à droite, la tenue pleine : elle prend la lumière.*
+*À gauche la carpe à sa distance de départ ; à droite, presque pêchée : elle prend la lumière.*
 
-**La tenue se voit aussi au HUD.** Un anneau propre à la carpe se remplit à
-mesure que la chaîne la garde, et il reste **or** quand elle est attrapée :
-c'est la seule chose que le HUD dise, et c'est la promesse du mode. Une
-carpe qui replonge emporte son anneau : rien n'est dit de ce qui a été
+**La distance se voit aussi au HUD.** Un anneau propre à la carpe dit où l'on en est
+par rapport à l'endroit où elle a surgi : **vide** là, il se **remplit** (dans le sens
+des aiguilles) à mesure que le bateau gagne sur elle, et il passe **or** quand elle est
+pêchée. Si l'on ralentit et qu'elle s'éloigne, il **s'inverse** : il se dessine dans
+l'autre sens, plus pâle, jusqu'à ce qu'elle soit partie — et il le dit même quand la
+carpe est hors de l'écran. C'est la seule chose que le HUD dise, et c'est la promesse
+du mode. Une carpe qui s'en va emporte son anneau : rien n'est dit de ce qui a été
 manqué.
 
 **Ce qui est dit.** Une ligne dans le bilan de fin de séance — `koi landed` —
 une petite marque rouge sur la carte de séance, et le **compteur des carpes
-pêchées** sur l'écran d'historique. Le compteur est une mémoire, pas une
+pêchées** sur l'écran d'historique — au total, et dans le récapitulatif, celles de la
+semaine, du mois et de l'année. Le compteur est une mémoire, pas une
 cible : il dit combien on en a attrapé, jamais combien il en faut.
 
 ![l'historique et son compteur de carpes](images/history-koi.png)
@@ -188,8 +196,9 @@ Une course **identique pour tout le monde**, tirée de la date et de l'heure.
   date + heure : le shader sait déjà varier par jour, la scène le suit.
 - Le **par du jour** se dit en deux mots de jeu : un multiplicateur à atteindre
   (×2, ×3 ou ×4) et un nombre de poussées (1 à 3).
-- Quand il est atteint, le HUD s'encoche et le ciel change. **Aucun mot** : le
-  par est une marque, pas une récompense.
+- Quand il est atteint, le ciel change et le bateau gonfle un instant. **Aucun mot** :
+  le par est une marque, pas une récompense. (Le HUD ne le marque plus : l'anneau de
+  chaîne et ses points ont été retirés de l'écran.)
 
 ---
 
@@ -305,8 +314,10 @@ Et surtout, **le décor répond** :
   toit ne penche que d'un côté, le moulin, le clocher, la tour à dôme. Un
   hameau n'est pas toujours deux cottages non plus : il peut n'en avoir
   qu'un. Et le clocher reste rare — un hameau sur cinq —, le moulin plus
-  rare encore : un sur huit. Les maisons, les granges et les meules font le
-  furniture de la pente ; le moulin et le clocher sont ses landmarks.
+  courant : un hameau sur trois (il était un sur treize, et des séances
+  entières passaient sans en voir tourner un : c'est ce pour quoi on regarde
+  la rive). Les maisons, les granges et les meules font le furniture de la
+  pente ; le moulin et le clocher sont ses landmarks.
 - **les sapins de la rive sont des sapins.** Ils étaient dessinés comme des
   pyramides : larges comme leur propre emplacement — un cinquième de la
   largeur de l'écran — et hauts de quelques pixels seulement. La raison
@@ -393,14 +404,15 @@ Cinq choses que ces images ont fait corriger :
 
 La couche de jeu n'est pas une religion, et le coaching non plus. Il y a
 **trois façons de ramer**, choisies sur le **menu de départ** — l'écran qui
-attend la première rame, celui qui dit *ne rame pas avant le départ*, parce
-qu'une séance part toujours à froid : le score, la chaîne et l'élévation
-recommencent à zéro.
+attend la première rame : **1. choisir un mode, 2. commencer à ramer**. Une
+séance part toujours à froid : le score, la chaîne et l'élévation recommencent à
+zéro. Qui rame avant d'avoir choisi voit **STOP ROWING** : la session ne démarre pas.
 
 C'est un menu d'app de rowing, pas un panneau de réglages : l'app est
-verrouillée en paysage et se tient à la main, alors les trois façons de
-ramer sont **trois grands boutons côte à côte**, chacun avec son dessin —
-le lotus pour ZEN, la boussole pour GUIDED, la carpe pour CARP QUEST.
+verrouillée en paysage et le téléphone est sur le rameur, pas dans la main, alors
+les trois façons de ramer sont **trois grandes lignes pleine largeur**, chacune
+avec son dessin — le lotus pour ZEN, la boussole pour GUIDED, la carpe pour CARP
+QUEST — son nom à 39 px et, à côté, ce qu'elle fait en une ligne à 27 px.
 
 ![le menu de départ](images/game-panel.png)
 
@@ -417,10 +429,10 @@ le lotus pour ZEN, la boussole pour GUIDED, la carpe pour CARP QUEST.
   cette fois il se lit comme un choix et pas comme un réglage.
 - **GUIDED** — le coaching parle : messages, jalons, le défi « Sprint
   X m ». Le jeu, lui, est éteint. C'est le mode par défaut.
-- **CARP QUEST** — le mode dont le but est la carpe : pousser l'appelle,
-  la chaîne la garde, et l'attrape se voit (l'anneau du HUD se remplit,
-  puis reste or). Le score, le par du jour et le fantôme restent là,
-  mais c'est la carpe que le mode annonce.
+- **CARP QUEST** — le mode dont le but est la carpe : elle nage devant à
+  la vitesse du rameur, il accélère pour la rattraper, et l'anneau du HUD dit la
+  distance qu'il reste. Le score et le fantôme restent là, mais c'est la carpe que
+  le mode annonce.
 
 **Les clés n'ont pas bougé.** Le téléphone retient toujours `justRow`,
 `coached` et `run` : les noms ont changé, pas ce qui est mémorisé, pour

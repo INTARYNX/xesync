@@ -200,9 +200,9 @@
 /* ==========================================================================
    7. GAME HUD
    --------------------------------------------------------------------------
-   The score, the chain ring and the lift. Deliberately quiet: a number,
-   a ring that fills, a small bar. No text, no banner - the same
-   economy as the rest of the HUD.
+   The koi's ring and the score. Deliberately quiet: a ring that fills
+   and a number. No text, no banner - the same economy as the rest of
+   the HUD.
    ========================================================================== */
 #run-hud {
   position: absolute;
@@ -223,72 +223,23 @@
   font-family: 'Space Grotesk', system-ui, sans-serif;
 }
 
-.run-ring-wrap {
-  position: relative;
-  width: 52px;
-  height: 52px;
-  flex-shrink: 0;
-}
-
-.run-ring-wrap svg {
-  width: 100%;
-  height: 100%;
-  transform: rotate(-90deg);
-}
-
-.run-ring-track,
-.run-ring-fill {
-  fill: none;
-  stroke-width: 4;
-}
-
-.run-ring-track {
-  stroke: rgba(255, 255, 255, 0.14);
-}
-
-.run-ring-fill {
-  stroke: rgba(255, 255, 255, 0.55);
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.2s linear, stroke 0.25s ease;
-}
-
-/* Green while there is a lift: the one piece of colour that says, with
-   no word, that you are above your own pace. */
-#run-hud.lifting .run-ring-fill {
-  stroke: #4ade80;
-}
-
-#run-chain-mult {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.95em;
-  font-weight: 700;
-  color: #fff;
-  font-variant-numeric: tabular-nums;
-}
-
 /* --------------------------------------------------------------------------
-   The koi's own ring. The hold, filling: the closer the chain keeps the
-   koi, the further the ring closes - and gold once one is landed. This is
-   the mode's objective made visible, in the HUD's own language: a shape
-   and a colour, never a word.
+   The koi's own ring. The distance to it, against where it surfaced: empty
+   there, filling as the boat gains on the koi, running the other way (and
+   cooler) as the koi pulls away - and gold once one is landed. This is the
+   mode's objective made visible, in the HUD's own language: a shape and a
+   colour, never a word.
 
-   It is hidden until a koi is there, and it comes back gold (and stays)
-   once one has been caught: that gold ring is the mark of the catch for
-   the rest of the session.
+   It is always there - with a koi, without one, and while a koi is too far
+   to be on the screen - and it turns gold for the beat after one has been
+   caught, before the next koi surfaces.
    -------------------------------------------------------------------------- */
 .run-koi-wrap {
   position: relative;
   width: 52px;
   height: 52px;
   flex-shrink: 0;
-  display: none;
 }
-
-.run-koi-wrap.on { display: block; }
 
 .run-koi-ring-svg {
   position: absolute;
@@ -324,9 +275,18 @@
   height: 22px;
   transform: translate(-50%, -50%);
   color: #ff8a5c;
-  opacity: 0.85;
-  transition: color 0.3s ease;
+  opacity: 0.35;
+  transition: color 0.3s ease, opacity 0.3s ease;
 }
+
+/* A koi on the water: the fish in the ring is lit. With none, the ring is
+   still there, and the fish is a ghost of itself. */
+.run-koi-wrap.on .run-koi-glyph { opacity: 0.85; }
+
+/* The koi is pulling away: the ring runs the other way, and cooler - the
+   boat is losing ground, and that reads before any number does. */
+.run-koi-wrap.away .run-koi-fill { stroke: #8fb4e8; }
+.run-koi-wrap.away .run-koi-glyph { color: #8fb4e8; }
 
 .run-koi-wrap.caught .run-koi-fill { stroke: #ffd76a; }
 .run-koi-wrap.caught .run-koi-glyph { color: #ffd76a; opacity: 1; }
@@ -365,59 +325,29 @@
   font-weight: 600;
 }
 
-/* The course of the day: a notch on the ring, at the angle where
-   today's chain par sits. Warm gold, the only other colour in the chip,
-   and it stays quiet until the chain gets there. */
-.run-ring-par {
-  stroke: rgba(255, 215, 106, 0.55);
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  transition: stroke 0.4s ease, opacity 0.4s ease;
+/* The koi landed so far: gold, the number as big as the score. Not there before the
+   first one; from then on it stays, so a rower can see at a glance that they have
+   one already. The fish is set on the digits' own centre line (see home.css's
+   .summary-koi): 0.35em above the baseline, whatever the line box is. */
+.run-koi-count {
+  display: none;
+  padding-left: 14px;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  color: #ffd76a;
+  font-size: 1.5em;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
 }
 
-.run-ring-par.reached {
-  stroke: #ffd76a;
-}
+.run-koi-count.on { display: block; }
 
-/* One dot per push the day asks for. They light up as the pushes land. */
-.run-push-dots {
-  display: flex;
-  gap: 3px;
-  margin-top: 4px;
-  height: 5px;
-}
-
-.run-push-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.22);
-  transition: background 0.3s ease, box-shadow 0.3s ease;
-}
-
-.run-push-dot.lit {
-  background: #ffd76a;
-  box-shadow: 0 0 6px rgba(255, 215, 106, 0.75);
-}
-
-/* The lift bar: how far above your own recent pace you are right now. */
-#run-lift {
-  position: relative;
-  width: 5px;
-  height: 38px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.12);
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-#run-lift-fill {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 0%;
-  background: #4ade80;
-  border-radius: 3px;
-  transition: height 0.2s linear, opacity 0.25s ease;
+.run-koi-count svg {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.12em;
+  vertical-align: -0.15em;
 }

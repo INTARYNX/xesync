@@ -27,6 +27,7 @@ var Bridge = (function () {
 
   var handlers = {};
   var bleReady = false;
+  var bleError = '';           // why the Bluetooth could not start, in words the rower can act on
   var connectedId = null;      // currently connected device id (MAC on Android)
   var connecting = false;      // guards against overlapping connect() calls
   var skipNextFrame = false;   // true right after (re)connecting
@@ -44,12 +45,7 @@ var Bridge = (function () {
 
   // -- boot: ask BLE permission once, restore token, kick off autoLogin --
   async function init() {
-    try {
-      await BleClient.initialize({ androidNeverForLocation: true });
-      bleReady = true;
-    } catch (e) {
-      console.error('[bridge] BLE init failed', e);
-    }
+    await ensureBle();
     try { await KeepAwake.keepAwake(); } catch (e) { /* not fatal */ }
     try {
       await StatusBar.setBackgroundColor({ color: '#000000' });
@@ -127,6 +123,38 @@ var Bridge = (function () {
     fire('tagCleared', { workout: data.workout });
   }
 
+  // -- the Bluetooth, started when it is needed --------------------------------
+  // It used to be started once, at launch. If that failed (the permission
+  // dialog not answered yet, the adapter off), every scan after it answered
+  // "no device" - the answer of an empty room - until the app was quit and
+  // started again. It is now started again whenever it is needed and is not
+  // up, and when it cannot be, the reason goes back to the screen.
+  async function ensureBle() {
+    if (bleReady) return true;
+    try {
+      await BleClient.initialize({ androidNeverForLocation: true });
+      bleReady = true;
+      bleError = '';
+    } catch (e) {
+      console.error('[bridge] BLE init failed', e);
+      bleError = bleReason(e);
+    }
+    return bleReady;
+  }
+
+  // What the phone said, as something to do. Anything it does not recognise is
+  // passed on in its own words: a reason nobody can read beats no reason.
+  function bleReason(e) {
+    var msg = String((e && e.message) || e || '');
+    if (/permission|denied|not.*granted/i.test(msg)) {
+      return 'Bluetooth is not allowed - open the phone settings, allow "Nearby devices" for XEsync, then scan again';
+    }
+    if (/not.*enabled|disabled|turned off|\boff\b|adapter/i.test(msg)) {
+      return 'Bluetooth is off - turn it on, then scan again';
+    }
+    return 'Bluetooth is not available (' + msg + ') - check it is on and allowed, then scan again';
+  }
+
   // -- scan ---------------------------------------------------------------
   // No `services: [FTMS_SERVICE]` filter here, on purpose: a service-UUID
   // scan filter only matches devices that advertise their full service
@@ -136,7 +164,7 @@ var Bridge = (function () {
   // checking for the FTMS characteristic once connected, is the reliable
   // approach here.
   async function startScan() {
-    if (!bleReady) { fire('scanResult', { devices: [] }); return; }
+    if (!(await ensureBle())) { fire('scanResult', { devices: [], error: bleError }); return; }
     foundDevices = {};
     try {
       await BleClient.requestLEScan(
@@ -151,7 +179,7 @@ var Bridge = (function () {
       );
     } catch (e) {
       console.error('[bridge] scan failed', e);
-      fire('scanResult', { devices: [] });
+      fire('scanResult', { devices: [], error: bleReason(e) });
     }
   }
 
@@ -181,6 +209,7 @@ var Bridge = (function () {
     if (connecting) { return; }
     connecting = true;
     try {
+      if (!(await ensureBle())) throw new Error(bleError);
       await stopScan();
       await BleClient.connect(deviceId, onUnexpectedDisconnect, { timeout: 8000 });
       connectedId = deviceId;
@@ -213,6 +242,14 @@ var Bridge = (function () {
   // byte[16] lands on the heart-rate field, and it reads 255
   // (parsePacket's "no HR sensor" sentinel) when no strap is connected,
   // confirming the byte alignment is correct.
+  // A frame dropped here never reaches the app, so the capture (capture.js,
+  // capture builds only) would never see it - and "what the rower really
+  // sent" is exactly what it is for. The duplicate's content is the previous
+  // frame's, so only the instant is worth keeping.
+  function noteDropped(csv, why) {
+    if (typeof Capture !== 'undefined') Capture.frame(csv, why);
+  }
+
   function onFtmsFrame(value) {
     // value is a DataView backed by a shared/pooled ArrayBuffer - must
     // respect byteOffset/byteLength, not just value.buffer, or this can
@@ -238,9 +275,9 @@ var Bridge = (function () {
     // duplicate check below (previousData was still unset) as if it were
     // live data - starting the session with the rower apparently already
     // moving, intermittently, depending on whether that replay happens.
-    if (skipNextFrame) { skipNextFrame = false; previousData = csv; return; }
+    if (skipNextFrame) { skipNextFrame = false; previousData = csv; noteDropped(csv, 'first'); return; }
 
-    if (csv === previousData) return; // skip duplicate frames (previousData is never reset)
+    if (csv === previousData) { noteDropped(null, 'dup'); return; } // skip duplicate frames (previousData is never reset)
     previousData = csv;
     fire('ftmsData', { data: csv });
   }

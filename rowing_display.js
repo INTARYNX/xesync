@@ -45,17 +45,37 @@ var RowingAnimation = (function() {
     // being landed; the scene swims it, and says nothing.
     var fishOn = 0;
     var fishHold = 0;
+    // How far she is from the boat, as a share of where she surfaced: 1 at her
+    // station, 0 caught, more than 1 while she pulls away.
+    var fishLead = 1;
     var fishFade = 0;
     var fishExit = 0;          // counts down while it goes transparent
     var fishDive = 0;          // nonzero while fleeing right, off the fish's own position check
     var fishLandedSeen = false;
-    var fishX = FISH_X;
+    // Where she is on the water. Set when she surfaces (setFish): she comes in
+    // from the right edge, so there is no meaningful value before that.
+    var fishX = 0;
     // How deep it is below its station. A koi surfaces: it comes up
     // from the depths, it does not appear in mid-water.
     var fishDepth = 0;
-    // How far ahead of the boat it swims, in scene units - under the
-    // boat, not beside it.
-    var FISH_X = 0.02;
+    // Where she keeps her station while the chain holds: this far AHEAD of
+    // the boat, in scene units (about the screen's height). The boat's hull
+    // is ~0.8 long, so this is a little past its bow - clear of it, where she
+    // can be followed. It used to be 0.02, which is under the hull: she swam
+    // in from the right and was under the boat 3 seconds later, for the rest
+    // of her time, almost hidden - measured on a real session. And the hold
+    // moves her from here to FISH_CATCH_X as the chain holds ("you watch it
+    // come in"), which from 0.02 to 0 is nothing to watch.
+    var FISH_STATION_X = 0.8;
+    // How fast she swims, at most, in scene units a second - to her station when she
+    // surfaces, and after it as the hold brings her in. She used to glide with a plain
+    // easing (a fixed share of the distance a second), which from the screen's edge to
+    // her station took two seconds: she rushed at the boat, and there was nothing to
+    // catch up with. Capped, she crosses in several seconds and is chased.
+    var FISH_SWIM_SPEED = 0.09;
+    // How far short of the screen's right edge her station stays, on a narrow
+    // screen, so she is never out of the frame she is meant to be followed in.
+    var FISH_EDGE_MARGIN = 0.2;
     // The scene's water line, and the boat's own lift above the middle
     // of it. These are the same two numbers as the shader's (see
     // rowing_display.html's "float horizon" and its "vec2 origin") -
@@ -78,7 +98,7 @@ var RowingAnimation = (function() {
     // to stay shallow enough that she is still clear of the score HUD
     // while she comes up - the water she rises through is the water
     // the chip sits over (on a phone held sideways, 844x390).
-    var FISH_RISE_DEPTH = 0.07;
+    var FISH_RISE_DEPTH = 0.045;
     // How long the catch's vanish takes - quick, not lingered over.
     var FISH_EXIT_S = 0.5;
     // How fast it flees to the right, past the boat's own pace, when
@@ -91,7 +111,37 @@ var RowingAnimation = (function() {
     // the screen is tall times its aspect, so on a narrow screen the
     // koi swims closer to the boat: it never leaves the frame.
     function fishStation() {
-        return FISH_X;
+        return stationFor(sceneAspect());
+    }
+
+    // The station for a screen of this aspect (width over height): the usual
+    // one, or - on a screen too narrow for it - a margin inside its right edge.
+    function stationFor(aspect) {
+        return Math.min(FISH_STATION_X, aspect * 0.5 - FISH_EDGE_MARGIN);
+    }
+
+    // One image of her swimming from x toward a target: the easing as before, but no faster
+    // than FISH_SWIM_SPEED.
+    function fishStep(x, target, dt) {
+        var eased = (target - x) * Math.min(1.0, dt * 1.5);
+        var limit = FISH_SWIM_SPEED * dt;
+        return x + Math.max(-limit, Math.min(limit, eased));
+    }
+
+    // Where she swims for a given distance to the boat, on a screen of this
+    // aspect. `lead` is that distance as a share of where she surfaced: at 1
+    // she is on her station, at 0 she is under the boat, and above 1 she is
+    // pulling away - out of the frame, past its right edge, once it is more
+    // than the screen has room for.
+    function fishTargetFor(aspect, lead) {
+        var station = stationFor(aspect);
+        var edge = aspect * 0.5 + 0.1;
+        return Math.min(FISH_CATCH_X + (station - FISH_CATCH_X) * Math.max(0, lead), edge);
+    }
+
+    function sceneAspect() {
+        return (gl && gl.canvas && gl.canvas.clientHeight > 0) ?
+            gl.canvas.clientWidth / gl.canvas.clientHeight : 1.5;
     }
 
     // How far right counts as off screen - shared by the surfacing
@@ -99,9 +149,7 @@ var RowingAnimation = (function() {
     // gone once she is past it), so arriving and leaving cross the
     // same line instead of two independently-guessed ones.
     function offscreenRightX() {
-        var aspect = (gl && gl.canvas && gl.canvas.clientHeight > 0) ?
-            gl.canvas.clientWidth / gl.canvas.clientHeight : 1.5;
-        return aspect * 0.5 + 0.1;
+        return sceneAspect() * 0.5 + 0.1;
     }
 
     // -- small helpers the decor and the koi's numbers share ----------
@@ -123,9 +171,11 @@ var RowingAnimation = (function() {
     // The math below is the one the 2D canvas used, so the shader draws
     // her exactly where she used to swim, and how big she used to be.
 
-    // How big she is, in her own units: a body 0.1 long, drawn at 0.75
-    // of the boat's own scale.
-    var KOI_SCALE = 0.75;
+    // How big she is, in her own units: a body 0.1 long, drawn at 1.3
+    // of the boat's own scale. She was 0.75 - a body of 30 px on a phone
+    // held sideways, 9 px thick, against a boat 320 px long - and the
+    // rower could not find her; this is a body of 53 px.
+    var KOI_SCALE = 1.3;
 
     // The water between the hull's edge and her dorsal fin. Without it
     // the hull swallows the fin and she loses her back.
@@ -224,6 +274,21 @@ var RowingAnimation = (function() {
     // measured against.
     var currentDistance = 0;
     var sessionElapsed = 0;
+
+    // The rower sends one frame a second; the scene draws sixty. The session
+    // clock and the distance only change when a frame arrives, so the ghost -
+    // placed from them - was FROZEN between frames and jumped at the next one:
+    // measured on a real session, its stroke pose changed once a second, by 41%
+    // of a cycle (149 degrees) at the median, against 2 degrees per image if it
+    // moved with the frames. So between two frames the scene carries both on
+    // itself - the clock by the time that has passed, the distance by the pace
+    // the last two frames showed - and takes the real values back at the next
+    // frame. The carrying is capped: past a frame and a half with nothing new,
+    // the rower has stopped, and the ghost stops waiting for them.
+    var packetAt = 0;               // when the last frame arrived (the scene's clock, seconds)
+    var distanceRate = 0;           // metres a second, from the last two frames
+    var havePacket = false;
+    var EXTRAPOLATE_MAX_S = 1.5;
 
     // How much faster the world runs at a full chain.
     var CHAIN_TIME_SCALE = 0.5;     // the day turns, the water moves
@@ -519,7 +584,8 @@ var RowingAnimation = (function() {
                         period:  clamp(spm > 0 ? 60.0 / spm : DEFAULT_PERIOD_S,
                                        PERIOD_MIN_S, PERIOD_MAX_S),
                         ticks:   1,
-                        spmRef:  spm
+                        spmRef:  spm,
+                        gapS:    Math.min(gapS, MAX_GAP_S)
                     };
                     return;
                 }
@@ -527,13 +593,27 @@ var RowingAnimation = (function() {
                 if (lock.ticks === 1) {
                     // Second tick: the period so far is only a guess from
                     // spm, and spm is not always the real stroke interval
-                    // (it is smoothed and can lag). Take the measured
-                    // interval; where it roughly agrees with the guess the
-                    // guess is the less noisy of the two, so lean on it.
+                    // (it is smoothed and can lag).
+                    //
+                    // The interval between two ticks is NOT precise either:
+                    // each tick is placed in the middle of its packet gap,
+                    // so each is good to half a gap and their interval to
+                    // about one gap (`tol`). On a real machine the first two
+                    // strokes of a row came a packet apart (1.0 s measured)
+                    // when the rower rowed every 2.1 s - 60 strokes a minute
+                    // drawn for six seconds. So the measured interval does
+                    // not replace the guess, it BOUNDS it: the guess is kept
+                    // where the ticks allow it, and brought to the nearest
+                    // end of what they allow where they do not. Where the
+                    // two roughly agree, the guess is the less noisy, so
+                    // lean on it - the current spm, not the first tick's:
+                    // it has had a stroke longer to settle.
                     var measured = (z - lock.finishT) / count;
-                    var agrees = Math.abs(measured - lock.period) < AGREE_FRACTION * lock.period;
-                    lock.period = clamp(agrees ? GUESS_WEIGHT * lock.period + (1.0 - GUESS_WEIGHT) * measured
-                                               : measured,
+                    var guess = spm > 0 ? 60.0 / spm : lock.period;
+                    var tol = (lock.gapS + Math.min(gapS, MAX_GAP_S)) / 2.0 / count;
+                    var agrees = Math.abs(measured - guess) < AGREE_FRACTION * guess;
+                    lock.period = clamp(agrees ? GUESS_WEIGHT * guess + (1.0 - GUESS_WEIGHT) * measured
+                                               : clamp(guess, measured - tol, measured + tol),
                                         PERIOD_MIN_S, PERIOD_MAX_S);
                     lock.finishT = z;
                     lock.ticks += count;
@@ -631,11 +711,17 @@ var RowingAnimation = (function() {
         ghostOn = 0;
         return;
       }
-      var gap = Ghost.gapMetres(ghostProfile, sessionElapsed, currentDistance);
-      if (Ghost.isVisible(ghostProfile, sessionElapsed, gap, GHOST_MAX_GAP_M)) {
+      // The session clock and the distance, carried on from the last frame by
+      // the time that has passed since (see packetAt) - not the frame's own,
+      // which would hold still for a second and then jump.
+      var since = havePacket ? clamp01((performance.now() / 1000 - packetAt) / EXTRAPOLATE_MAX_S) * EXTRAPOLATE_MAX_S : 0;
+      var elapsed = sessionElapsed + since;
+      var distance = currentDistance + distanceRate * since;
+      var gap = Ghost.gapMetres(ghostProfile, elapsed, distance);
+      if (Ghost.isVisible(ghostProfile, elapsed, gap, GHOST_MAX_GAP_M)) {
         ghostOn = 1;
         ghostOffset = gap * GHOST_UV_PER_M;
-        ghostPhase = Ghost.phaseAt(ghostProfile, sessionElapsed);
+        ghostPhase = Ghost.phaseAt(ghostProfile, elapsed);
       } else {
         ghostOn = 0;
       }
@@ -687,13 +773,14 @@ var RowingAnimation = (function() {
             if (fishX > offscreenRightX()) fishDive = 0;
         } else if (fishOn) {
             fishFade = 1;
-            // The hold is the catch: the closer the chain is held, the
-            // closer the koi comes to the boat. You watch it come in.
+            // The game layer says how far she is from the boat, and the
+            // boat's speed against hers moves her: faster and she comes in,
+            // slower and she pulls away, off the edge of the screen. You
+            // watch the distance close.
             var hold = clamp01(fishHold);
-            var station = fishStation();
-            var target = lerp(station, FISH_CATCH_X, hold) +
+            var target = fishTargetFor(sceneAspect(), fishLead) +
                          Math.sin(sceneClock * 0.31) * 0.025 * (1.0 - hold);
-            fishX += (target - fishX) * Math.min(1.0, dt * 1.5);
+            fishX = fishStep(fishX, target, dt);
             // It comes up from the depths when it surfaces.
             fishDepth += (0 - fishDepth) * Math.min(1.0, dt * 1.2);
         } else {
@@ -996,8 +1083,22 @@ var RowingAnimation = (function() {
             document.getElementById('strokes').textContent = strokes;
         },
         setConsoleSpeedAndSpm: function(speed, spm, distance, elapsedSeconds) {
-            if (typeof distance === 'number' && isFinite(distance)) currentDistance = distance;
-            if (typeof elapsedSeconds === 'number' && isFinite(elapsedSeconds)) sessionElapsed = elapsedSeconds;
+            var hasDistance = typeof distance === 'number' && isFinite(distance);
+            var hasElapsed = typeof elapsedSeconds === 'number' && isFinite(elapsedSeconds);
+            // A real frame carries both: this is what the scene carries on from.
+            if (hasDistance && hasElapsed) {
+                var now = performance.now() / 1000;
+                if (havePacket && elapsedSeconds > sessionElapsed) {
+                    var rate = (distance - currentDistance) / (elapsedSeconds - sessionElapsed);
+                    distanceRate = (isFinite(rate) && rate > 0) ? Math.min(rate, 10) : 0;
+                } else if (!havePacket || elapsedSeconds < sessionElapsed) {
+                    distanceRate = 0;       // a first frame, or a new session: no pace yet
+                }
+                packetAt = now;
+                havePacket = true;
+            }
+            if (hasDistance) currentDistance = distance;
+            if (hasElapsed) sessionElapsed = elapsedSeconds;
             currentSpeed = Math.min(speed / SPEED_NORMALIZE, 1.0);
             currentSpm = spm;
         },
@@ -1035,6 +1136,11 @@ var RowingAnimation = (function() {
             fishHold = (st && typeof st.hold === 'number' && isFinite(st.hold))
                 ? clamp01(st.hold)
                 : 0;
+            // Without a lead of its own (the demo panel, older callers), the
+            // hold is the whole story: the distance left is what it has not closed.
+            fishLead = (st && typeof st.lead === 'number' && isFinite(st.lead))
+                ? Math.max(0, st.lead)
+                : 1 - fishHold;
             if (present) {
                 if (!fishOn) {
                     // She swims in from the right - the same edge the
@@ -1092,7 +1198,12 @@ var RowingAnimation = (function() {
             ghostProfile: function () { return ghostProfile; },
             fishOn: function () { return fishOn; },
             fishX: function () { return fishX; },
+            stationFor: stationFor,
+            fishStep: fishStep,
+            fishTargetFor: fishTargetFor,
+            FISH_SWIM_SPEED: FISH_SWIM_SPEED,
             fishHold: function () { return fishHold; },
+            fishLead: function () { return fishLead; },
             fishFade: function () { return fishFade; },
             fishExit: function () { return fishExit; },
             // The koi, as the shader last received her.
@@ -1105,7 +1216,7 @@ var RowingAnimation = (function() {
             forceFishGone: function () {
                 fishOn = 0; fishExit = 0; fishDive = 0; fishLandedSeen = false;
             },
-            FISH_X: FISH_X,
+            FISH_STATION_X: FISH_STATION_X,
             // The scene's own geometry: the water's line, the boat's
             // lift on it, and how deep the koi starts when she
             // surfaces. The tests use them to check that she swims in

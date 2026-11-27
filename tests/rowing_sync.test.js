@@ -360,6 +360,82 @@ test('the stroke is reported after the spm that came with it', () => {
   assert.ok(spmAt >= 0 && strokeAt > spmAt, JSON.stringify(calls));
 });
 
+// ---------------------------------------------------------------------
+// The first strokes of a row, as a real machine sends them.
+//
+// A session on the phone (2026-11-27, twice, the same each time) began with the
+// stroke counter at 1, then 2 a packet later - so the first two ticks were one
+// second apart - and then a tick every two seconds or so. The machine's own
+// rate read 18, 20, 26, 29 and then 28; the rower really rowed at about 28
+// strokes a minute (a stroke every 2.1 s). Two ticks are each known to within
+// half a packet gap, so the interval between them is good to about a second,
+// no better: 1.0 s measured could be 2.0 s. The tracker took it as it was and
+// drew the rower at 60 strokes a minute, then 54, then 50, for six seconds -
+// twice too fast, and with a jump on the way - and the rower said so: the
+// character did not row as they did.
+// ---------------------------------------------------------------------
+// [arrival time of the packet in s, stroke counter, the machine's spm]
+const PHONE_START = [
+  [-1.0, 0, 0], [-0.0, 1, 18], [1.0, 2, 20], [2.0, 2, 20], [3.0, 3, 26], [4.0, 3, 26], [5.0, 4, 29], [6.0, 4, 29],
+  [7.0, 5, 28], [8.0, 5, 28], [9.0, 6, 26], [10.0, 6, 26], [11.0, 7, 25], [12.0, 7, 25], [13.0, 7, 25], [14.0, 8, 26],
+  [15.0, 8, 26], [16.0, 9, 26], [17.0, 9, 26], [18.0, 10, 25], [19.0, 10, 25], [20.0, 11, 26], [21.0, 11, 26],
+  [22.0, 11, 26], [23.0, 12, 24]
+];
+
+function drawnPeriods(packets) {
+  const tracker = RA.createPhaseTracker();
+  const out = [];
+  let prev = null;
+  for (const [t, strokes, spm] of packets) {
+    if (prev && strokes > prev[1]) {
+      tracker.stroke(t, strokes - prev[1], t - prev[0], spm);
+      out.push({ t, strokes, period: tracker.period() });
+    }
+    prev = [t, strokes, spm];
+  }
+  return out;
+}
+
+test('the first strokes of a row are not drawn twice too fast', () => {
+  // The real rate over the stretch: 11 strokes in 23 s, a stroke every 2.1 s.
+  const real = 23 / 11;
+  const periods = drawnPeriods(PHONE_START);
+  assert.ok(periods.length >= 10);
+  // From the second stroke on - the first has nothing to compare with, and the
+  // rower is not drawn locked onto it.
+  for (const p of periods.slice(1)) {
+    assert.ok(p.period > real * 0.75 && p.period < real * 1.25,
+      `stroke ${p.strokes} (t=${p.t}): drawn every ${p.period.toFixed(2)} s, the rower rows every ${real.toFixed(2)} s`);
+  }
+});
+
+test('two ticks a packet apart are not taken for a stroke a second', () => {
+  // The measured interval is only good to +-1 s. Where the machine's own rate
+  // says 20 spm (3.0 s) and the ticks say 1.0 s, the truth is in 0..2 s and
+  // nearest the rate's own: 2.0 s, not 1.0.
+  const tracker = RA.createPhaseTracker();
+  tracker.stroke(10.0, 1, 1.0, 20);
+  tracker.stroke(11.0, 1, 1.0, 20);
+  assert.ok(Math.abs(tracker.period() - 2.0) < 0.05, `period ${tracker.period()}`);
+});
+
+test('a measured interval that agrees with the rate still blends with it, as before', () => {
+  const tracker = RA.createPhaseTracker();
+  tracker.stroke(10.0, 1, 1.0, 24);          // 2.5 s by the rate
+  tracker.stroke(12.5, 1, 1.0, 24);          // and 2.5 s between the ticks
+  assert.ok(Math.abs(tracker.period() - 2.5) < 0.05, `period ${tracker.period()}`);
+});
+
+test('what the ticks really say is still respected: the rate cannot go outside it', () => {
+  // 2.5 s between ticks, packets 1 s apart: good to +-1 s, so 1.5..3.5 s. A rate
+  // of 60 spm (1.0 s) is outside that: it is brought to the nearest end of what
+  // was measured, not kept.
+  const tracker = RA.createPhaseTracker();
+  tracker.stroke(10.0, 1, 1.0, 60);
+  tracker.stroke(12.5, 1, 1.0, 60);
+  assert.ok(Math.abs(tracker.period() - 1.5) < 0.05, `period ${tracker.period()}`);
+});
+
 test('lost packets cap the reported stroke count', () => {
   const { h, strokes } = ftmsWithSpies();
   feed(h, { spm: 0, strokes: 0 });

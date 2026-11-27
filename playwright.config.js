@@ -72,7 +72,9 @@ module.exports = defineConfig({
       timeout: 30000
     },
     {
-      command: `node tests/e2e/build-app.js --api-base-url=${DB_API_BASE_URL} --out-dir=tests/e2e/.build/db && node tests/e2e/static-server.js`,
+      // --capture: this build is a capture build (the app records what it is
+      // given from its launch), which the round-trip spec records and replays on.
+      command: `node tests/e2e/build-app.js --api-base-url=${DB_API_BASE_URL} --out-dir=tests/e2e/.build/db --capture && node tests/e2e/static-server.js`,
       env: { PORT: String(DB_PORT), BUILD_DIR: 'tests/e2e/.build/db' },
       port: DB_PORT,
       reuseExistingServer: false,

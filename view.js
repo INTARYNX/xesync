@@ -76,6 +76,29 @@ function setUserBadge(username) {
     : '';
 }
 
+// The capture build's indicator: one small line, on every screen, that says
+// the build is recording and whether the server has what it recorded. A
+// normal build never calls this, so never has the element.
+function setCaptureBadge(s) {
+  if (!document.body) return;
+  var el = document.getElementById('capture-badge');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'capture-badge';
+    document.body.appendChild(el);
+  }
+  // Green: the server answered and nothing is stuck. Orange: it did not, or
+  // a chunk is waiting on an error. Neutral while it has not been heard yet.
+  var server = s.server === 'ok' ? 'server OK'
+    : s.server === 'down' ? 'server UNREACHABLE' : 'checking server...';
+  var text = 'REC · ' + server + ' · ' + s.frames + ' frames · sent ' + s.sent;
+  if (s.queued) text += ' · ' + s.queued + ' waiting';
+  var stuck = !!(s.queued && s.lastError) || s.server === 'down';
+  if (stuck && s.lastError) text += ' · ' + s.lastError;
+  el.textContent = text;
+  el.className = stuck ? 'err' : (s.server === 'ok' ? 'ok' : '');
+}
+
 function setLoginStatus(msg) {
   var el = document.getElementById('login-status');
   if (el) el.textContent = msg;
@@ -114,6 +137,16 @@ function renderScanSearching(rememberedName) {
   document.getElementById('scan-label').textContent = rememberedName
     ? 'LOOKING FOR ' + rememberedName.toUpperCase() + '...'
     : 'SCANNING...';
+}
+
+// A scan that could not be done: the Bluetooth is off, or not allowed. Said
+// plainly, in place of the list - "No rower found" would be the answer of an
+// empty room, and the rower would look for the rower, not for the switch.
+function renderScanError(message) {
+  document.getElementById('pulse-ring').style.display = 'none';
+  document.getElementById('scan-label').textContent = 'BLUETOOTH';
+  var list = document.getElementById('device-list');
+  list.innerHTML = '<div class="empty-msg">' + escHtml(message) + '</div>';
 }
 
 // Render the list of found devices; onPick(device) is called on tap
@@ -171,8 +204,8 @@ function renderPostWorkout(savedState, hasToken, splitsTable, coachingSummary, r
 //
 // The score itself can be switched off (game_modes.js), and then it is
 // not in the summary at all. The other marks of the game are their own
-// features and keep their place: the day's par, the koi, the ghost, the
-// livery - none of them is the score.
+// features and keep their place: the koi, the ghost, the livery - none of
+// them is the score.
 function renderRunScore(runScore) {
   var el = document.getElementById('pw-run-score');
   if (!el) return;
@@ -185,19 +218,15 @@ function renderRunScore(runScore) {
   if (typeof runScore.score === 'number') {
     bits += '<span class="pw-run-score-value">' + Math.round(runScore.score) + '</span>' +
             '<span class="pw-run-score-label">SCORE</span>';
-    if (runScore.maxMultiplier > 1) {
-      bits += '<span class="pw-run-score-x">×' + runScore.maxMultiplier + ' best chain</span>';
-    }
   }
-  // The course of the day, if it was met. A mark, like the rest: no
-  // congratulation, no "you missed it".
-  if (runScore.dailyPar && runScore.dailyPar.reached) {
-    bits += '<span class="pw-run-score-x">daily par reached</span>';
-  }
-  // The koi, if one was landed. A koi that surfaced and was not landed
-  // is not in the summary at all: the game never says what was missed.
+  // (The best chain and the day's par are still in the summary the app saves,
+  // but they are not said here: nothing on the screen explains them, and the
+  // HUD no longer shows them - see run_view.js.)
+  // The koi, if any was landed - and how many. A koi that was let go is
+  // not in the summary at all: the game never says what was missed.
   if (runScore.fish && runScore.fish.name) {
-    bits += '<span class="pw-run-score-x">' + escHtml(runScore.fish.name) + ' landed</span>';
+    var kois = runScore.fish.count > 1 ? runScore.fish.count + ' ' : '';
+    bits += '<span class="pw-run-score-x">' + kois + escHtml(runScore.fish.name) + ' landed</span>';
   }
   // The race against the ghost of the best run. The only place in the
   // app where the two are compared in metres: the scene could only

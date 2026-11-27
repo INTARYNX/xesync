@@ -385,71 +385,118 @@ monde.
 
 Il y a maintenant une carpe.
 
-### Ce qui l'appelle
+### Ce qu'elle est
 
-**La poussée.** Le jeu a déjà une mesure de l'effort soutenu : la poussée, qui
-exige 2,5 coups/min au-dessus de sa propre norme, tenus cinq secondes. C'est
-elle qui appelle la carpe.
+**Un lièvre.** La carpe nage **devant** le bateau, à la **vitesse de croisière du
+rameur**. Si le rameur tient son rythme, la distance qui les sépare ne bouge pas.
+S'il accélère un peu, il s'en approche. S'il ralentit, elle s'éloigne. C'est tout :
+il n'y a pas de seuil, pas de poussée à réussir, pas de chaîne à garder.
 
-Le pourquoi est mesuré, et c'est le même partout dans ce document : *sur une
-rampe tenue, le bruit de la machine porte l'élévation à 2,7 coups/min* (pire
-cas de la grille, `dev/sim_session.js`), *alors qu'une vraie poussée ne dépasse
-pas 3,0*. L'élévation seule ne sait pas distinguer un effort d'un pic. La
-poussée, si : le jitter du jamais atteint 2,5 pendant cinq secondes d'affilée.
-C'est exactement pour ça que la poussée a été calibrée sur une durée, et non
-sur un niveau.
+Elle surgit à **8 m** devant. Quand la distance tombe à zéro, elle est **pêchée**.
+Quand elle atteint le double (16 m), elle est **partie** : rien n'est dit, rien n'est
+perdu, et la suivante nage à la vitesse que le rameur a *alors*.
 
-Conséquence : un rameur régulier ne voit jamais de carpe, et un rameur qui
-pousse la voit. Sur les quatre profils simulés (`node dev/sim_session.js
---sweep-lift`) :
+**Quand le rameur s'arrête, la carpe s'en va.** Elle nage à sa vitesse que le bateau
+bouge ou non. Un rameur qui s'arrête n'envoie plus de paquets, et le jeu ne
+tournait que sur les paquets : la carpe restait figée sur l'eau jusqu'à la pause,
+cinq secondes plus tard. Maintenant, après 2 s sans paquet, le chien de garde
+d'inactivité (`ftms_integration.js`) dit au jeu que le temps passe et que le bateau
+ne bouge pas (`onFtmsIdle`, toutes les demi-secondes) : la carpe s'éloigne à sa
+vitesse, l'anneau descend, et elle quitte l'écran en quelques secondes (4 s après le
+dernier paquet sur la séance mesurée). Seule une carpe déjà là bouge : un rameur
+arrêté n'en reçoit pas de nouvelle, et ni le score ni la chaîne ne changent. À la
+**pause**, la carpe lâche prise dans tous les cas (`RunScore.release`).
 
-| Profil | Poussées | Carpe |
-| --- | ---: | --- |
-| erg (échauffement + palier + une poussée) | 1 | apparue à 674 s, pêchée à 690 s |
-| steady (cadence tenue) | 0 | — |
-| sprint (course + sprint final) | 1 | apparition au sprint |
-| short (10 min, échauffement) | 0 | — |
+**Le cercle du HUD est la distance qu'il reste** : il se remplit à mesure que le
+bateau gagne sur elle, et passe **or** à la prise. La carpe dans la scène suit la
+même distance : elle se rapproche quand le bateau gagne, sort du cadre par la
+droite quand il perd.
 
-Et sur la grille de bruit, la carpe apparaît sur une rampe tenue **exactement
-quand la poussée en apparaît** — ni plus tôt, ni plus souvent. La carpe n'est
-pas plus maligne que le jeu qui l'appelle.
+### Un jeu de rythme
 
-**Et si on ne pousse jamais ?** On n'attrape pas de carpe, et ce n'est pas un
-échec : c'est **ZEN** qu'il faut. Les deux modes ne demandent pas la même
-chose — CARP QUEST demande un effort au-dessus de sa propre norme, ZEN n'en
-demande aucun. Le tableau ci-dessus n'est donc pas un problème à corriger :
-c'est la définition des deux modes. Un compteur de carpes à zéro ne veut rien
-dire d'autre que « ce rameur rame comme il veut ».
+Pêcher une carpe **rend la suivante plus rapide** : la vitesse de croisière est
+devenue celle qu'il a fallu pour la rattraper (la moyenne du bateau pendant la
+poursuite, au plus **+4 %** par carpe — un sprint chanceux ne rend pas la suivante
+hors de portée). Après la prise, le rameur a **10 s de répit** avant la carpe
+suivante, et peut revenir à son ancien rythme — la carpe suivante s'éloigne alors —
+ou accélérer encore.
 
-### Ce qui la garde
+**Ces trois chiffres (8 m, +4 %, 10 s) ont été réglés sur une vraie séance**
+(2026-11-27, sur le téléphone). Avec 12 m, +8 % et 4 s de répit, la première carpe a
+demandé **+10 % pendant 40 s** (2:19 → 2:07 aux 500 m) ; la deuxième aurait demandé
+2:00 tenu 40 s (**+16 %**), au lendemain de cet effort, et la troisième 1:52
+(**+24 %**), au-delà du meilleur 10 s de la séance (1:54) ; et la suivante surgissait
+4,5 s après la prise. La difficulté s'additionnait d'une carpe à l'autre sans
+temps pour souffler : le rameur a abandonné la deuxième. À 8 m, +4 % et 10 s, la
+première se rattrape en 30 s à +7 %, la deuxième à +11 %, la troisième à +15 %.
 
-Une fois là, elle se **tient** : **quinze secondes** avec la chaîne. Elle n'est
-pas attrapée, elle est gardée — une séance d'aviron n'a pas de réflexe, et une
-récompense qui demande un réflexe ne lui va pas.
+Et laisser filer une carpe ne coûte rien : la suivante repart de la vitesse
+**réelle** du rameur, mesurée de nouveau. Pour en pêcher beaucoup, il faut
+accélérer **au bon moment** et **ne pas trop se fatiguer** : le rythme monte de
+carpe en carpe jusqu'à ce que le rameur ne puisse plus le tenir, et le jeu
+retombe à ce qu'il peut faire. Le jeu suit le rameur ; il ne lui impose pas un
+chiffre.
 
-Si le rameur lâche la chaîne plus de huit secondes (la grâce, la même que
-celle de la chaîne), la carpe replonge. La tenue est perdue avec elle, et
-**rien n'est dit** : une carpe qui n'a pas été pêchée n'est pas un échec. Elle
-ne laisse aucune trace, ni dans le bilan, ni dans l'historique.
+### La vitesse de croisière
 
-Une carpe pêchée vaut **2 000 points, multipliés par la chaîne** — 4 000 à ×2,
-8 000 à ×4. Le terrain, lui, vaut ce qu'il valait avant : la carpe est un
-bonus, jamais une condition. Un test le vérifie (`tests/run_score.test.js`) :
-la différence de score entre deux mêmes courses, l'une avec la carpe et l'autre
-avec la carpe à zéro, est **exactement** le bonus.
+C'est le point délicat, parce que ce doit être la vitesse que le rameur **peut
+tenir** — pas celle du dernier coup de rame (la carpe accélérerait avec lui et
+on ne la rattraperait jamais), et pas un chiffre qui retarde de plusieurs minutes
+sur un échauffement ou sur un rameur qui se fatigue. Ce qui est fait
+(`run_score.js`, `cruiseSpeed()`) :
+
+- **La pente de la distance sur 30 s**, par moindres carrés — pas « la distance
+  d'il y a 30 s et celle d'aujourd'hui ». La distance est en mètres entiers et ses
+  paquets arrivent avec ±0,5 s de gigue : deux points portent plusieurs mètres
+  d'erreur, trente points quelques centimètres par seconde.
+- **Pas de carpe avant 40 s** de rame : les dix premières secondes sont un départ,
+  pas une croisière.
+- **La carpe garde la vitesse avec laquelle elle a surgi, mais elle s'en approche
+  lentement** (constante de temps 120 s) de la croisière mesurée *maintenant*.
+  Mesuré sur un rameur parfaitement régulier : l'erreur de la première mesure
+  (0,023 m/s sur 30 s ; 0,043 sur 20 s) s'accumule tant que la carpe nage et la
+  fait dériver d'environ un dixième de sa distance par minute, soit près de 10 m
+  en quatre minutes sur un rameur qui ne change rien. Avec l'adaptation, un rameur
+  régulier ne la gagne ni ne la perd par hasard (0,1 fois en 20 min, contre 1,1).
+  Et comme 120 s est long, une poussée ne l'entraîne pas : un sprint de 30 s ne
+  déplace sa vitesse que d'un cinquième de son gain, donc le bateau s'en
+  rapproche quand même.
+- **La distance affichée est lissée sur 4 s** : sans cela elle tremble de ±2 m à
+  chaque paquet, rien que par le Bluetooth.
+
+Mesuré, rameur à 4 m/s (2:05 aux 500 m), écart de 8 m : une accélération de
+**+5 %** (4,2 m/s) la rattrape en 44 s, **+8 %** en 31 s, **+12 %** en 22 s ; un
+rameur régulier la gagne ou la perd par hasard 0,7 fois en 20 min (0,1 avec 12 m :
+un écart plus petit, c'est plus de hasard). Elle ne se gagne pas sans accélérer. Les réglages (`FISH_GAP_M`,
+`CRUISE_WINDOW_S`, `KOI_ADAPT_S`, `FISH_MAX_GAIN`…) sont des suppositions à régler
+au feeling, comme tous les autres.
 
 ### Ce qu'on voit
 
-La carpe nage **sous** le bateau, sur la houle, et la rame du bateau passe
-devant elle. Elle bat de la queue — la queue est une onde, pas un drapeau : la
-pointe voyage plus loin que la racine. Et **le rouge warms vers l'or quand la
-tenue se remplit** : le rameur est renseigné sans un mot, dans la langue que la
-scène parle déjà.
+La carpe nage **devant** le bateau, un peu plus bas que sa ligne de coque, sur
+la houle ; quand elle passe près du bateau, la rame passe devant elle. Elle bat
+de la queue — la queue est une onde, pas un drapeau : la pointe voyage plus loin
+que la racine. Sa place suit la distance : sur sa station quand elle surgit, au
+bateau quand elle est pêchée, au bord droit de l'écran (puis dehors) quand elle
+s'éloigne. Et **le rouge se réchauffe vers l'or à mesure qu'on la rattrape** : le
+rameur est renseigné sans un mot, dans la langue que la scène parle déjà.
 
-![la carpe, seule et tenue pleine](images/scene-koi-compare.png)
+![la carpe, seule, puis presque pêchée](images/scene-koi-compare.png)
 
-*À gauche la carpe ; à droite, la tenue pleine : elle prend la lumière.*
+*À gauche la carpe à sa distance de départ ; à droite, presque pêchée : elle
+prend la lumière.*
 *(régénérée par `node tests/e2e/koi-shot.js` - la vraie page.)*
+
+**Sa taille et son contraste.** Elle était un corps de 30 px (9 px d'épaisseur)
+sur un téléphone tenu en paysage, pour un bateau de 320 px : blanc nacré sur une
+eau claire de fin de journée, avec un trait d'encre de 0,3 à 0,7 px et un voile
+d'eau (20 à 42 %) remélangé par-dessus — la couleur de l'eau. Le rameur ne la
+trouvait pas. Maintenant (`KOI_SCALE`) : un corps de **53 px**, un trait d'encre de
+1 à 2 px, un voile de 7 à 17 %, et une **ombre sombre autour du corps** (plus
+lourde dessous) qui la détache de l'eau claire. Mesuré sur la vraie scène à
+904×406, en comparant une image avec la carpe et la même image sans elle (le
+témoin, l'eau seule, change de 0,07 sur 255) : **388 pixels** changent de plus de
+25/255 avant, **1 557** maintenant.
 
 La carpe **est** dans le shader. Elle y a fait deux voyages.
 
@@ -474,15 +521,15 @@ l'endroit : elle est dessinée **avant** la coque et avant la rame, donc la
 rame passe devant elle. La profondeur est vraie par construction, pas par
 chance.
 
-Sa position suit exactement le même calcul de centre du bateau (`origin`,
-`boatCenter`, le tangage) que le shader utilise, pour qu'elle garde sa station
-sous le bateau sans dérive — et elle nage un cheveu plus bas que le bord de
+Sa hauteur suit exactement le même calcul de centre du bateau (`origin`,
+`boatCenter`, le tangage) que le shader utilise, pour qu'elle reste sur la
+même ligne d'eau sans dérive — et elle nage un cheveu plus bas que le bord de
 la coque, pour que la nageoire dorsale ne soit pas avalée par la coque.
 
-La position ne dépend plus de la largeur de l'écran : le shader corrige le
+Sa position ne dépend plus de la largeur de l'écran : le shader corrige le
 rapport de l'image avant de dessiner (une unité de la scène vaut la hauteur
-de l'écran, des deux côtés), donc la carpe garde sa station sous le bateau
-sur un écran étroit comme sur un large.
+de l'écran, des deux côtés), donc la carpe garde sa station sur un écran étroit
+comme sur un large (`fishTargetFor`).
 
 ### La ligne d'eau, et le HUD
 
@@ -501,38 +548,61 @@ divergaient, elle nagerait ailleurs que sous le bateau). La carpe remonte
 aussi moins loin des profondeurs (`FISH_RISE_DEPTH`), pour qu'elle reste
 visible pendant toute sa remontée.
 
-Mesuré à 844×390, avec le HUD réel : la carpe est à **47 px** au-dessus de
-la pastille une fois en station, et à **35 px** pendant sa remontée. Avant,
-c'était 7 px — et −43 px, c'est-à-dire cachée.
+Mesuré à 844×390, avec le HUD réel et la carpe à sa taille actuelle : elle est à
+**34 px** au-dessus de la pastille une fois en station, et à **16 px** au plus
+profond de sa remontée (`FISH_RISE_DEPTH` a baissé de 0,07 à 0,045 quand elle a
+grandi). Avant tout cela, c'était 7 px — et −43 px, c'est-à-dire cachée.
 
 ### La trace
 
-- **Le bilan de fin de séance** dit « koi landed », une fois, dans le vocabulaire
-  du jeu — comme « daily par reached » et « new livery ».
+- **Le bilan de fin de séance** dit « 3 koi landed » (« koi landed » s'il n'y en a
+  eu qu'une), dans le vocabulaire du jeu — comme « new livery ». Il ne dit plus
+  « best chain » ni « daily par reached » : rien à l'écran ne les explique, et le
+  HUD ne les montre plus (le résumé enregistré les garde).
+- **Le nombre de carpes est enregistré.** Les carpes se pêchent à la suite, une
+  séance en pêche une ou dix : le serveur garde **combien**, pas seulement si
+  l'une l'a été. Colonne `workouts.koi_count` (remplie à l'enregistrement depuis
+  `runScore.fish.count`), à côté de `koi_landed`, qui reste parce que c'est ce que
+  lisent les anciennes apps. Une séance enregistrée avant le compte n'avait au plus
+  qu'une carpe (c'était la règle) : `koi_count` y vaut 1, et la migration le
+  rétablit pour les lignes existantes. NULL quand aucune n'a été pêchée.
 - **La carte de séance** porte une petite marque rouge, comme la marque dorée du
-  par du jour. Pour cela : une colonne (`workouts.koi_landed`) et une RPC
-  **additive** (`list_workout_kois`) — le même schéma que le score et le par,
-  parce que `list_workouts` ne peut pas changer son type de retour.
+  par du jour — suivie de « ×3 » quand elle en a pêché plusieurs. Pour cela :
+  la colonne ci-dessus et une RPC **additive** (`list_workout_kois`, qui renvoie
+  maintenant `koi_count`) — le même schéma que le score et le par, parce que
+  `list_workouts` ne peut pas changer son type de retour. (Une fonction ne peut
+  pas non plus changer son type de retour sur place : la migration la supprime et
+  la recrée dans le même passage ; un client qui ne connaît que `koi_landed`
+  ignore le champ en plus.)
 - **Le compteur des carpes pêchées**, sur l'écran d'historique : combien de
-  carpes, en tout. C'est une mémoire, pas une cible — il n'y a pas de « 3/15 »
-  nulle part. Le compteur se compte sur les lignes que `list_workout_kois`
-  renvoie déjà : rien à stocker de plus.
-- **La tenue se voit au HUD.** Un anneau propre à la carpe se remplit à
-  mesure que la chaîne la garde, et il reste **or** quand elle est attrapée :
-  c'est la promesse du mode, visible sans un mot. Une carpe qui replonge
-  emporte son anneau — rien n'est dit de ce qui a été manqué.
+  carpes, **toutes**, de toutes les séances (la somme des `koi_count`) — et, dans le
+  récapitulatif, **celles de la semaine, du mois et de l'année**, une ligne dans chacun
+  des trois blocs (0 est une vraie réponse ; si le serveur ne répond pas, aucun nombre
+  n'est affiché). C'est une mémoire, pas une cible — il n'y a pas de « 3/15 » nulle part. Un serveur d'avant
+  le compte ne dit que « une carpe a été pêchée » : l'app compte alors une carpe
+  par séance, ce qui était exact.
+- **La distance se voit au HUD.** Un anneau propre à la carpe, **signé** :
+  vide là où la carpe a surgi, il se remplit dans le sens des aiguilles à mesure que
+  le bateau gagne sur elle (plein à la prise), et il passe **or** quand elle est
+  pêchée. Quand on ralentit et qu'elle s'éloigne, il **s'inverse** — il se dessine
+  dans l'autre sens, plus pâle, jusqu'à −1 là où elle est partie (`fishState().ring`
+  va de −1 à 1, `run_view.js` dessine) — et il le dit même quand la carpe n'a plus
+  de place dans la scène. C'est la promesse du mode, visible sans un mot. Une carpe
+  qui s'en va emporte son anneau — rien n'est dit de ce qui a été manqué.
 
 ### Ce que la carpe n'est pas
 
-- ❌ **Pas une consigne.** L'app ne dit jamais « accélère ». Ce qui appelle la
-  carpe, c'est une poussée au-dessus de sa propre norme — donc relatif, et
-  jamais « plus vite » en général.
+- ❌ **Pas une consigne chiffrée.** L'app ne dit jamais « va à 2:00 ». La carpe
+  nage à la vitesse que le rameur a déjà — donc relative à lui, jamais un « plus
+  vite » en général.
 - ❌ **Pas une cible.** Personne ne lit « koi 3/15 » nulle part. Le compteur
   dit combien on en a attrapé, jamais combien il en faut.
 - ❌ **Pas une punition.** La rater ne coûte rien et ne se dit pas.
-- ❌ **Pas une série.** Une carpe ne s'accumule pas d'une séance à l'autre :
-  elle se pêche, et la séance suivante repart de zéro. Le compteur compte
-  les séances qui ont une carpe, il n'en fait pas une collection.
+- ❌ **Pas une série d'une séance à l'autre.** Les carpes se pêchent à la suite
+  pendant une séance (chacune plus rapide que la précédente), et la séance
+  suivante repart de zéro. Le bilan et l'historique disent combien, séance par
+  séance, et le compteur en fait le total : une mémoire, pas une collection à
+  compléter.
 - ❌ **Pas une comparaison.** La carpe est à celui qui l'a pêchée, comme le
   score.
 
@@ -540,13 +610,33 @@ c'était 7 px — et −43 px, c'est-à-dire cachée.
 
 ---
 
+## Le HUD ne garde que le score et la carpe ✅ livré
+
+La puce du bas montrait cinq choses : un anneau « ×2 » (la chaîne), l'anneau de
+la carpe, le score, des points (les poussées du jour) et une barre verte
+(l'élévation). Personne ne pouvait dire à quoi servaient trois d'entre elles —
+elles mesurent la **cadence** par rapport à sa propre moyenne, alors que la
+carpe suit maintenant la **vitesse** — et aucune n'était expliquée : « chaîne »,
+« poussée » et « par » sont des notions internes.
+
+Il ne reste que **le score**, **l'anneau de la carpe** (la distance, par rapport à
+l'endroit où elle a surgi) et — dès la première prise — **le nombre de carpes déjà
+attrapées dans la séance**, en or, à côté du score (`×1`, `×2`…) : l'anneau ne dit
+que la carpe en cours, et le rameur doit voir d'un coup d'œil qu'il en a déjà une. L'anneau de chaîne, l'encoche du par, les points et la barre sont
+retirés de l'écran (`run_view.js`, `rowing_display.html`/`.css`), ainsi que « best
+chain » et « daily par reached » du bilan. **Rien n'est supprimé du calcul** : la
+chaîne continue de multiplier le score et d'accélérer la scène, les poussées et
+le par sont toujours comptés et enregistrés. Si on veut les remontrer un jour, ce
+sera avec un mot que le rameur comprend.
+
+---
+
 ## Les trois façons de ramer ✅ livré
 
 La couche de jeu est optionnelle, et le coaching aussi. Il y a **trois
 façons de ramer**, choisies sur le menu de départ — l'écran qui attend la
-première rame, celui qui dit *ne rame pas avant le départ*, parce qu'une
-séance part toujours à froid. C'est un menu d'app : trois grands boutons
-côte à côte, en paysage, un dessin par mode.
+première rame, parce qu'une séance part toujours à froid. C'est un menu d'app :
+trois grandes lignes l'une sous l'autre, en paysage, un dessin par mode.
 
 | | **ZEN** | **GUIDED** | **CARP QUEST** |
 |---|---|---|---|
@@ -558,13 +648,37 @@ côte à côte, en paysage, un dessin par mode.
   choix : les mesures, l'eau, et rien d'autre.
 - **GUIDED** — le coaching parle, et le jeu est éteint. Le mode par
   défaut : le jeu est ce que le rameur allume, pas ce que l'app impose.
-- **CARP QUEST** — le mode dont le but est la carpe : pousser l'appelle,
-  la chaîne la garde, et l'attrape se voit (l'anneau du HUD se remplit,
-  puis reste or). Le score, le par du jour et le fantôme restent là,
-  mais c'est la carpe que le mode annonce.
+- **CARP QUEST** — le mode dont le but est la carpe : elle nage devant à
+  la vitesse du rameur, il accélère pour la rattraper, et l'anneau du HUD dit la
+  distance qu'il reste (il se remplit, puis passe or à la prise). Le score et le
+  fantôme restent là, mais c'est la carpe que le mode annonce.
 
-Le menu dit l'objectif de chaque mode au-dessus des tuiles : un mode dont
-le but n'est jamais énoncé est un mode que personne ne joue exprès.
+**Le téléphone est sur le rameur, pas dans la main.** Le menu avait un nom de 21 px
+et, dessous, 11 px d'explication (« the water and nothing else », « the coach calls
+your moves », « catch the koi »), plus une description de 9,9 px : ni lisible de là,
+ni claire — on ne savait pas ce que chaque mode ferait. Maintenant : un **nom à
+39 px**, et à côté **ce que fait le mode en une ligne à 27 px** (« Just row. No coach,
+no score, no game. » / « A coach gives tips and a sprint challenge. » / « A koi swims
+ahead. Speed up to catch it! »), pour **les trois modes à la fois** (on choisit en
+les lisant tous), sur trois lignes pleine largeur ; plus de ligne d'objectif à part.
+Un écran de 904 px de large fait environ 15 cm : un pixel est 0,17 mm, donc 27 px de
+haut font 4,6 mm — lisible jusqu'à 60 cm environ (réglé pour cette distance ; plus
+loin, il faudrait moins de mots, pas plus de pixels : les lignes sont pleines).
+`tests/e2e/game-modes.spec.js` tient ces tailles, et `tests/game_modes.test.js` tient
+les phrases à 45 caractères.
+
+**Deux étapes, dites en grand : « 1 PICK A MODE → 2 THEN START ROWING ».**
+
+**Ramer avant d'avoir choisi : la session ne démarre pas.** Une session démarre au
+premier coup de rame ; un rameur qui rame avant d'avoir touché un mode lançait une
+session dans le mode que l'app avait par hasard (le dernier, ou GUIDED), et le menu
+disparaissait sous lui. Maintenant le mode se choisit sur le menu, à chaque fois :
+tant qu'il ne l'est pas, le premier paquet qui montre le rameur en train de ramer ne
+démarre rien (`canStartSession`, `onFtmsTooEarly` : `ftms_integration.js` demande,
+`controller.js` répond) et l'écran affiche **STOP ROWING / Pick a mode first, then
+start rowing**, tant qu'il rame et 3 s après. Il s'arrête, choisit, rame : la session
+part, dans le mode choisi. (Une reprise après une pause n'est pas un départ : elle ne
+repasse pas par le menu.)
 
 Les noms ont changé, pas les clés : le téléphone retient toujours
 `justRow`, `coached` et `run`, pour qu'un rename ne coûte jamais à un
@@ -597,9 +711,9 @@ rien n'est synchronisé, rien n'est demandé au serveur.
 
 - ✅ `run_score.js` câblé sur le snapshot de `ftms_integration.js` (même source que le
   coaching, aucun couplage entre les deux couches).
-- ✅ Une puce discrète en bas de l’écran de rame : le score, un anneau qui se remplit avec la
-  chaîne, la barre d’élévation. L’anneau passe au vert quand il y a élévation — c’est la seule
-  chose colorée, et elle suffit.
+- ✅ Une puce discrète en bas de l’écran de rame. Elle montrait le score, un anneau de chaîne
+  (« ×2 ») et une barre d’élévation ; **plus maintenant** (voir « Le HUD ne garde que… »
+  plus bas) : le score, et l'anneau de la carpe.
 - ✅ `payload.runScore` attaché à la sauvegarde. Le résumé complet est archivé verbatim dans
   `workout_data` (JSONB) : **aucune migration pour le stockage**.
 - ✅ Une colonne `workouts.run_score` pour le seul chiffre dont l’application a besoin, et une
@@ -739,10 +853,11 @@ configure avant de ramer. Le par est une **marque**, pas une consigne : l’app 
 « x3 », ne dit jamais que tu l’as raté, ne retient pas de série, ne te relance pas demain. Si
 tu rates le par du jour, il ne se passe **rien**.
 
-**L’affichage est muet :** une encoche dorée sur l’anneau de chaîne, à l’angle où le par du jour
-se trouve, et un point par poussée attendue qui s’allume quand la poussée tombe. Pas un mot.
-Le jour où le par est atteint, la scène reçoit la même pulsation qu’un palier — un bref
-gonflement du rameur, puis plus rien.
+**L’affichage est muet — et il n’y en a plus à l’écran :** le par se marquait par une encoche
+dorée sur l’anneau de chaîne et un point par poussée attendue. Ces marques ont été retirées avec
+l’anneau (voir plus bas) : le par du jour reste calculé et enregistré (`daily_par_reached`), et le
+ciel suit toujours le jour, mais rien ne le montre pendant la séance. Le jour où le par est atteint,
+la scène reçoit toujours la même pulsation qu’un palier — un bref gonflement du rameur.
 
 **Le par est dans les règles, pas dans la vue.** `RunScore.setDailyPar(state, par)` donne au
 moteur la cible ; c’est lui qui signale l’atteinte (`event.parReached`) et qui l’archive dans le

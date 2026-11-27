@@ -2,16 +2,19 @@
 var XESYNC_CONFIG = {
   // Base URL for the PostgREST API.
   // Nginx proxies /api/ → http://127.0.0.1:3000 (PostgREST).
-  // RPC endpoints under /api/rpc/{login,validate_token,save_workout,log_rawdata}.
+  // RPC endpoints under /api/rpc/{login,validate_token,save_workout,log_capture}.
   apiBaseUrl: 'https://xesync.intarynx.com/api',
 
   // Full URL of the home page (loaded in iframe after login).
   // Replace with whatever you want to show after login, or set to '' to skip.
   apexHomeUrl: 'https://xesync.intarynx.com/home.html',
 
-  // Send every FTMS packet to /rpc/log_rawdata for debugging.
-  // Leave false in prod — at ~2 req/sec per user it adds a lot of noise.
-  logRawData: false,
+  // Keep everything the rower sends - every frame, with the instant it
+  // arrived, and what the app did with it - and upload it in chunks to
+  // /rpc/log_capture, so a session can be replayed (capture.js, and
+  // dev/fetch_capture.js to get it back). Leave false: only
+  // capacitor/build-capacitor.ps1 -Capture turns it on, for a debug APK.
+  captureSession: false,
 
   // Which renderer the rowing scene uses:
   //   'webgl'  - the real GLSL scene. Default, and what ships.

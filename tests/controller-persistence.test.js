@@ -75,7 +75,7 @@ async function boot({
       summarize() { return null; },
       setDailyPar() {}
     },
-    RunView: { mount() {}, render() {}, reset() {}, setVisible() {}, setDailyCourse() {} },
+    RunView: { mount() {}, render() {}, reset() {}, setVisible() {} },
     // The course of the day (daily_course.js).
     DailyCourse: { forDate() { return null; }, parFraction() { return 0; } },
     XESYNC_CONFIG: { apexHomeUrl: 'https://example.test/' }
@@ -247,6 +247,23 @@ test('scanning without a matching remembered device does not auto-connect', asyn
   h.context.startScan();
   await flush();
 
+  assert.deepEqual(connectCalls, []);
+});
+
+test('a scan the Bluetooth cannot do says why on the scan screen, not "no rower found"', async () => {
+  const h = await boot({
+    bleClient: { async initialize() { throw new Error('Bluetooth is not enabled'); } }
+  });
+  const connectCalls = [];
+  h.context.doConnect = (device) => connectCalls.push(device);
+
+  h.context.startScan();
+  await flush();
+
+  assert.equal(h.document._text('scan-label'), 'BLUETOOTH');
+  const shown = h.document.getElementById('device-list').innerHTML;
+  assert.match(shown, /Bluetooth is off/);
+  assert.doesNotMatch(shown, /No rower found/);
   assert.deepEqual(connectCalls, []);
 });
 

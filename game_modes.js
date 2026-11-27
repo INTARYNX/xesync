@@ -43,18 +43,20 @@ var GameModes = (function () {
 
   // The three ways to row, in the order they are offered.
   //
-  // `label` is what the screen says, `hint` is the line under it - a
-  // choice nobody understands is a choice nobody makes.
+  // `label` is what the screen says, `hint` is what the mode DOES, in plain
+  // words and not in the mode's own jargon - a choice nobody understands is a
+  // choice nobody makes. (The menu used to say "the water and nothing else",
+  // "the coach calls your moves" and "catch the koi", in 11 px: it was read
+  // as a list of names, and the rower could not tell what they would get.)
+  //
+  // The phone is on the rower's console, not in the hand: the hint is drawn
+  // at about 26 px, on two lines, so it has to be SHORT - a line of 40
+  // characters or so (tests/game_modes.test.js holds it to that).
   //
   // `icon` is the name of the drawing on the tile: the sun over the
   // water for ZEN, the compass for GUIDED, the koi for CARP QUEST.
   // The drawings themselves live in game_modes_view.js - this file stays
   // free of any markup.
-  //
-  // `objective` is the line the menu says about the chosen mode: what
-  // the mode is for, in one sentence. A mode whose goal is never said
-  // is a mode nobody plays on purpose - and CARP QUEST's whole point is
-  // the koi, so its goal has to be written down.
   //
   // `coaching` is the verbal layer, `game` the visual one. The pieces
   // of the game are not separate switches: they belong together, the
@@ -63,8 +65,7 @@ var GameModes = (function () {
     {
       key: 'justRow',
       label: 'ZEN',
-      hint: 'the water and nothing else',
-      objective: 'Nothing to do but row: no score, no game, no voice.',
+      hint: 'Just row. No coach, no score, no game.',
       icon: 'zen',
       coaching: false,
       game: false
@@ -72,8 +73,7 @@ var GameModes = (function () {
     {
       key: 'coached',
       label: 'GUIDED',
-      hint: 'the coach calls your moves',
-      objective: 'The coach calls your moves: milestones, and the sprint challenge.',
+      hint: 'A coach gives tips and a sprint challenge.',
       icon: 'compass',
       coaching: true,
       game: false
@@ -81,11 +81,7 @@ var GameModes = (function () {
     {
       key: 'run',
       label: 'CARP QUEST',
-      hint: 'catch the koi',
-      // No number in here: the hold's length lives in run_score.js, and a
-      // duration written twice is a duration that goes stale. The ring in
-      // the HUD is what tells the rower how long the hold is.
-      objective: 'Catch the koi: a push calls it, and the chain keeps it until it is landed.',
+      hint: 'A koi swims ahead. Speed up to catch it!',
       icon: 'koi',
       coaching: false,
       game: true

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Merged into DEBUG builds only (a debug source set): never into a release.
+
+     Android 9+ refuses plain http by default. A capture build
+     (capacitor/build-capacitor.ps1 -Capture) uploads to the dev stack on the
+     PC over the local WiFi, http://<pc>:3001 - there is no certificate for
+     an address like that. The other half of the permission, for the WebView,
+     is capacitor.config.json's allowMixedContent, which the same script turns
+     on for that one build. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:usesCleartextTraffic="true" />
+</manifest>
