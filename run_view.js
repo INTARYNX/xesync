@@ -10,16 +10,19 @@
 // game is seen, not heard.
 //
 // The koi's ring is the point of the mode: it shows the distance to the koi
-// against where it surfaced. Empty there; it fills, clockwise, as the boat
-// gains on the koi; and it runs the other way, counter-clockwise and paler,
-// when the boat is too slow and the koi pulls away. It turns gold when one
-// is landed. A shape and a colour, no words. And beside the score, the koi landed
-// so far in this session: a gold number, there from the first one on.
+// against where it started, far ahead and out of the screen. Empty there; it
+// fills, clockwise, as the boat gains on the koi; and it runs the other way,
+// counter-clockwise and paler, when the boat is too slow and the koi pulls
+// away. It turns gold when one is landed. A shape and a colour, no words. And
+// beside the score, the koi landed so far in this session: a gold number, there
+// from the first one on.
 //
-// It is ALWAYS on the chip, with or without a koi: it is the gauge of the
-// game, not an accessory of the fish. A koi that has pulled away past the
-// edge of the screen still exists, and the ring still says how far it is; with
-// no koi at all (the first seconds, the beat between two) it is simply empty.
+// It is ALWAYS on the chip: it is the gauge of the game, not an accessory of
+// the fish. The koi is not always on the screen - she is far ahead until the boat
+// has closed on her - and the ring is how she is seen; between two koi it is
+// simply empty. While the rower's speed is being measured, before the first koi,
+// the ring is not the game's: it goes grey, loses its fish, and fills as the
+// measure goes on.
 //
 // (The chain, the lift and the day's pushes used to have their own marks
 // on this chip: a ring with a multiplier, a bar, a row of dots. Nobody
@@ -84,8 +87,8 @@ var RunView = (function () {
   // in the middle, and gold for the moment one is caught, before the next
   // one surfaces and the ring starts again.
   //
-  // A koi that got away leaves nothing behind: the ring goes with it, and
-  // the game never says what was missed.
+  // A koi never leaves: when she is far the ring says how far, and the game
+  // never says what was missed.
   function setFish(st) {
     if (!root) mount();
     if (!koiWrapEl) return;
@@ -102,6 +105,15 @@ var RunView = (function () {
     var ring = typeof fish.ring === 'number' && isFinite(fish.ring) ? fish.ring : hold;
     ring = Math.max(-1, Math.min(1, ring));
     var away = present && ring < 0;
+    // While the rower's speed is being measured there is no koi yet, and the ring is not
+    // the game's: it goes neutral, loses its fish, and fills as the measure goes on.
+    var calibration = typeof fish.calibration === 'number' && isFinite(fish.calibration)
+      ? Math.max(0, Math.min(1, fish.calibration)) : null;
+    var calibrating = calibration !== null;
+    if (calibrating) {
+      ring = calibration;
+      away = false;
+    }
     // The koi landed so far: from the first on, it stays.
     var count = typeof fish.count === 'number' && isFinite(fish.count) ? Math.max(0, Math.floor(fish.count)) : 0;
     if (koiCountEl) {
@@ -110,6 +122,7 @@ var RunView = (function () {
     }
 
     // `on` is only whether there is a koi: the ring is there either way.
+    koiWrapEl.classList.toggle('calibrating', calibrating);
     koiWrapEl.classList.toggle('on', present || landed);
     koiWrapEl.classList.toggle('caught', landed);
     koiWrapEl.classList.toggle('away', away);
@@ -137,6 +150,7 @@ var RunView = (function () {
       koiWrapEl.classList.remove('on');
       koiWrapEl.classList.remove('caught');
       koiWrapEl.classList.remove('away');
+      koiWrapEl.classList.remove('calibrating');
     }
     if (koiRingEl) {
       koiRingEl.setAttribute('stroke-dashoffset', String(RING_C));

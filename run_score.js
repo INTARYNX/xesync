@@ -149,63 +149,52 @@ var RunScore = (function () {
 
   // -- the koi ----------------------------------------------------------
   //
-  // A pacer that swims ahead of the boat.
+  // A pacer: she is there to push the rower to make an effort.
   //
-  // It swims at the rower's CRUISING SPEED, fixed for as long as that koi
-  // is there: so the distance between it and the boat is the integral of
-  // how much faster (or slower) than that the rower rows. Close it and the
-  // koi is landed; let it open to twice that and the koi has gone.
+  // She does not exist while the rower's speed is being measured (the first
+  // CRUISE_MIN_S seconds): that is a calibration, and no part of the game. When it
+  // is over she is far ahead of the boat - FISH_START_GAP_M, tens of metres, out of
+  // the screen - and swims a little faster than the cruising speed that was
+  // measured, so to close the distance the rower has to row faster than his
+  // cruise, for a while. She is on the screen only when she is near (FISH_GAP_M,
+  // where she keeps her station); until then the HUD's ring is how she is seen.
   //
-  // The cruising speed is the hard part, because it has to be the speed
-  // the rower can HOLD - not the speed of the last stroke (the koi would
-  // then speed up with the rower and never be caught), and not a figure
-  // that lags a warm-up or a tiring rower by minutes. It is the average
-  // speed over the last CRUISE_WINDOW_S seconds, as the slope of the
-  // distance against the time (see cruiseSpeed()).
+  // She learns from the rower, and only ever by small steps. If he cannot hold
+  // her pace she eases down towards what he can do (KOI_EASE_S) - and never up
+  // while he chases her, so she does not speed up every time he does. When he
+  // lands her, the next one swims at the speed it took, at most FISH_MAX_GAIN
+  // faster than this one: a rower who catches them easily meets faster ones. She
+  // never leaves, and she never jumps.
   //
-  // After a landing the next koi swims at the speed the rower had while
-  // chasing, at most FISH_MAX_GAIN faster than the last one: the cruising
-  // speed has become the one it took to catch it.
-  //
-  // The three numbers above were measured on a real session (2026-11-27): with
-  // 12 m, +8 % and a 4 s beat, the first koi asked +10 % over the cruise for 40 s
-  // (2:19 -> 2:07 a 500 m), the second 2:00 held 40 s (+16 %), and the third
-  // 1:52 (+24 %) - past the rower's best ten seconds of the session (1:54) - and
-  // the next koi surfaced 4.5 s after the last was landed. The difficulty added up
-  // from one koi to the next with no time to breathe. At 8 m, +4 % and 10 s a koi
-  // is caught in about 30 s at +7 %, the second at +11 %, the third at +15 %. After a koi has gone,
-  // the next one swims at the cruising speed measured again, so easing off
-  // to recover costs nothing.
+  // The cruising speed is the speed the rower can HOLD: the slope of the distance
+  // against the time over the last CRUISE_WINDOW_S seconds (see cruiseSpeed()),
+  // not the speed of the last stroke.
   var FISH_NAME = 'koi';
-  var FISH_GAP_M = 8;             // how far ahead a koi surfaces
-  var FISH_ESCAPE_RATIO = 2;      // it is gone when it is this many times as far
+  var FISH_GAP_M = 8;             // her station: where she comes into the screen
+  var FISH_START_GAP_M = 30;      // how far ahead a koi starts, out of the screen
+  var FISH_FIRST_PUSH = 0.03;     // the first koi swims this much faster than the measured cruise
+  var FISH_ESCAPE_RATIO = 2;      // the farthest she gets, in times her starting distance: she waits there
   var FISH_PAUSE_S = 10;          // the breather between a koi and the next
   var FISH_MAX_GAIN = 0.04;       // how much faster than the last, at most
   var FISH_BONUS = 2000;          // what landing it is worth, times the chain
-  // The cruising speed: the average over this many seconds, once there
-  // are CRUISE_MIN_S seconds of rowing to measure it on (the first ten
-  // are the start, not a cruise). The koi keeps the speed it was given,
-  // so an error in it is a drift the whole time it swims. Measured on
-  // jittered packets (+-0.5 s) and whole metres, for a rower who is
-  // perfectly steady: 20 s gives a speed wrong by 0.043 m/s (a koi
-  // drifting by a fifth of its distance every minute), 30 s by 0.023, 40 s
-  // by 0.016. The price of a longer window is the lag after a real change
-  // of pace: with 30 s the speed has caught up 20 s after the change.
+  // The cruising speed: the average over this many seconds, once there are
+  // CRUISE_MIN_S seconds of rowing to measure it on (the first ten are the
+  // start, not a cruise). Measured on jittered packets (+-0.5 s) and whole metres,
+  // for a rower who is perfectly steady: 20 s gives a speed wrong by 0.043 m/s,
+  // 30 s by 0.023, 40 s by 0.016. The price of a longer window is the lag after a
+  // real change of pace.
   var CRUISE_WINDOW_S = 30;
   var CRUISE_MIN_S = 40;
   var CRUISE_MIN_MS = 1.5;        // below this the rower is not rowing
-  // The koi does not keep the speed it surfaced with for ever: it eases
-  // towards the cruising speed as it is measured now, with this time
-  // constant. Slow enough that a push does not drag it along (a 30 s
-  // sprint moves it by a fifth of the sprint's own gain, so the sprint
-  // still closes the distance), fast enough that the error of the first
-  // measurement, or a rower who slowly tires or warms up, is followed
-  // instead of piling up as a koi that creeps in or out.
-  var KOI_ADAPT_S = 120;
+  // When the rower's cruise is lower than her pace she eases down towards it, with
+  // this time constant: slow enough to be no jolt, fast enough that a rower who
+  // really has slowed is not chasing a koi he cannot catch for ever.
+  var KOI_EASE_S = 90;
   // The distance to the koi is smoothed over this many seconds: the
   // packets arrive with jitter, and a jittering distance is a koi that
   // twitches.
   var GAP_SMOOTH_S = 4;
+
 
   // -- helpers ----------------------------------------------------------
 
@@ -332,10 +321,14 @@ var RunScore = (function () {
         startSpeed: 0,
         ahead: 0,
         gap: 0,
+        startGap: 0,
         chaseT: 0,
         chaseD: 0,
         nextSpeed: null,
-        pauseS: 0
+        pauseS: 0,
+        // The first koi has been there since the run began, out of sight: when
+        // her speed is first known, her distance is worked out from the start.
+        surfaced: false
       },
 
       // Whether the koi is part of this run at all. The rower can turn
@@ -374,6 +367,8 @@ var RunScore = (function () {
         // the luck: the smaller it is, the more often a steady rower's own
         // wobble lands a koi or loses one.
         fishGapM: opts.fishGapM === undefined ? FISH_GAP_M : opts.fishGapM,
+        fishStartGapM: opts.fishStartGapM === undefined ? FISH_START_GAP_M : opts.fishStartGapM,
+        fishFirstPush: opts.fishFirstPush === undefined ? FISH_FIRST_PUSH : opts.fishFirstPush,
         // What landing a koi is worth, before the chain multiplies
         // it. Zero makes the koi free: it still surfaces, it is still
         // landed, it is simply worth nothing - which is how the
@@ -485,33 +480,48 @@ var RunScore = (function () {
       }
       f.landed = false;
 
-      // How fast the next one swims: what the last landing earned, or
-      // the cruising speed as it is measured now.
+      // How fast the next one swims: what the last landing earned, or the
+      // cruising speed as it is measured now, and a little more.
       var speed = f.nextSpeed;
       if (speed === null) {
         if (t < CRUISE_MIN_S) return null;
         speed = cruiseSpeed(state.track, t, CRUISE_WINDOW_S);
         if (speed === null || speed < CRUISE_MIN_MS) return null;
+        speed *= 1 + state.tuning.fishFirstPush;
       }
       f.present = true;
       f.speed = speed;
       f.startSpeed = speed;
       f.ahead = 0;
-      f.gap = state.tuning.fishGapM;
+      // Far ahead and out of the screen: she comes in as the boat closes on her.
+      f.startGap = state.tuning.fishStartGapM;
+      f.gap = f.startGap;
+      f.surfaced = true;
       f.chaseT = t;
       f.chaseD = distance;
       f.nextSpeed = null;
       return { type: 'fish_appeared', t: t, name: f.name, speed: speed };
     }
 
-    // Where the koi is: ahead by the gap it surfaced with, and swimming on
-    // at its own speed, less the ground the boat has covered since.
+    // Where the koi is: ahead by the gap she started with, and swimming on
+    // at her own speed, less the ground the boat has covered since.
     // Smoothed, because the packets' timing is not.
-    var gapM = state.tuning.fishGapM;
+    //
+    // She eases down towards the rower's cruise when he cannot hold her pace, and
+    // never up: a push is not followed, it is the way to close the distance.
     var cruise = cruiseSpeed(state.track, t, CRUISE_WINDOW_S);
-    if (cruise !== null) f.speed += (cruise - f.speed) * (1 - Math.exp(-dt / KOI_ADAPT_S));
+    if (cruise !== null && cruise < f.speed) f.speed += (cruise - f.speed) * (1 - Math.exp(-dt / KOI_EASE_S));
     f.ahead += f.speed * dt;
-    var raw = gapM + f.ahead - (distance - f.chaseD);
+    var raw = f.startGap + f.ahead - (distance - f.chaseD);
+    // She never leaves: she swims on at her own speed whether or not she is on
+    // the screen, and the ring keeps saying how far she is. Past FISH_ESCAPE_RATIO
+    // times her starting distance she waits there - the boat gains on her from that
+    // distance, not from one that grew for as long as it was slow.
+    var farM = f.startGap * FISH_ESCAPE_RATIO;
+    if (raw > farM) {
+      f.ahead -= raw - farM;
+      raw = farM;
+    }
     // The smoothing is for packets whose timing jitters. Silence has none: the
     // boat is not moving and the koi is, and the distance is what it is.
     if (silent) f.gap = raw;
@@ -535,14 +545,6 @@ var RunScore = (function () {
       return { type: 'fish_landed', t: t, name: f.name, bonus: bonus, count: f.count, speed: f.speed };
     }
 
-    if (f.gap >= gapM * FISH_ESCAPE_RATIO) {
-      // Gone. Nothing is said, nothing is lost, and the next koi swims at
-      // the speed the rower is doing by then.
-      f.present = false;
-      f.nextSpeed = null;
-      f.pauseS = FISH_PAUSE_S;
-      return { type: 'fish_dived', t: t, name: f.name };
-    }
     return null;
   }
 
@@ -580,35 +582,40 @@ var RunScore = (function () {
   // draws; it never decides.
   //   present  there is a koi on the water
   //   landed   one has just been landed
-  //   lead     the distance to it, as a share of the distance it surfaced
-  //            at: 1 where it surfaced, 0 when landed, more than 1 when it
-  //            is pulling away
-  //   hold     how much of that distance has been closed, 0..1: how warm the
-  //            koi in the scene is (it stops at 0 where the koi surfaced)
+  //   lead     the distance to her in the scene's own scale: 1 where she keeps
+  //            her station (FISH_GAP_M, where she comes into the screen), 0 when
+  //            landed, more than 1 while she is still out of the screen
+  //   hold     how near she is within the screen, 0..1: how warm the koi in the
+  //            scene is (0 until she is at her station)
   //   count    how many koi this session has landed so far
-  //   ring     the HUD's ring, signed: 0 where the koi surfaced, up to 1 as the
-  //            boat closes in (full at the catch), and the other way - down to
-  //            -1, where it is gone - as the koi pulls away. A koi that is
-  //            getting away is read on it, the koi exists whether or not the
-  //            scene has room to draw it. It reads 0 when there is no koi at all.
+  //   ring     the HUD's ring, signed, against the distance she started at: 0 there,
+  //            up to 1 as the boat closes in (full at the catch), and the other way -
+  //            down to -1 - as she pulls away. It is how she is seen while she is out
+  //            of the screen. It reads 0 when there is no koi at all.
+  //   calibration  while the rower's speed is being measured, before the first koi:
+  //            how far the measure has got, 0..1. The HUD shows it in the ring's place,
+  //            as something that is not the game. null once the game has begun.
   function fishState(state) {
     var f = state.fish;
     var lead = f.present ? Math.max(0, f.gap / state.tuning.fishGapM) : 0;
     var ring = 0;
     if (f.present) {
-      ring = lead <= 1
-        ? 1 - lead
-        : -clamp((lead - 1) / (FISH_ESCAPE_RATIO - 1), 0, 1);
+      var rel = f.gap / f.startGap;
+      ring = rel <= 1
+        ? 1 - rel
+        : -clamp((rel - 1) / (FISH_ESCAPE_RATIO - 1), 0, 1);
     } else if (f.landed) {
       ring = 1;
     }
+    var calibration = state.fishEnabled && !f.surfaced ? clamp(state.totalSeconds / CRUISE_MIN_S, 0, 1) : null;
     return {
       present: !!f.present,
       landed: !!f.landed,
       lead: lead,
       count: f.count || 0,
       hold: f.present ? clamp(1 - lead, 0, 1) : (f.landed ? 1 : 0),
-      ring: ring
+      ring: ring,
+      calibration: calibration
     };
   }
 
@@ -898,6 +905,9 @@ var RunScore = (function () {
       PUSH_BONUS: PUSH_BONUS,
       FISH_NAME: FISH_NAME,
       FISH_GAP_M: FISH_GAP_M,
+      FISH_START_GAP_M: FISH_START_GAP_M,
+      FISH_FIRST_PUSH: FISH_FIRST_PUSH,
+      KOI_EASE_S: KOI_EASE_S,
       FISH_ESCAPE_RATIO: FISH_ESCAPE_RATIO,
       FISH_PAUSE_S: FISH_PAUSE_S,
       FISH_MAX_GAIN: FISH_MAX_GAIN,
