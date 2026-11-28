@@ -67,6 +67,15 @@ var RowingAnimation = (function() {
     // moves her from here to FISH_CATCH_X as the chain holds ("you watch it
     // come in"), which from 0.02 to 0 is nothing to watch.
     var FISH_STATION_X = 0.8;
+    // How far she is still out of sight. She is not a dot: her tail reaches
+    // back KOI_REACH_BACK of her own length, and the light around her
+    // further still (the shader's own box, -0.240 of her length). Parking
+    // her just past the frame's edge - which is what used to happen - left
+    // her tail on the water from the very moment she surfaced: the rower
+    // saw a tail at the edge of the screen, and then the whole of her
+    // arrived at once, as if by magic. She is out of sight only when all of
+    // her is past the edge.
+    var KOI_REACH_BACK = 0.24;
     // How fast she swims, at most, in scene units a second - to her station when she
     // surfaces, and after it as the hold brings her in. She used to glide with a plain
     // easing (a fixed share of the distance a second), which from the screen's edge to
@@ -107,6 +116,20 @@ var RowingAnimation = (function() {
     // her past the screen's own right edge (see the fishDive branch).
     var FISH_FLEE_RATE = 0.6;
 
+    // How far her own body reaches back from her middle, in scene units:
+    // her tail, and the light around her. She is out of sight only when
+    // all of that is past the frame's edge.
+    function koiReach() {
+        return KOI_REACH_BACK * KOI_SCALE * (1 + PULSE_SCALE);
+    }
+
+    // The point past which she is not on the screen at all - not even her
+    // tail. It is where she waits while the boat is far behind her, and
+    // where she comes in from.
+    function outOfSightX(aspect) {
+        return aspect * 0.5 + 0.1 + koiReach();
+    }
+
     // Where the koi keeps its station. The scene is only as wide as
     // the screen is tall times its aspect, so on a narrow screen the
     // koi swims closer to the boat: it never leaves the frame.
@@ -133,10 +156,15 @@ var RowingAnimation = (function() {
     // she is on her station, at 0 she is under the boat, and above 1 she is
     // pulling away - out of the frame, past its right edge, once it is more
     // than the screen has room for.
+    //
+    // The far end is where she is entirely out of sight, tail included: past
+    // that she waits, and she swims in from there when the boat comes close
+    // enough. Parking her at the frame's own edge instead left her tail on
+    // the water the whole time she was "out of sight".
     function fishTargetFor(aspect, lead) {
         var station = stationFor(aspect);
-        var edge = aspect * 0.5 + 0.1;
-        return Math.min(FISH_CATCH_X + (station - FISH_CATCH_X) * Math.max(0, lead), edge);
+        return Math.min(FISH_CATCH_X + (station - FISH_CATCH_X) * Math.max(0, lead),
+                         outOfSightX(aspect));
     }
 
     function sceneAspect() {
@@ -147,9 +175,11 @@ var RowingAnimation = (function() {
     // How far right counts as off screen - shared by the surfacing
     // entrance (she swims in from here) and the flee exit (she is
     // gone once she is past it), so arriving and leaving cross the
-    // same line instead of two independently-guessed ones.
+    // same line instead of two independently-guessed ones. It is past
+    // the frame's own edge by her own length: out of sight means all
+    // of her, tail included.
     function offscreenRightX() {
-        return sceneAspect() * 0.5 + 0.1;
+        return outOfSightX(sceneAspect());
     }
 
     // -- small helpers the decor and the koi's numbers share ----------
@@ -1201,6 +1231,12 @@ var RowingAnimation = (function() {
             stationFor: stationFor,
             fishStep: fishStep,
             fishTargetFor: fishTargetFor,
+            // How far she reaches back, and where she is entirely out of
+            // sight: the tests use them to check that nothing of her is
+            // on the screen when she surfaces.
+            koiReach: koiReach,
+            outOfSightX: outOfSightX,
+            offscreenRightX: offscreenRightX,
             FISH_SWIM_SPEED: FISH_SWIM_SPEED,
             fishHold: function () { return fishHold; },
             fishLead: function () { return fishLead; },

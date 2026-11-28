@@ -89,7 +89,7 @@ test('the scene exposes the station it uses', () => {
 test('she swims in at a speed that can be followed, not in two seconds', () => {
   const a = loadAnimation()._internals;
   const station = a.stationFor(904 / 406);
-  const edge = 904 / 406 * 0.5 + 0.1;                    // where she surfaces: just off the right edge
+  const edge = a.outOfSightX(904 / 406);          // where she surfaces: out of sight, past the frame
   let x = edge, t = 0, farthest = 0;
   for (; t < 30; t += 1 / 60) {
     const next = a.fishStep(x, station, 1 / 60);
@@ -148,11 +148,47 @@ test('the boat falling back lets her go, out of the frame', () => {
   const edge = aspect * 0.5 + 0.1;
   assert.ok(a.fishTargetFor(aspect, 1.2) > a.stationFor(aspect), 'further out than her station');
   assert.ok(a.fishTargetFor(aspect, 1.2) < edge, 'but still in the frame');
-  assert.equal(a.fishTargetFor(aspect, 1.6), edge, 'then off its right edge (the game has her gone at 2)...');
-  assert.equal(a.fishTargetFor(aspect, 3), edge, '...and no further');
+  assert.equal(a.fishTargetFor(aspect, 2), a.outOfSightX(aspect), 'then out of sight altogether (the game has her gone at 2)...');
+  assert.equal(a.fishTargetFor(aspect, 3), a.outOfSightX(aspect), '...and no further');
 });
 
 test('a negative distance is not behind the boat', () => {
   const a = loadAnimation()._internals;
   assert.equal(a.fishTargetFor(904 / 406, -0.3), 0);
+});
+
+// -- out of sight means all of her --------------------------------------------
+//
+// The koi is not a dot: her tail reaches back, and the light around her
+// further still. Parking her just past the frame's edge - which is what
+// used to happen - left her tail on the water from the very moment she
+// surfaced. The rower saw a tail at the edge of the screen, and then the
+// whole of her arrived at once, as if by magic.
+
+test('she is out of sight when she surfaces: not even her tail is on the water', () => {
+  const a = loadAnimation()._internals;
+  const aspect = 904 / 406;
+  const right = aspect * 0.5;              // the frame's own right edge
+  const out = a.outOfSightX(aspect);
+  assert.ok(out > right + a.koiReach(),
+    `she waits past the edge (${out.toFixed(3)} against ${right.toFixed(3)}), by her own length`);
+  // Her tail is the last thing of her that can be seen.
+  assert.ok(out - a.koiReach() > right,
+    'and her tail is past the edge too: nothing of her is on the screen');
+  // The frame is only as wide as its own height times the aspect: the whole
+  // of her has to be past it.
+  assert.ok(a.koiReach() > 0.2, 'she is long enough for this to matter');
+});
+
+test('she waits out of sight while the boat is far behind her, and swims in after that', () => {
+  const a = loadAnimation()._internals;
+  const aspect = 904 / 406;
+  const out = a.outOfSightX(aspect);
+  // Far ahead (the game says three times her station): she waits, out of sight.
+  assert.equal(a.fishTargetFor(aspect, 3), out);
+  // Coming closer: she comes in from there, and she is on the way.
+  const near = a.fishTargetFor(aspect, 1.2);
+  assert.ok(near < out && near > a.stationFor(aspect), 'on her way in');
+  // Caught: under the boat.
+  assert.equal(a.fishTargetFor(aspect, 0), 0);
 });
