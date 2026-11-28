@@ -52,6 +52,10 @@
     if (e.data.type === 'tokenExpired') {
       ui.token = null; ui.username = null;
       setUserBadge('');
+      // The account is gone, but the rower is rowing: the session goes on
+      // and its workout is stored on the phone. Asking them to log in now
+      // would throw the session away for nothing.
+      if (sessionInProgress()) { render(); return; }
       setLoginStatus('Session expired. Please log in again.');
       goScreen('login');
     }
@@ -192,11 +196,26 @@ function sendBridge(action, data) {
 }
 function sendLoginResult(data) { sendBridge('loginResult', data); }
 
+// -- Auto login ------------------------------------------------------
+// The answer to the boot-time check belongs to the moment it was
+// asked. A server that is not there makes the phone wait for the
+// network to give up - a minute, sometimes - and by then the rower may
+// have logged in by hand, or be in the middle of a session. An answer
+// about the past must not throw them out of what they are doing now,
+// so it is acted on only while it is still the question being asked.
+var autoLoginScreen = null;
+
 function onAutoLogin(msg) {
   if (bootTimer) { clearTimeout(bootTimer); bootTimer = null; }
   if (!msg.token) { goScreen('login'); hideBootSplash(); return; }
+  autoLoginScreen = ui.screen;
   Api.validateToken(msg.token)
     .then(function (data) {
+      hideBootSplash();
+      // Stale answer: the app has moved on since the question was
+      // asked - the rower logged in by hand, or started a session.
+      // What they are doing now is the truth, not this answer.
+      if (ui.screen !== autoLoginScreen) return;
       if (data && data.status === 'success') {
         setSession(msg.token, data.username);
         sendLoginResult({ success: true, token: msg.token, username: data.username });
@@ -208,11 +227,14 @@ function onAutoLogin(msg) {
         sendLoginResult({ success: false, error: (data && data.error) || 'invalid token' });
         goScreen('login');
       }
-      hideBootSplash();
     })
     .catch(function (e) {
-      setLoginStatus('Network error: ' + e.message);
       hideBootSplash();
+      // A network that is not there is not a refusal, and it is not a
+      // reason to take the rower out of what they are doing. The app
+      // learns it is alone, and leaves them to their session.
+      if (ui.screen !== autoLoginScreen) { ui.offline = true; render(); return; }
+      setLoginStatus('Network error: ' + e.message);
       goOffline();
     });
 }
@@ -286,10 +308,22 @@ function clearSession() {
 }
 
 // -- Offline ---------------------------------------------------------
+// A network that is not there is not a reason to take the rower out of
+// what they are doing. A session under way goes on - the workout is
+// stored on the phone when it ends - and only a screen that was
+// waiting for the network changes.
 function goOffline() {
   ui.offline = true;
   sendLoginResult({ success: false, offline: true });
+  if (sessionInProgress()) { render(); return; }
   goScreen('scan');
+}
+
+// Is a session under way? The rower is rowing, or the screen is waiting
+// for the first stroke of one. A rower who is rowing is never pulled
+// out of it by anything the network does.
+function sessionInProgress() {
+  return ui.connected || ui.screen === 'ready' || ui.screen === 'rowing';
 }
 
 // -- Home ------------------------------------------------------------
