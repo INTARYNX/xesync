@@ -344,6 +344,12 @@
 
 .run-koi-count.on { display: block; }
 
+/* While the rower's speed is being measured, before the first koi, the ring is not the
+   game's: it goes grey, loses its fish, and fills as the measure goes on. */
+.run-koi-wrap.calibrating .run-koi-track { stroke: rgba(154, 164, 178, 0.22); }
+.run-koi-wrap.calibrating .run-koi-fill { stroke: #9aa4b2; }
+.run-koi-wrap.calibrating .run-koi-glyph { opacity: 0; }
+
 .run-koi-count svg {
   display: inline-block;
   width: 1em;
