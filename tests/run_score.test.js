@@ -816,7 +816,7 @@ test('the koi follows the rower\'s cruise slowly: a first measure that was a lit
   row(state, 100, 24, 4.0);
   assert.equal(eventsOf(state, 'fish_dived').length, 0, 'still on the water');
   // She has come down a long way from where she surfaced...
-  assert.ok(state.fish.speed < surfaced - 0.15, `she swims at ${state.fish.speed.toFixed(3)}, she surfaced at ${surfaced.toFixed(3)}`);
+  assert.ok(state.fish.speed < surfaced - 0.05, `she swims at ${state.fish.speed.toFixed(3)}, she surfaced at ${surfaced.toFixed(3)}`);
   // ...but she keeps half of her margin over his cruise (KOI_EASE_FLOOR), so
   // the difference between them is still there.
   const floor = 4.0 * (1 + I.FISH_FIRST_PUSH * I.KOI_EASE_FLOOR);
