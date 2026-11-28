@@ -167,10 +167,18 @@ var RunScore = (function () {
   // half of her margin (KOI_EASE_FLOOR), so the difference between them is still
   // there while he chases her, and it never turns into a wall either: a rower who
   // lets go loses a little ground, not the koi. She never speeds up while he
-  // chases her, so she does not speed up every time he does. When he lands her,
-  // the next one swims at the speed it took, at most FISH_MAX_GAIN faster than
-  // this one: a rower who catches them easily meets faster ones. She never leaves,
-  // and she never jumps.
+  // chases her, so she does not speed up every time he does. She never jumps.
+  //
+  // The game breathes, and that is the balance. The first koi of a session
+  // is an easy one: the rower is cold, and a session that starts by emptying
+  // him starts badly. Catching that one costs nothing, so the next is drawn
+  // at random between the easy one and the hard one - the game tightens
+  // again, and never twice the same way. Catching a hard one empties the
+  // rower, so the one after that is always an easy one: a breather, a
+  // shorter chase, a lighter one. A koi that was let go too far is lost,
+  // and the one that replaces it is an easy one, back at its place. So the
+  // difficulty never climbs in a ramp and never falls for good: it goes up
+  // and down, and the rower's own tiredness is what moves it.
   //
   // The cruising speed is the speed the rower can HOLD: the slope of the distance
   // against the time over the last CRUISE_WINDOW_S seconds (see cruiseSpeed()),
@@ -178,10 +186,11 @@ var RunScore = (function () {
   var FISH_NAME = 'koi';
   var FISH_GAP_M = 8;             // her station: where she comes into the screen
   var FISH_START_GAP_M = 30;      // how far ahead a koi starts, out of the screen
-  var FISH_FIRST_PUSH = 0.05;     // the first koi swims this much faster than the measured cruise
-  var FISH_ESCAPE_RATIO = 2;      // the farthest she gets, in times her starting distance: she waits there
+  var FISH_EASY_GAP_M = 18;       // the easy one starts nearer: a shorter chase
+  var FISH_FIRST_PUSH = 0.05;     // the hardest: how much faster she swims than the cruise
+  var FISH_EASY_PUSH = 0.01;      // the breather: barely faster than the cruise
+  var FISH_ESCAPE_RATIO = 2;      // the farthest she gets, in times her starting distance: past that she is lost
   var FISH_PAUSE_S = 10;          // the breather between a koi and the next
-  var FISH_MAX_GAIN = 0.04;       // how much faster than the last, at most
   var FISH_BONUS = 2000;          // what landing it is worth, times the chain
   // The cruising speed: the average over this many seconds, once there are
   // CRUISE_MIN_S seconds of rowing to measure it on (the first ten are the
@@ -322,7 +331,8 @@ var RunScore = (function () {
       //   ahead     metres it has swum since it surfaced
       //   gap       metres between the boat and the koi, smoothed
       //   chaseT/chaseD  when the chase began, and the boat's distance then
-      //   nextSpeed the speed the next koi swims at, after a landing
+      //   mode      how this one surfaced: 'hard', 'easy' or 'random'
+      //   nextMode  how the next one will surface: the game's breathing
       //   pauseS    seconds left of the beat before the next koi
       fish: {
         name: FISH_NAME,
@@ -341,7 +351,12 @@ var RunScore = (function () {
         startGap: 0,
         chaseT: 0,
         chaseD: 0,
-        nextSpeed: null,
+        // How this koi surfaced, and how the next one will: the game's
+        // breathing. 'easy' is the breather - the first of a session, and
+        // the one that follows a hard one; 'random' is the one that follows
+        // a breather.
+        mode: 'easy',
+        nextMode: 'easy',
         pauseS: 0,
         // The first koi has been there since the run began, out of sight: when
         // her speed is first known, her distance is worked out from the start.
@@ -386,6 +401,11 @@ var RunScore = (function () {
         fishGapM: opts.fishGapM === undefined ? FISH_GAP_M : opts.fishGapM,
         fishStartGapM: opts.fishStartGapM === undefined ? FISH_START_GAP_M : opts.fishStartGapM,
         fishFirstPush: opts.fishFirstPush === undefined ? FISH_FIRST_PUSH : opts.fishFirstPush,
+        // The breather: how far ahead the easy koi surfaces, and how much
+        // faster she swims than the cruise. A shorter chase and a lighter
+        // one - the rower has just emptied himself.
+        fishEasyGapM: opts.fishEasyGapM === undefined ? FISH_EASY_GAP_M : opts.fishEasyGapM,
+        fishEasyPush: opts.fishEasyPush === undefined ? FISH_EASY_PUSH : opts.fishEasyPush,
         // What landing a koi is worth, before the chain multiplies
         // it. Zero makes the koi free: it still surfaces, it is still
         // landed, it is simply worth nothing - which is how the
@@ -429,7 +449,6 @@ var RunScore = (function () {
     if (!state.fishEnabled) {
       state.fish.present = false;
       state.fish.landed = false;
-      state.fish.nextSpeed = null;
       state.fish.pauseS = 0;
     }
     return state;
@@ -497,15 +516,30 @@ var RunScore = (function () {
       }
       f.landed = false;
 
-      // How fast the next one swims: what the last landing earned, or the
-      // cruising speed as it is measured now, and a little more.
-      var speed = f.nextSpeed;
-      if (speed === null) {
-        if (t < CRUISE_MIN_S) return null;
-        speed = cruiseSpeed(state.track, t, CRUISE_WINDOW_S);
-        if (speed === null || speed < CRUISE_MIN_MS) return null;
-        speed *= 1 + state.tuning.fishFirstPush;
+      // How the next one surfaces: the game's breathing. 'easy' is the
+      // breather - the session's first koi, and the one that follows a hard
+      // one; 'random' is the one that follows a breather, drawn between the
+      // easy one and the hard one, and usually the harder end, because the
+      // rower has had his rest.
+      var mode = f.nextMode || 'easy';
+      var startGap = state.tuning.fishStartGapM;
+      var push = state.tuning.fishFirstPush;
+      if (mode === 'easy') {
+        // The breather: nearer in, and barely faster than the cruise.
+        startGap = state.tuning.fishEasyGapM;
+        push = state.tuning.fishEasyPush;
+      } else {
+        // The square root biases the draw towards the hard end: a random
+        // koi is a challenge most of the time, never the same one twice.
+        push = state.tuning.fishEasyPush +
+               (state.tuning.fishFirstPush - state.tuning.fishEasyPush) * Math.sqrt(Math.random());
       }
+      // How fast she swims: the cruise as it is measured now, and that much
+      // faster than it.
+      if (t < CRUISE_MIN_S) return null;
+      var cruiseAtSurface = cruiseSpeed(state.track, t, CRUISE_WINDOW_S);
+      if (cruiseAtSurface === null || cruiseAtSurface < CRUISE_MIN_MS) return null;
+      var speed = cruiseAtSurface * (1 + push);
       f.present = true;
       f.speed = speed;
       f.startSpeed = speed;
@@ -513,15 +547,14 @@ var RunScore = (function () {
       // Her margin over the rower's own cruise: how much faster she swims
       // than he does. It is what she eases down towards, and what she keeps
       // half of while she eases (KOI_EASE_FLOOR).
-      var cruiseNow = cruiseSpeed(state.track, t, CRUISE_WINDOW_S);
-      f.push = (cruiseNow && cruiseNow > 0) ? (speed / cruiseNow - 1) : 0;
+      f.push = push;
       // Far ahead and out of the screen: she comes in as the boat closes on her.
-      f.startGap = state.tuning.fishStartGapM;
+      f.startGap = startGap;
       f.gap = f.startGap;
+      f.mode = mode;
       f.surfaced = true;
       f.chaseT = t;
       f.chaseD = distance;
-      f.nextSpeed = null;
       return { type: 'fish_appeared', t: t, name: f.name, speed: speed };
     }
 
@@ -542,14 +575,18 @@ var RunScore = (function () {
     }
     f.ahead += f.speed * dt;
     var raw = f.startGap + f.ahead - (distance - f.chaseD);
-    // She never leaves: she swims on at her own speed whether or not she is on
-    // the screen, and the ring keeps saying how far she is. Past FISH_ESCAPE_RATIO
-    // times her starting distance she waits there - the boat gains on her from that
-    // distance, not from one that grew for as long as it was slow.
+    // Let go too far: she is lost. It costs nothing - the game never says
+    // what was missed - and the one that replaces her is an easy one, back
+    // at its place: the rower who let her go is not punished with a harder
+    // one on top of it.
     var farM = f.startGap * FISH_ESCAPE_RATIO;
-    if (raw > farM) {
-      f.ahead -= raw - farM;
-      raw = farM;
+    if (raw >= farM) {
+      f.present = false;
+      f.landed = false;
+      f.gap = farM;
+      f.nextMode = 'easy';
+      f.pauseS = FISH_PAUSE_S;
+      return { type: 'fish_dived', t: t, name: f.name };
     }
     // The smoothing is for packets whose timing jitters. Silence has none: the
     // boat is not moving and the koi is, and the distance is what it is.
@@ -557,12 +594,11 @@ var RunScore = (function () {
     else f.gap += (raw - f.gap) * (1 - Math.exp(-dt / GAP_SMOOTH_S));
 
     if (f.gap <= 0) {
-      // Landed. The next koi swims at the speed this one took: the
-      // average over the chase, never slower than this koi surfaced with
-      // and never more than FISH_MAX_GAIN faster.
-      var chased = t - f.chaseT;
-      var mean = chased > 0 ? (distance - f.chaseD) / chased : f.startSpeed;
-      f.nextSpeed = clamp(mean, f.startSpeed, f.startSpeed * (1 + FISH_MAX_GAIN));
+      // Landed. What comes next is the game's breathing: a hard koi is
+      // followed by an easy one - the rower has just emptied himself and
+      // needs a breather - and an easy one by a random one, because that
+      // one cost him nothing.
+      f.nextMode = (f.mode === 'easy') ? 'random' : 'easy';
       var bonus = state.tuning.fishBonus * state.multiplier;
       f.present = false;
       f.landed = true;
@@ -602,7 +638,7 @@ var RunScore = (function () {
     var f = state.fish;
     if (!f.present) return null;
     f.present = false;
-    f.nextSpeed = null;
+    f.nextMode = 'easy';
     f.pauseS = FISH_PAUSE_S;
     return push(state, { type: 'fish_dived', t: state.lastTickT, name: f.name });
   }
@@ -940,7 +976,8 @@ var RunScore = (function () {
       KOI_EASE_FLOOR: KOI_EASE_FLOOR,
       FISH_ESCAPE_RATIO: FISH_ESCAPE_RATIO,
       FISH_PAUSE_S: FISH_PAUSE_S,
-      FISH_MAX_GAIN: FISH_MAX_GAIN,
+      FISH_EASY_GAP_M: FISH_EASY_GAP_M,
+      FISH_EASY_PUSH: FISH_EASY_PUSH,
       FISH_BONUS: FISH_BONUS,
       CRUISE_WINDOW_S: CRUISE_WINDOW_S,
       CRUISE_MIN_S: CRUISE_MIN_S,
