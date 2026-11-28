@@ -408,7 +408,7 @@ test('the summary carries the livery the boat wore', () => {
 // the first koi has just surfaced. (startRun() has the koi off, because the
 // rest of this file is about the chain.) The mechanics are tested on a small
 // scale - she starts 8 m ahead and swims at exactly the cruise - so every
-// distance is arithmetic; the real settings (30 m, 3 % faster) are tested below.
+// distance is arithmetic; the real settings (30 m, 8 % faster) are tested below.
 function cruising(mps, opts) {
   const state = RunScore.createRun(Object.assign({ fishStartGapM: I.FISH_GAP_M, fishFirstPush: 0 }, opts));
   row(state, I.CRUISE_MIN_S, 24, mps);
@@ -812,10 +812,31 @@ test('the koi follows the rower\'s cruise slowly: a first measure that was a lit
   const state = RunScore.createRun();
   row(state, I.CRUISE_MIN_S, 24, 4.1);
   assert.equal(state.fish.present, true);
+  const surfaced = state.fish.speed;
   row(state, 100, 24, 4.0);
   assert.equal(eventsOf(state, 'fish_dived').length, 0, 'still on the water');
-  assert.ok(state.fish.speed < 4.1 && state.fish.speed > 4.0, `it swims at ${state.fish.speed.toFixed(3)}, easing from 4.1 to 4.0`);
+  // She has come down a long way from where she surfaced...
+  assert.ok(state.fish.speed < surfaced - 0.15, `she swims at ${state.fish.speed.toFixed(3)}, she surfaced at ${surfaced.toFixed(3)}`);
+  // ...but she keeps half of her margin over his cruise (KOI_EASE_FLOOR), so
+  // the difference between them is still there.
+  const floor = 4.0 * (1 + I.FISH_FIRST_PUSH * I.KOI_EASE_FLOOR);
+  assert.ok(state.fish.speed >= floor - 1e-9, `she swims at ${state.fish.speed.toFixed(3)}, the floor is ${floor.toFixed(3)}`);
   assert.ok(RunScore.fishState(state).lead > 1, 'a little further off than it surfaced');
+});
+
+test('she keeps half of her margin while the rower chases her: the difference between them is the game', () => {
+  const state = RunScore.createRun();
+  row(state, I.CRUISE_MIN_S, 24, 4);
+  const surfaced = state.fish.speed;
+  assert.ok(Math.abs(surfaced - 4 * (1 + I.FISH_FIRST_PUSH)) < 0.01, `she surfaces at ${surfaced.toFixed(3)}`);
+  // The rower holds his cruise: she comes down towards him, but she does not
+  // become him. She keeps half of her margin, for ever.
+  row(state, 300, 24, 4);
+  const floor = 4 * (1 + I.FISH_FIRST_PUSH * I.KOI_EASE_FLOOR);
+  assert.ok(state.fish.speed >= floor - 1e-9, `she swims at ${state.fish.speed.toFixed(3)}, the floor is ${floor.toFixed(3)}`);
+  assert.ok(state.fish.speed < 4 * (1 + I.FISH_FIRST_PUSH), 'and she has come down from where she surfaced');
+  // So a rower who holds his pace never closes the distance: the gap grows.
+  assert.ok(state.fish.gap > I.FISH_START_GAP_M, `the gap is ${state.fish.gap.toFixed(1)} m`);
 });
 
 test('but a push is not followed: it is the way to close the distance', () => {
@@ -859,7 +880,12 @@ test('the distance to the koi neither twitches nor drifts with the packets\' tim
     seen++;
   }
   assert.ok(seen > 300, 'there was a koi to watch');
-  assert.ok(worst < 1.0, `it never moves more than ${worst.toFixed(2)} m between two packets`);
+  // The twitch is the machine's own whole metres (four of them a second at
+  // this speed) coming in one at a time, damped by the smoothing. It grows
+  // with the koi's own speed - she swims faster, so the distance moves more
+  // between two packets - but it stays a hand's width on a distance of
+  // tens of metres.
+  assert.ok(worst < 1.5, `it never moves more than ${worst.toFixed(2)} m between two packets`);
   assert.equal(state.fish.count, 0, 'a steady rower does not land it by luck');
   assert.equal(eventsOf(state, 'fish_dived').length, 0, 'nor lose it');
 });
