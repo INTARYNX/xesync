@@ -141,6 +141,30 @@ caches persist in the `xesync-gradle-cache` podman volume, and
 second volume every container run (`--rm`, throwaway filesystem) got a
 new random debug key, breaking `adb install -r` on the very next build.
 
+### Building from a checkout that has never been built (Windows)
+
+Two files are not in git, so a checkout that has never been built - a fresh
+clone, or a new `git worktree` - stops the build the first time. Neither
+failure names its real cause: one is a file-not-found, the other a shell
+error.
+
+| What | Why | What to do |
+|---|---|---|
+| `capacitor/android/gradlew` with CRLF | `core.autocrlf=true` (the Windows default) rewrites it on checkout; the container runs `bash ./gradlew` and stops with `/bin/sh^M: bad interpreter` | `.gitattributes` now pins that file to LF; a tree checked out before that needs it converted once (below) |
+| `SpaceGrotesk-Regular.ttf` missing | the font is not tracked - it is a downloaded file - and the build copies it into `www/` | copy it next to `app.html` from a checkout that has it |
+
+Converting `gradlew` once, in a tree that predates the `.gitattributes`:
+
+```powershell
+node -e "const fs=require('fs');const p='capacitor/android/gradlew';fs.writeFileSync(p,fs.readFileSync(p,'utf8').replace(/\r\n/g,'\n'))"
+```
+
+The build is longer the first time in a checkout: Gradle keeps the
+dependencies in the `xesync-gradle-cache` volume, but not this project's own
+outputs, so a checkout that has never been built spends ~3 min compiling
+everything (222 tasks) where the usual one spends about a minute. Nothing is
+wrong when it takes that long.
+
 ### Installing a debug build for testing
 
 ```powershell
@@ -190,7 +214,7 @@ the instant it happened:
 ```powershell
 podman compose -f dev/docker-compose.yml up -d        # the dev server on :3001: API + the pages production serves
 .\build-capacitor.ps1 -Capture -SkipImageBuild         # debug APK, server = http://<this PC's LAN IP>:3001
-# or: -ApiBaseUrl http://192.168.68.56:3001
+# or: -ApiBaseUrl http://192.168.68.51:3001
 capacitor\.platform-tools-win\adb.exe install -r capacitor\android\app\build\outputs\apk\debug\app-debug.apk
 ```
 
@@ -290,12 +314,12 @@ inbound rule for it. Either:
 1. *Open it to the local network* - once, from an **elevated** PowerShell
    (use the PC's own LAN IP; the rule is limited to the local subnet):
    ```powershell
-   netsh interface portproxy add v4tov4 listenaddress=192.168.68.56 listenport=3001 connectaddress=127.0.0.1 connectport=3001
+   netsh interface portproxy add v4tov4 listenaddress=192.168.68.51 listenport=3001 connectaddress=127.0.0.1 connectport=3001
    New-NetFirewallRule -DisplayName "xesync dev PostgREST (capture build)" -Direction Inbound -Protocol TCP -LocalPort 3001 -RemoteAddress LocalSubnet -Action Allow -Profile Any
    ```
    and take it down when done:
    ```powershell
-   netsh interface portproxy delete v4tov4 listenaddress=192.168.68.56 listenport=3001
+   netsh interface portproxy delete v4tov4 listenaddress=192.168.68.51 listenport=3001
    Remove-NetFirewallRule -DisplayName "xesync dev PostgREST (capture build)"
    ```
    Anyone on the LAN can then reach the dev stack (a throwaway database with a

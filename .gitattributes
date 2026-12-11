@@ -1,0 +1,4 @@
+# The Android build runs in a Linux container: gradlew must keep its LF
+# endings, whatever core.autocrlf says on the Windows checkout.
+capacitor/android/gradlew text eol=lf
+capacitor/android/gradlew.bat text eol=crlf

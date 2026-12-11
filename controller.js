@@ -239,15 +239,48 @@ function onAutoLogin(msg) {
     });
 }
 
+// Show the password while it is typed, then hide it again. A letter
+// swapped on a phone keyboard cannot be seen while the field is masked, so
+// the rower had no way to tell a wrong password from a wrong account.
+function togglePassword() {
+  var pw = document.getElementById('password');
+  var btn = document.getElementById('pw-toggle');
+  if (!pw || !btn) return;
+  var show = pw.type === 'password';
+  pw.type = show ? 'text' : 'password';
+  btn.classList.toggle('on', show);
+  btn.setAttribute('aria-label', show ? 'hide password' : 'show password');
+  btn.setAttribute('title', show ? 'hide password' : 'show password');
+  pw.focus();
+}
+
+// The server refused the password - it is not a network problem and not
+// an unverified account.
+function badPassword(data) {
+  if (data && data.status === 'success' && data.token) return false;
+  return /invalid username or password/i.test((data && data.error) || '');
+}
+
 function doLogin() {
   var u = document.getElementById('username').value.trim();
-  var p = document.getElementById('password').value;
-  if (!u || !p) { setLoginStatus('Username and password required'); return; }
+  var pTyped = document.getElementById('password').value;
+  // A space at the end of the password comes from the keyboard, not from
+  // the account: it is dropped before the call. If the account's password
+  // really ends with a space, the second call below gets in.
+  var p = pTyped.trim();
+  if (!u || !pTyped) { setLoginStatus('Username and password required'); return; }
   setLoginStatus('');
   var btn = document.querySelector('#screen-login .btn');
   btn.disabled = true; btn.textContent = 'LOGGING IN...';
   Api.login(u, p)
     .then(function (data) {
+      if (badPassword(data) && pTyped !== p) {
+        return Api.login(u, pTyped).then(function (data2) { return { data: data2 }; });
+      }
+      return { data: data };
+    })
+    .then(function (answer) {
+      var data = answer.data;
       btn.disabled = false; btn.textContent = 'LOGIN';
       if (data && data.status === 'success' && data.token) {
         setSession(data.token, u);
@@ -255,8 +288,15 @@ function doLogin() {
         showHome();
       } else {
         var err = (data && data.error) || 'Login failed';
-        setLoginStatus(err);
+        // A refused password is nearly always a mistyped one - two letters
+        // swapped on a phone keyboard. The field keeps that wrong text, so
+        // pressing LOGIN again sends the same wrong password and is refused
+        // again. Clear it, put the cursor back, and say what went wrong.
+        var pw = document.getElementById('password');
+        pw.value = '';
+        setLoginStatus(/invalid username or password/i.test(err) ? 'Wrong password. Type it again.' : err);
         sendLoginResult({ success: false, error: err });
+        try { pw.focus(); } catch (e) {}
       }
     })
     .catch(function (e) {
@@ -269,7 +309,7 @@ function doLogin() {
 function doRegister() {
   var u = document.getElementById('reg-username').value.trim();
   var e = document.getElementById('reg-email').value.trim();
-  var p = document.getElementById('reg-password').value;
+  var p = document.getElementById('reg-password').value.trim();
   if (!u || !e || !p) { setRegisterStatus('All fields required'); return; }
   if (!document.getElementById('reg-consent').checked) {
     setRegisterStatus('You must accept the privacy policy to continue'); return;
@@ -495,11 +535,12 @@ function onConnectResult(msg) {
   }
 }
 
-// A session starts on the first stroke - so a rower who strokes before they have
-// chosen a mode would start one they never chose, in the mode the app happened to
-// have, and the menu would vanish under them. A mode has to be chosen on the menu,
-// every time; until it is, the session does not start and the screen says STOP
-// ROWING (see ftms_integration.js's canStartSession / onFtmsTooEarly).
+// A session starts on the first stroke, in the mode the menu shows as selected.
+// The menu always shows one - the mode the rower chose last time - so the rower
+// never has to touch the screen: rowing starts the run. Touching a row is only
+// for changing the mode. With nothing selected (the menu could not be built) the
+// session does not start and the screen says STOP ROWING (see
+// ftms_integration.js's canStartSession / onFtmsTooEarly).
 var modeChosen = false;
 var tooEarlyTimer = null;
 
@@ -523,7 +564,6 @@ window.onFtmsTooEarly = function () {
 
 function enterRowing() {
   showLoadingOverlay();
-  modeChosen = false;
   hideTooEarly();
   // The screen that waits for the first stroke. Not the rowing screen:
   // that one belongs to the session, and a session starts cold - the
@@ -538,6 +578,12 @@ function enterRowing() {
   initFtmsTracking();
   // The card of switches, on that screen.
   if (typeof GameModesView !== 'undefined') GameModesView.showWaiting();
+  // The card shows a selected mode (the one chosen last time): the choice is
+  // made, so the first stroke starts the run. The screen is only there to
+  // change it.
+  modeChosen = !!(typeof document !== 'undefined' &&
+    document.querySelector &&
+    document.querySelector('#game-panel-rows .gi-row.selected'));
   if (Debug.isOn()) Debug.startSim();
 }
 
@@ -1002,6 +1048,20 @@ function applyGameModes() {
   applyCostume(sessionCount, dailyCourse);
 }
 
+// The speed the rower is known to hold, in metres a second: all the
+// distance of all his saved runs over all their time. That is what the
+// koi swims from - a goal he can reach, not a number he was given.
+function knownSpeedFrom(rows) {
+  var d = 0, t = 0;
+  for (var i = 0; i < (rows || []).length; i++) {
+    var w = rows[i];
+    if (!w || !(w.distance_m > 0) || !(w.duration_sec > 0)) continue;
+    d += w.distance_m;
+    t += w.duration_sec;
+  }
+  return t > 0 ? d / t : null;
+}
+
 // The ghost of your best run.
 //
 // Fetched in the background, and never waited for: the session starts
@@ -1019,6 +1079,10 @@ function loadGhost() {
       // The same list tells the boat how many sessions the rower has
       // done, which is what the livery is read from.
       setSessionCount(list.length);
+      // And it tells the koi what the rower is known to hold.
+      if (typeof RunScore !== 'undefined') {
+        RunScore.setKnownSpeed(runState, knownSpeedFrom(list));
+      }
       var best = Ghost.bestRun(list);
       if (!best) { forgetGhost(); return null; }
       return Api.getWorkout(ui.token, best.workout_id)

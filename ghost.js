@@ -28,29 +28,34 @@
 var Ghost = (function () {
   'use strict';
 
-  // What a run has to be before it can be a ghost: long enough to be a
-  // session rather than a burst, and far enough to have a pace worth
-  // chasing.
-  var MIN_DISTANCE_M = 1000;
-  var MIN_DURATION_S = 240;
+  // What a run has to be before it can be a ghost: nothing is excluded
+  // for being short. The ghost is the rower's best run, the one he can
+  // still beat; a short run makes a short ghost, and the rower rows past
+  // it.
+  //
+  // There were numbers here once (1000 m, four minutes) and they were a
+  // guess: a rower whose best was 780 m never had a ghost at all, and the
+  // game kept saying nothing about it. What a run needs is only that it can
+  // be replayed: a distance, a duration, a pace.
 
   // How many seconds between two points of the profile. The samples
   // come at about 1 Hz; the scene only needs the shape of the curve.
   var PROFILE_STEP_S = 2;
 
-  // A run is a candidate if it is long enough, and if it has a pace.
+  // A run can be replayed: it has a distance, a duration and a pace.
   // The pace is the seconds per 500 m: lower is faster.
   function isCandidate(w) {
     if (!w) return false;
-    if (!w.distance_m || w.distance_m < MIN_DISTANCE_M) return false;
-    if (!w.duration_sec || w.duration_sec < MIN_DURATION_S) return false;
+    if (!w.distance_m || w.distance_m <= 0) return false;
+    if (!w.duration_sec || w.duration_sec <= 0) return false;
     if (!w.avg_pace_sec || w.avg_pace_sec <= 0) return false;
     return true;
   }
 
-  // The best run to race against: the fastest one that is long enough
-  // to be a session. Ties go to the most recent, because a ghost you
-  // just rowed is the one you can still beat.
+
+  // The best run to race against: the fastest one, whatever its length.
+  // Ties go to the most recent, because a ghost you just rowed is the one
+  // you can still beat.
   function bestRun(workouts) {
     if (!workouts || !workouts.length) return null;
     var best = null;
@@ -268,8 +273,6 @@ var Ghost = (function () {
     playerDistanceAt: playerDistanceAt,
     isVisible: isVisible,
     isCandidate: isCandidate,
-    MIN_DISTANCE_M: MIN_DISTANCE_M,
-    MIN_DURATION_S: MIN_DURATION_S,
     PROFILE_STEP_S: PROFILE_STEP_S
   };
 })();

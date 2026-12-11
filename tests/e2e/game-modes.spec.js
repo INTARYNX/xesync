@@ -190,38 +190,35 @@ test.describe('the three ways to row', () => {
     await expect(hint(2)).toContainText(/speed up/i);
   });
 
-  test('rowing before choosing a mode does not start the session, and the screen says STOP ROWING', async ({ page }) => {
+  test('the mode already selected is enough: the first stroke starts the run, no touch needed', async ({ page }) => {
     test.setTimeout(45000);
     await boot(page);
     await connectToReady(page);               // the menu; the simulator is silenced
 
-    // The rower strokes without having chosen anything.
-    await page.evaluate(() => { window.DebugSim.reset(); window.DebugSim.start(); });
-    const banner = page.locator('#game-too-early');
-    await expect(banner).toBeVisible({ timeout: 10000 });
-    await expect(banner).toContainText('STOP ROWING');
-    await expect(banner).toContainText('Pick a mode first');
-    // No session: still the menu, no rowing screen.
-    expect(await page.evaluate(() => window.ui.screen)).toBe('ready');
-    await expect(page.locator('#screen-rowing.active')).toHaveCount(0);
+    // The menu shows a selected mode (the one chosen last time): the rower
+    // does not have to touch the screen for the run to start.
+    await expect(page.locator('#game-panel-rows .gi-row.selected')).toHaveCount(1);
+    const shown = await selected(page);
 
-    // A mode chosen, the next stroke starts the session - in the mode they chose.
-    await page.locator('#game-panel-rows .gi-row').nth(2).click();     // CARP QUEST
+    await page.evaluate(() => { window.DebugSim.reset(); window.DebugSim.start(); });
     await page.locator('#screen-rowing.active').waitFor({ state: 'visible', timeout: 15000 });
-    await expect(banner).toBeHidden();
-    expect(await page.evaluate(() => window.gameMode)).toBe('run');
+    // No message, and the run is in the mode the menu was showing.
+    await expect(page.locator('#game-too-early')).toBeHidden();
+    const key = shown === 'ZEN' ? 'zen' : shown === 'CARP QUEST' ? 'run' : 'coached';
+    expect(await page.evaluate(() => window.gameMode)).toBe(key);
   });
 
-  test('the message goes away when the rower has stopped', async ({ page }) => {
+  test('changing the mode before rowing still chooses the run', async ({ page }) => {
     test.setTimeout(45000);
     await boot(page);
     await connectToReady(page);
+
+    await page.locator('#game-panel-rows .gi-row').nth(2).click();     // CARP QUEST
+    await page.waitForTimeout(200);
     await page.evaluate(() => { window.DebugSim.reset(); window.DebugSim.start(); });
-    const banner = page.locator('#game-too-early');
-    await expect(banner).toBeVisible({ timeout: 10000 });
-    // The simulated rower stops after ten seconds: three seconds later the message goes.
-    await expect(banner).toBeHidden({ timeout: 25000 });
-    expect(await page.evaluate(() => window.ui.screen)).toBe('ready');
+    await page.locator('#screen-rowing.active').waitFor({ state: 'visible', timeout: 15000 });
+    await expect(page.locator('#game-too-early')).toBeHidden();
+    expect(await page.evaluate(() => window.gameMode)).toBe('run');
   });
 
   test('a mode chosen first lets the session start without any message', async ({ page }) => {

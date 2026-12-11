@@ -1,0 +1,20 @@
+{
+  "_file": "dev/koi_params.json - les reglages de la carpe. Les valeurs par defaut sont celles du jeu (run_score.js). Ce fichier ne change rien au jeu : il sert a l'analyse (node dev/analyze_koi.js). Pour que le jeu tourne avec, --write les ecrit dans les constantes de run_score.js. Pour la difficulte vue de rameurs reels, voir dev/koi_rowers.js.",
+  "_params": {
+    "fishStartGapM": 8,
+    "fishGapM": 8,
+    "fishMarginMin": 0.06,
+    "fishMarginMax": 0.14,
+    "fishTiredShare": 0.92,
+    "fishTiredWindowS": 20,
+    "fishTiredMargin": 0.05,
+    "fishTiredEaseS": 6,
+    "fishEscapeRatio": 3.5,
+    "fishChaseMaxS": 300,
+    "fishPauseS": 10,
+    "fishBonus": 2000,
+    "fishMinMs": 1.5,
+    "fishFirstS": 40,
+    "gapSmoothS": 4
+  }
+}

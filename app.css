@@ -89,6 +89,38 @@ input {
 }
 input:focus { border-color: #555; }
 
+/* The password field and the button that shows what was typed. A letter
+   swapped on a phone keyboard is invisible while the field is masked, and
+   the rower cannot tell a wrong password from a wrong account. */
+.pw-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 320px;
+  margin-bottom: clamp(6px, 1.5vh, 10px);
+}
+.pw-wrap input { margin-bottom: 0; padding-right: 52px; }
+.pw-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: #888;
+  cursor: pointer;
+}
+.pw-toggle:active { color: #ccc; }
+.pw-toggle.on { color: #00A2E8; }
+.pw-eye-off { display: none; }
+.pw-toggle.on .pw-eye { display: none; }
+.pw-toggle.on .pw-eye-off { display: block; }
+
 .btn {
   background: #111;
   color: #fff;

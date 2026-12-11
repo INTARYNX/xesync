@@ -259,10 +259,15 @@ test('a completed sprint is reported against a pre-existing personal best', asyn
   assert.doesNotMatch(app.document.getElementById('pw-splits-table').innerHTML, /Sprint|new best/i);
 });
 
-test('the first sample of a session carries no pace: the default is not something the rower rowed', async () => {
+test('every sample carries a pace that was measured: the erg\'s own reading to start with', async () => {
   // The recorder starts its rolling pace on a default (2:30 /500m) so the display has something
   // to show. A sample taken before any distance was measured used to carry it, and the pace curve
   // of the session began on a point nobody rowed - then jumped to the real, much slower, start.
+  // It then carried nothing at all, and the server refused the whole session: a hole in a
+  // session is a lost session.
+  //
+  // What a sample carries now is the erg's own reading - what it says it is doing, from its
+  // first packet - and the rolling pace once the distance has been measured.
   const app = loadApp();
   const w = app.window;
   let captured = null;
@@ -282,16 +287,13 @@ test('the first sample of a session carries no pace: the default is not somethin
 
   const samples = app.window.FtmsInternals.getSession().samples;
   assert.ok(samples.length > 20, 'there are samples to look at');
-  assert.equal(samples[0].pace, null, 'nothing is said about the pace before it has been measured');
-  const measured = samples.filter((s) => s.pace != null);
-  assert.ok(measured.length >= samples.length - 3, 'and it is measured within the first few seconds');
-  for (const s of measured) assert.ok(isFinite(s.pace) && s.pace > 0, `a real pace: ${s.pace}`);
+  assert.ok(samples[0].pace > 0, `the first sample carries the erg's own reading: ${samples[0].pace}`);
+  assert.ok(samples.every((s) => isFinite(s.pace) && s.pace > 0), 'and every sample carries a real pace');
 
   w.saveWorkout();
   await new Promise((resolve) => setImmediate(resolve));
   assert.ok(captured, 'the payload was built');
-  // Saved as nothing, not as a pace of zero - which would be a boat faster than any. (A row is
+  // Every row carries a pace, so the server has nothing to refuse. (A row is
   // [time, distance, strokes, spm, watts, hr, pace].)
-  assert.equal(captured.samples[0][6], null);
-  assert.ok(captured.samples.slice(5).every((row) => row[6] > 0));
+  assert.ok(captured.samples.every((row) => row[6] > 0), 'every saved row carries its pace');
 });

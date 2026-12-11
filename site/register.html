@@ -96,8 +96,8 @@
 
             var username = document.getElementById('username').value.trim();
             var email = document.getElementById('email').value.trim();
-            var password = document.getElementById('password').value;
-            var confirm = document.getElementById('confirm').value;
+            var password = document.getElementById('password').value.trim();
+            var confirm = document.getElementById('confirm').value.trim();
 
             if (/\s/.test(username))   { showError('Username cannot contain spaces.'); return; }
             if (username.length < 3)   { showError('Username must be at least 3 characters.'); return; }

@@ -272,6 +272,41 @@ node dev/sim_session.js --out session.json     # one synthetic session
 node dev/calibrate.js session.json --compare   # replay it in the real scoring code
 ```
 
+### The koi's difficulty (`dev/koi_params.json`)
+
+The koi's rules live in `run_score.js`, but they are also written down in
+`dev/koi_params.json`, so they can be tried without touching the code:
+
+```bash
+node dev/analyze_koi.js                             # the difficulty, as the game plays it
+node dev/analyze_koi.js --set fishMarginMin=0.10    # the same analysis, one setting changed
+node dev/analyze_koi.js --check-defaults            # does the file still play like the game?
+node dev/analyze_koi.js --capture captures/<id>.json --known-speed 3.44   # a real session
+node dev/analyze_koi.js --capture captures/<id>.json --trace              # the gap, second by second
+```
+
+The file's values are the game's own: change one, rerun the analysis,
+and read the result (how many koi surfaced, how many were caught, how
+long the chase lasted) with the settings it used printed underneath.
+`--known-speed` is the average speed the app has of the rower (all the
+distance of his saved runs over all their time, `knownSpeedFrom` in
+`controller.js`); without it the game uses the session's own average.
+
+`dev/koi_rowers.js` asks the other question: not "what does the rule do"
+but "does a real rower land her". It runs the same game code on rowers
+whose paces are the ones measured on ergs (Concept2 rankings), with what
+makes a rower a rower: he cannot speed up at will (only the gap between
+his easy pace and his 2000 m), his pace jumps stroke to stroke, it fades
+with fatigue, he stops for a drink (and the app pauses the session after
+5 s of silence).
+
+```bash
+node dev/koi_rowers.js                                   # every rower, 2 / 5 / 15 min
+node dev/koi_rowers.js --rower lui --seconds 120,240     # his own short sessions
+node dev/koi_rowers.js --behaviour fatigue --stops 1     # a bad day, a drink
+node dev/koi_rowers.js --set fishStartGapM=8             # the same rowers, one setting changed
+```
+
 `dev/sim_session.js` builds a session with a known shape and a known
 noise: correlated jitter (an erg's stroke rate drifts, it does not
 jitter like white noise), the machine's quantisation, the flywheel's

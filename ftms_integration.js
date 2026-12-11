@@ -33,6 +33,8 @@
   var IDLE_AFTER_MS   = 2000;
   var INITIAL_PACE    = 150;
   var PACE_WINDOW_MS  = 30000;
+  // An hour for 500 m: beyond that, the erg is not reporting a pace.
+  var MACHINE_PACE_MAX = 3600;
 
   // Activity predicate — see isActive(). A packet counts as "rowing" when
   // any of these move, not just SPM, so a single zero-SPM frame mid-stroke
@@ -98,11 +100,12 @@
       rawCals:       0,
       // Two distinct quantities, deliberately not merged:
       //   machinePace — whatever the rower reported in the last frame.
-      //                 Instantaneous and noisy.
+      //                 Instantaneous and noisy. 0 until the erg has
+      //                 reported one.
       //   rollingPace — derived from distance covered over a 30s window.
       //                 Smoothed; this is what the UI shows and what gets
-      //                 stored per sample.
-      machinePace:   INITIAL_PACE,
+      //                 stored per sample, once it has been measured.
+      machinePace:   0,
       rollingPace:   INITIAL_PACE,
       // False until the rolling pace has been measured from real distance: before that
       // it is INITIAL_PACE, a number for the display to show, not something the rower did.
@@ -218,7 +221,13 @@
 
   function updatePace(prev, curr) {
     // The machine's own reading, kept as-is for reference/diagnostics.
-    if (isFinite(curr.pace) && curr.pace > 0) session.machinePace = curr.pace;
+    // It is also what the samples carry until the rolling pace has been
+    // measured: the erg says what it is doing, from the first packet, and
+    // that is a real number. A machine with no pace to report sends 0xFFFF
+    // (65280 in this encoding): that is not a pace, and it is not kept.
+    if (isFinite(curr.pace) && curr.pace > 0 && curr.pace < MACHINE_PACE_MAX) {
+      session.machinePace = curr.pace;
+    }
 
     var now = curr.t;
     var currentTotalDist = totalDistance();
@@ -242,8 +251,18 @@
     }
   }
 
+  // The pace of the rower right now: the rolling pace once it has been measured
+  // from the distance, and the machine's own reading before that. The machine
+  // reports from its first packet, so there is a real number from the first
+  // sample on; 0 only when the erg has reported nothing at all.
+  function currentPace() {
+    if (session.paceMeasured) return session.rollingPace;
+    return session.machinePace > 0 ? session.machinePace : 0;
+  }
+
   function recordSample(p) {
     var now = sessionSeconds();
+    var pace = currentPace();
     var last = session.samples.length ? session.samples[session.samples.length - 1] : null;
     if (last && now - last.time < SAMPLE_MIN_INTERVAL_S) return;
     if (session.samples.length >= MAX_SAMPLES) { session.droppedSamples++; return; }
@@ -254,10 +273,13 @@
       spm:      p.spm,
       watts:    p.watts,
       hr:       p.hr === HR_ABSENT ? null : p.hr,
-      // Nothing, rather than the default, until a pace has been measured: the first
-      // sample of a session used to carry INITIAL_PACE, and the pace curve started
-      // on a point the rower never rowed.
-      pace:     session.paceMeasured ? session.rollingPace : null
+      // The pace of the sample: the erg's own reading until the rolling pace has
+      // been measured from the distance, then the rolling pace. Both are real
+      // readings. The recorder's old default (150) was not: the pace curve of a
+      // session began on a point nobody rowed. Sending nothing was no better -
+      // the server keeps a pace for every sample, and a session with a hole in
+      // it was refused whole.
+      pace:     pace > 0 ? pace : null
     });
   }
 
@@ -286,7 +308,7 @@
     setText('heartrate',   lastPacket.hr === HR_ABSENT ? '-' : lastPacket.hr);
     setText('distance',    totalDistance());
     setText('watts',       Math.round(lastPacket.watts));
-    setText('pace',        fmtTime(session.rollingPace));
+    setText('pace',        currentPace() > 0 ? fmtTime(currentPace()) : '--:--');
     setText('spm',         Math.round(lastPacket.spm));
     setText('cals',        totalCals());
     setText('strokes',     totalStrokes());

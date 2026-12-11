@@ -1,0 +1,468 @@
+{
+ "files": [
+  {
+   "file": "analytics.html#inline-bd395c58",
+   "bytes": 4428,
+   "covered": 4371,
+   "percent": 98.7,
+   "uncoveredLines": 0,
+   "uncovered": [],
+   "variants": 1
+  },
+  {
+   "file": "api.js",
+   "bytes": 5182,
+   "covered": 5101,
+   "percent": 98.4,
+   "uncoveredLines": 7,
+   "uncovered": [
+    "29-30",
+    "35",
+    "60",
+    "91",
+    "93",
+    "96"
+   ],
+   "variants": 1
+  },
+  {
+   "file": "bridge.js",
+   "bytes": 2902,
+   "covered": 2702,
+   "percent": 93.1,
+   "uncoveredLines": 8,
+   "uncovered": [
+    "15-17",
+    "29",
+    "47",
+    "66",
+    "68-69"
+   ],
+   "variants": 1
+  },
+  {
+   "file": "capacitor/bridge.src.js",
+   "bytes": 13775,
+   "covered": 13290,
+   "percent": 96.5,
+   "uncoveredLines": 19,
+   "uncovered": [
+    "42-43",
+    "49",
+    "53",
+    "55-59",
+    "91",
+    "99",
+    "104",
+    "116",
+    "148",
+    "173",
+    "194",
+    "220",
+    "232",
+    "234"
+   ],
+   "variants": 1
+  },
+  {
+   "file": "capture.js",
+   "bytes": 13331,
+   "covered": 13281,
+   "percent": 99.6,
+   "uncoveredLines": 3,
+   "uncovered": [
+    "352-354"
+   ],
+   "variants": 1
+  },
+  {
+   "file": "coaching.js",
+   "bytes": 19969,
+   "covered": 19933,
+   "percent": 99.8,
+   "uncoveredLines": 3,
+   "uncovered": [
+    "111",
+    "118",
+    "236"
+   ],
+   "variants": 1
+  },
+  {
+   "file": "coaching_text.js",
+   "bytes": 3797,
+   "covered": 3797,
+   "percent": 100,
+   "uncoveredLines": 0,
+   "uncovered": [],
+   "variants": 1
+  },
+  {
+   "file": "coaching_view.js",
+   "bytes": 3604,
+   "covered": 3588,
+   "percent": 99.6,
+   "uncoveredLines": 1,
+   "uncovered": [
+    "22"
+   ],
+   "variants": 1
+  },
+  {
+   "file": "config.js",
+   "bytes": 1696,
+   "covered": 1696,
+   "percent": 100,
+   "uncoveredLines": 0,
+   "uncovered": [],
+   "variants": 3
+  },
+  {
+   "file": "controller.js",
+   "bytes": 53512,
+   "covered": 52181,
+   "percent": 97.5,
+   "uncoveredLines": 68,
+   "uncovered": [
+    "50",
+    "98",
+    "119",
+    "126",
+    "147",
+    "165",
+    "174",
+    "180",
+    "183",
+    "194",
+    "209",
+    "225",
+    "227",
+    "248",
+    "299",
+    "327",
+    "358",
+    "421",
+    "455",
+    "472-473",
+    "475",
+    "533",
+    "649",
+    "659",
+    "682",
+    "684",
+    "713",
+    "740",
+    "759",
+    "779",
+    "784",
+    "815",
+    "853-855",
+    "868",
+    "880",
+    "889",
+    "906-911",
+    "962",
+    "971",
+    "975",
+    "989-990",
+    "994-996",
+    "1000",
+    "1056",
+    "1072",
+    "1075",
+    "1078",
+    "1090",
+    "1123",
+    "1242",
+    "1253",
+    "1272",
+    "1275-1278",
+    "1294"
+   ],
+   "variants": 1
+  },
+  {
+   "file": "costume.js",
+   "bytes": 9357,
+   "covered": 9290,
+   "percent": 99.3,
+   "uncoveredLines": 5,
+   "uncovered": [
+    "222",
+    "229",
+    "276-278"
+   ],
+   "variants": 1
+  },
+  {
+   "file": "daily_course.js",
+   "bytes": 3009,
+   "covered": 2955,
+   "percent": 98.2,
+   "uncoveredLines": 3,
+   "uncovered": [
+    "82-84"
+   ],
+   "variants": 1
+  },
+  {
+   "file": "debug.js",
+   "bytes": 1042,
+   "covered": 1042,
+   "percent": 100,
+   "uncoveredLines": 0,
+   "uncovered": [],
+   "variants": 1
+  },
+  {
+   "file": "debug_sim.js",
+   "bytes": 5842,
+   "covered": 5791,
+   "percent": 99.1,
+   "uncoveredLines": 2,
+   "uncovered": [
+    "48",
+    "73"
+   ],
+   "variants": 1
+  },
+  {
+   "file": "ftms_integration.js",
+   "bytes": 30878,
+   "covered": 30779,
+   "percent": 99.7,
+   "uncoveredLines": 9,
+   "uncovered": [
+    "156",
+    "212",
+    "302",
+    "307",
+    "442",
+    "466-468",
+    "478"
+   ],
+   "variants": 1
+  },
+  {
+   "file": "game_modes.js",
+   "bytes": 5383,
+   "covered": 5331,
+   "percent": 99,
+   "uncoveredLines": 3,
+   "uncovered": [
+    "153-155"
+   ],
+   "variants": 1
+  },
+  {
+   "file": "game_modes_view.js",
+   "bytes": 6261,
+   "covered": 6126,
+   "percent": 97.8,
+   "uncoveredLines": 6,
+   "uncovered": [
+    "57",
+    "75",
+    "77",
+    "82",
+    "142-143"
+   ],
+   "variants": 1
+  },
+  {
+   "file": "ghost.js",
+   "bytes": 10514,
+   "covered": 10426,
+   "percent": 99.2,
+   "uncoveredLines": 11,
+   "uncovered": [
+    "164",
+    "173",
+    "182",
+    "185",
+    "212",
+    "217",
+    "221-222",
+    "280-282"
+   ],
+   "variants": 1
+  },
+  {
+   "file": "home.html#inline-836282f7",
+   "bytes": 28308,
+   "covered": 27865,
+   "percent": 98.4,
+   "uncoveredLines": 0,
+   "uncovered": [],
+   "variants": 1
+  },
+  {
+   "file": "rowing_display.html#inline-c756d799",
+   "bytes": 6868,
+   "covered": 6822,
+   "percent": 99.3,
+   "uncoveredLines": 0,
+   "uncovered": [],
+   "variants": 1
+  },
+  {
+   "file": "rowing_display.js",
+   "bytes": 71334,
+   "covered": 71156,
+   "percent": 99.8,
+   "uncoveredLines": 11,
+   "uncovered": [
+    "141-143",
+    "426",
+    "444",
+    "802",
+    "900-902",
+    "1120",
+    "1278"
+   ],
+   "variants": 1
+  },
+  {
+   "file": "run_score.js",
+   "bytes": 37132,
+   "covered": 36975,
+   "percent": 99.6,
+   "uncoveredLines": 12,
+   "uncovered": [
+    "188",
+    "233",
+    "235",
+    "242",
+    "386",
+    "394",
+    "547",
+    "551",
+    "615",
+    "898-900"
+   ],
+   "variants": 1
+  },
+  {
+   "file": "run_view.js",
+   "bytes": 6935,
+   "covered": 6884,
+   "percent": 99.3,
+   "uncoveredLines": 7,
+   "uncovered": [
+    "58",
+    "93-95",
+    "99",
+    "140-141"
+   ],
+   "variants": 1
+  },
+  {
+   "file": "site/login.html#inline-3a215297",
+   "bytes": 3083,
+   "covered": 3039,
+   "percent": 98.6,
+   "uncoveredLines": 0,
+   "uncovered": [],
+   "variants": 1
+  },
+  {
+   "file": "site/register.html#inline-594991e",
+   "bytes": 3207,
+   "covered": 3141,
+   "percent": 97.9,
+   "uncoveredLines": 0,
+   "uncovered": [],
+   "variants": 1
+  },
+  {
+   "file": "site/reset_password.html#inline-fbde279e",
+   "bytes": 2500,
+   "covered": 2285,
+   "percent": 91.4,
+   "uncoveredLines": 0,
+   "uncovered": [],
+   "variants": 1
+  },
+  {
+   "file": "site/reset_request.html#inline-9cc9cc27",
+   "bytes": 1696,
+   "covered": 1583,
+   "percent": 93.3,
+   "uncoveredLines": 0,
+   "uncovered": [],
+   "variants": 1
+  },
+  {
+   "file": "site/site.js",
+   "bytes": 13479,
+   "covered": 13348,
+   "percent": 99,
+   "uncoveredLines": 6,
+   "uncovered": [
+    "20",
+    "140",
+    "143",
+    "199",
+    "202",
+    "244"
+   ],
+   "variants": 1
+  },
+  {
+   "file": "site/verify.html#inline-8f454465",
+   "bytes": 1893,
+   "covered": 1760,
+   "percent": 93,
+   "uncoveredLines": 0,
+   "uncovered": [],
+   "variants": 1
+  },
+  {
+   "file": "splits.js",
+   "bytes": 11437,
+   "covered": 11339,
+   "percent": 99.1,
+   "uncoveredLines": 7,
+   "uncovered": [
+    "58-60",
+    "70",
+    "73",
+    "89",
+    "144"
+   ],
+   "variants": 1
+  },
+  {
+   "file": "state.js",
+   "bytes": 1305,
+   "covered": 1305,
+   "percent": 100,
+   "uncoveredLines": 0,
+   "uncovered": [],
+   "variants": 1
+  },
+  {
+   "file": "test_app.html#inline-40983d6c",
+   "bytes": 5709,
+   "covered": 5170,
+   "percent": 90.6,
+   "uncoveredLines": 0,
+   "uncovered": [],
+   "variants": 1
+  },
+  {
+   "file": "view.js",
+   "bytes": 15012,
+   "covered": 15012,
+   "percent": 100,
+   "uncoveredLines": 0,
+   "uncovered": [],
+   "variants": 1
+  }
+ ],
+ "total": {
+  "bytes": 404380,
+  "covered": 399364,
+  "percent": 98.8
+ }
+}

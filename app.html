@@ -35,8 +35,20 @@
     <div id="offline-notice" style="display:none;font-size:0.85em;color:#886;letter-spacing:0.1em;text-align:center;margin-bottom:clamp(8px,3vh,16px);padding:10px;border:1px solid #332200;background:#1a1000;max-width:320px;">
       CONNECT TO INTERNET TO LOG IN
     </div>
-    <input type="text"     id="username" placeholder="username" autocomplete="off" autocorrect="off" autocapitalize="off">
-    <input type="password" id="password" placeholder="password">
+    <input type="text"     id="username" placeholder="username" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    <div class="pw-wrap">
+      <input type="password" id="password" placeholder="password" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      <button type="button" class="pw-toggle" id="pw-toggle" onclick="togglePassword()" aria-label="show password" title="show password">
+        <svg class="pw-eye" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M1.5 12S5 5 12 5s10.5 7 10.5 7-3.5 7-10.5 7S1.5 12 1.5 12z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+        <svg class="pw-eye-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M17.9 17.9A10.4 10.4 0 0 1 12 19C5 19 1.5 12 1.5 12a18.5 18.5 0 0 1 5.1-5.9m3.9-1A10.4 10.4 0 0 1 12 5c7 0 10.5 7 10.5 7a18.5 18.5 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2"/>
+          <line x1="3" y1="3" x2="21" y2="21"/>
+        </svg>
+      </button>
+    </div>
     <button class="btn primary" onclick="doLogin()">LOGIN</button>
     <button class="btn" onclick="goScreen('register')" style="margin-top:clamp(6px,3vh,20px);opacity:0.7;">CREATE ACCOUNT</button>
     <div class="status-msg" id="login-status"></div>
@@ -47,7 +59,7 @@
     <h1>CREATE ACCOUNT</h1>
     <input type="text"     id="reg-username" placeholder="username" autocomplete="off" autocorrect="off" autocapitalize="off">
     <input type="email"    id="reg-email"    placeholder="email"    autocomplete="off" autocorrect="off" autocapitalize="off">
-    <input type="password" id="reg-password" placeholder="password (min 8 chars)">
+    <input type="password" id="reg-password" placeholder="password (min 8 chars)" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
     <label style="display:flex;align-items:flex-start;gap:8px;font-size:0.85em;color:#888;max-width:320px;margin:clamp(6px,1.2vh,10px) 0;line-height:1.3;">
       <input type="checkbox" id="reg-consent" style="width:auto;margin-top:3px;">
       <span>I agree to the privacy policy and consent to my data being stored to provide the service.</span>

@@ -24,21 +24,25 @@ function serverSamples(points) {
   return points.map((p) => [p[0], p[1], p[2], 180, null, 120]);
 }
 
-test('the best run is the fastest one long enough to be a session', () => {
+test('the best run is the fastest one, whatever its length', () => {
+  // Nothing is left out for being short. The ghost is the rower's best
+  // run - the one he can still beat - and the numbers that used to sit
+  // here (1000 m, four minutes) kept a rower who rows 780 m from ever
+  // having a ghost at all.
   const workouts = [
     { workout_id: 'a', distance_m: 5000, duration_sec: 1200, avg_pace_sec: 110 },
     { workout_id: 'b', distance_m: 5200, duration_sec: 1250, avg_pace_sec: 105 },
     { workout_id: 'c', distance_m: 100, duration_sec: 40, avg_pace_sec: 90 }
   ];
   const best = Ghost.bestRun(workouts);
-  assert.equal(best.workout_id, 'b', 'c is too short to be a ghost');
+  assert.equal(best.workout_id, 'c', 'the fastest run is the ghost, short or not');
 });
 
-test('a run that is too short, or has no pace, is not a ghost', () => {
+test('a run that cannot be replayed is not a ghost', () => {
   assert.equal(Ghost.bestRun([]), null);
   assert.equal(Ghost.bestRun(null), null);
-  assert.equal(Ghost.isCandidate({ distance_m: 900, duration_sec: 600, avg_pace_sec: 100 }), false);
-  assert.equal(Ghost.isCandidate({ distance_m: 5000, duration_sec: 100, avg_pace_sec: 100 }), false);
+  assert.equal(Ghost.isCandidate({ distance_m: 0, duration_sec: 600, avg_pace_sec: 100 }), false);
+  assert.equal(Ghost.isCandidate({ distance_m: 5000, duration_sec: 0, avg_pace_sec: 100 }), false);
   assert.equal(Ghost.isCandidate({ distance_m: 5000, duration_sec: 600, avg_pace_sec: 0 }), false);
   assert.equal(Ghost.isCandidate({ distance_m: 5000, duration_sec: 600, avg_pace_sec: 100 }), true);
 });

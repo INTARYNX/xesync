@@ -55,6 +55,11 @@ var RowingAnimation = (function() {
     // Where she is on the water. Set when she surfaces (setFish): she comes in
     // from the right edge, so there is no meaningful value before that.
     var fishX = 0;
+    // Elle vient de sortir et sa place n'est pas encore decidee : elle le
+    // sera sur l'image qui la dessine, avec la taille reelle de l'ecran.
+    var fishPending = false;
+    // La forme de l'ecran a la derniere image, pour savoir si elle a change.
+    var lastAspect = 0;
     // How deep it is below its station. A koi surfaces: it comes up
     // from the depths, it does not appear in mid-water.
     var fishDepth = 0;
@@ -143,12 +148,27 @@ var RowingAnimation = (function() {
         return Math.min(FISH_STATION_X, aspect * 0.5 - FISH_EDGE_MARGIN);
     }
 
+    // Une image qui a dure plus que ca n'est pas une nage, c'est un
+    // accroc : la carpe ne doit pas traverser l'ecran en une seule image
+    // parce que le telephone a ete occupe. Mesure : sans ce plafond, un
+    // accroc de cinq secondes la posait 161 px sur l'ecran.
+    var FISH_MAX_STEP_S = 0.1;
+
     // One image of her swimming from x toward a target: the easing as before, but no faster
-    // than FISH_SWIM_SPEED.
+    // than FISH_SWIM_SPEED, and never further in one image than FISH_MAX_STEP_S of swimming.
     function fishStep(x, target, dt) {
-        var eased = (target - x) * Math.min(1.0, dt * 1.5);
-        var limit = FISH_SWIM_SPEED * dt;
+        var step = Math.min(Math.max(dt, 0), FISH_MAX_STEP_S);
+        var eased = (target - x) * Math.min(1.0, step * 1.5);
+        var limit = FISH_SWIM_SPEED * step;
         return x + Math.max(-limit, Math.min(limit, eased));
+    }
+
+    // L'ecran a-t-il une taille ? Tant qu'il n'en a pas, la carpe n'est
+    // pas dessinee : sa place hors ecran serait calculee sur une largeur
+    // inventee, et elle apparaitrait sur l'ecran. Mesure : sans cette
+    // garde, elle sortait 125 px sur l'ecran.
+    function hasCanvasSize() {
+        return !!(gl && gl.canvas && gl.canvas.clientWidth > 0 && gl.canvas.clientHeight > 0);
     }
 
     // Where she swims for a given distance to the boat, on a screen of this
@@ -279,9 +299,62 @@ var RowingAnimation = (function() {
     // How far, in metres, the ghost can be and still be drawn. Beyond
     // that it has left the screen, and there is nothing to look at.
     var GHOST_MAX_GAP_M = 400;
-    // How many metres make one unit of the screen's width. Tuned so
-    // that a hundred metres is a visible distance on a phone.
-    var GHOST_UV_PER_M = 0.0005;
+    // How many metres make one unit of the screen. The boat is 0.66
+    // units long (0.55 of half-length at scale 0.6) and a phone screen is
+    // about 2.2 units wide: at 0.0005 units a metre, six metres of lead
+    // was three pixels, so the ghost sat on the player's hull whatever
+    // the gap. One metre is now a tenth of a unit: six metres is nearly
+    // two boat lengths, and one metre is already a visible step.
+    var GHOST_UV_PER_M = 0.1;
+    // Up to here the scale is true: one metre is a tenth of a unit.
+    // Past it the metres are squeezed, smoothly, towards the edge of the
+    // picture. A hard stop froze the ghost: every gap beyond 7.5 m put it
+    // at exactly the same place, so it stopped moving and then leapt back
+    // when the gap came under 7.5 m again. The squeeze never ends, so the
+    // ghost keeps creeping outward as the gap grows and never holds still.
+    var GHOST_LINEAR = 0.4;
+    // Past this the ghost stays at the edge of the picture instead of
+    // leaving it: it is still ahead (or behind), it is only further than
+    // the screen can show. 0.75 units from the boat is inside the edge
+    // of a phone held sideways (the edge is 1.1 units from the boat).
+    var GHOST_MAX_OFFSET = 0.75;
+    // How fast the ghost may travel on the screen, in units a second. The
+    // erg sends its distance as whole metres, at uneven intervals (0.6 to
+    // 1.6 s), and the scene carries the distance on between two frames: at
+    // each new frame the carried distance was out by 4 m in the middle and
+    // 9 m at the worst, which moved the ghost 161 px in one picture. It is
+    // now a boat on water, not a marker: it slides to where the gap says
+    // it is, at 0.5 units a second (about 200 px a second, 3 px a picture).
+    var GHOST_MAX_SPEED = 1.0;
+    // And the most one single picture may move it, whatever the time since
+    // the last one. A phone that hiccups (the page was busy for 200 ms) must
+    // not turn a late picture into a leap: 0.05 units is 20 px.
+    var GHOST_MAX_STEP = 0.05;
+    // Where the ghost is drawn, and when that was last decided. The gap
+    // says where it should be; this is where it has got to.
+    var ghostShown = 0;
+    var ghostShownAt = 0;
+    // How long the ghost takes to make up what the scene's carried distance
+    // got wrong when a frame arrives. Half a second: the mistake is gone
+    // before the rower has finished the stroke, and the ghost is never more
+    // than a stroke behind the truth.
+    var GHOST_EASE_S = 0.5;
+    // What the ghost still has to make up on the last frames' corrections, in
+    // metres, and the frame it was looking at when it last looked.
+    var ghostCarryErr = 0;
+    var ghostPrevDistance = 0;
+    var ghostPrevRate = 0;
+    var ghostPrevPacketAt = -1;
+
+    // The gap in metres, as a place on the screen. True scale up to
+    // GHOST_LINEAR, then squeezed towards GHOST_MAX_OFFSET without ever
+    // reaching it.
+    function ghostOffsetFor(gapM) {
+      var x = Math.abs(gapM) * GHOST_UV_PER_M;
+      var room = GHOST_MAX_OFFSET - GHOST_LINEAR;
+      if (x > GHOST_LINEAR) x = GHOST_LINEAR + room * (1 - 1 / (1 + (x - GHOST_LINEAR) / room));
+      return gapM < 0 ? -x : x;
+    }
     // The dressing. The livery of the boat and the kit of the rower
     // come from costume.js, which reads them off the rower's history;
     // the theme is the grade of the hour. The scene only wears them.
@@ -312,13 +385,21 @@ var RowingAnimation = (function() {
     // of a cycle (149 degrees) at the median, against 2 degrees per image if it
     // moved with the frames. So between two frames the scene carries both on
     // itself - the clock by the time that has passed, the distance by the pace
-    // the last two frames showed - and takes the real values back at the next
+    // the last few frames showed - and takes the real values back at the next
     // frame. The carrying is capped: past a frame and a half with nothing new,
     // the rower has stopped, and the ghost stops waiting for them.
     var packetAt = 0;               // when the last frame arrived (the scene's clock, seconds)
-    var distanceRate = 0;           // metres a second, from the last two frames
+    var distanceRate = 0;           // metres a second, over the last few frames
     var havePacket = false;
     var EXTRAPOLATE_MAX_S = 1.5;
+    // The pace the distance is carried on with is taken over the last
+    // RATE_WINDOW frames, not the last two: the erg counts whole metres at
+    // uneven intervals, so one frame's increment says more about the count
+    // than about the rower. Measured on two real sessions, the mistake made
+    // at the next frame falls from 1.8 m to 1.0 m in the middle, and from
+    // 9.6 m to 4.2 m at the worst.
+    var RATE_WINDOW = 3;
+    var frameHistory = [];          // the last frames: { t: elapsed, d: distance }
 
     // How much faster the world runs at a full chain.
     var CHAIN_TIME_SCALE = 0.5;     // the day turns, the water moves
@@ -744,13 +825,52 @@ var RowingAnimation = (function() {
       // The session clock and the distance, carried on from the last frame by
       // the time that has passed since (see packetAt) - not the frame's own,
       // which would hold still for a second and then jump.
-      var since = havePacket ? clamp01((performance.now() / 1000 - packetAt) / EXTRAPOLATE_MAX_S) * EXTRAPOLATE_MAX_S : 0;
+      var now = performance.now() / 1000;
+      var since = havePacket ? clamp01((now - packetAt) / EXTRAPOLATE_MAX_S) * EXTRAPOLATE_MAX_S : 0;
       var elapsed = sessionElapsed + since;
-      var distance = currentDistance + distanceRate * since;
+      var carried = currentDistance + distanceRate * since;
+      // What the scene would have carried at this instant if no frame had come
+      // in since the last picture: the same distance, run on by the same pace.
+      // The difference with what it does carry is the jump a new frame makes -
+      // the erg counts whole metres at uneven intervals, so it is usually not
+      // nothing. The ghost absorbs it and lets it go over GHOST_EASE_S, instead
+      // of taking it in one picture.
+      var jump = 0;
+      if (ghostPrevPacketAt >= 0) {
+        var prevSince = clamp01((now - ghostPrevPacketAt) / EXTRAPOLATE_MAX_S) * EXTRAPOLATE_MAX_S;
+        jump = carried - (ghostPrevDistance + ghostPrevRate * prevSince);
+      }
+      if (!ghostOn) {
+        // It was not on the water: it appears where it is, and it sees the
+        // rower exactly as the rower is.
+        ghostCarryErr = 0;
+      } else {
+        var dtCarry = now - ghostShownAt;
+        if (dtCarry > 0) ghostCarryErr *= Math.exp(-dtCarry / GHOST_EASE_S);
+        ghostCarryErr -= jump;
+      }
+      ghostPrevDistance = currentDistance;
+      ghostPrevRate = distanceRate;
+      ghostPrevPacketAt = havePacket ? packetAt : -1;
+      var distance = carried + ghostCarryErr;
       var gap = Ghost.gapMetres(ghostProfile, elapsed, distance);
       if (Ghost.isVisible(ghostProfile, elapsed, gap, GHOST_MAX_GAP_M)) {
+        var target = ghostOffsetFor(gap);
+        if (!ghostOn) {
+          // It was not on the water: it appears where it is.
+          ghostShown = target;
+        } else {
+          // It slides towards where the gap says it is, as fast as a boat
+          // may: no picture ever moves it further than the speed allows.
+          var dtG = now - ghostShownAt;
+          var stepG = dtG > 0 ? Math.min(GHOST_MAX_SPEED * dtG, GHOST_MAX_STEP) : 0;
+          var diffG = target - ghostShown;
+          if (Math.abs(diffG) <= stepG) ghostShown = target;
+          else ghostShown += diffG > 0 ? stepG : -stepG;
+        }
+        ghostShownAt = now;
         ghostOn = 1;
-        ghostOffset = gap * GHOST_UV_PER_M;
+        ghostOffset = ghostShown;
         ghostPhase = Ghost.phaseAt(ghostProfile, elapsed);
       } else {
         ghostOn = 0;
@@ -802,13 +922,31 @@ var RowingAnimation = (function() {
             fishX += FISH_FLEE_RATE * dt;
             if (fishX > offscreenRightX()) fishDive = 0;
         } else if (fishOn) {
-            fishFade = 1;
+            var fishAspect = sceneAspect();
+            // Elle sort : sa place est decidee sur l'image qui la dessine,
+            // avec la taille que l'ecran a vraiment. Tant que le canvas
+            // n'a pas de taille, elle n'est pas dessinee du tout.
+            if (fishPending) {
+                if (hasCanvasSize()) {
+                    fishX = outOfSightX(fishAspect);
+                    fishDepth = FISH_RISE_DEPTH;
+                    fishPending = false;
+                }
+            } else if (lastAspect > 0 && Math.abs(fishAspect - lastAspect) > 1e-6) {
+                // L'ecran a change de forme (rotation, barre du navigateur) :
+                // une carpe qui attendait hors ecran y reste hors ecran.
+                if (fishX > stationFor(lastAspect)) {
+                    fishX = Math.max(fishX, outOfSightX(fishAspect));
+                }
+            }
+            lastAspect = fishAspect;
+            fishFade = fishPending ? 0 : 1;
             // The game layer says how far she is from the boat, and the
             // boat's speed against hers moves her: faster and she comes in,
             // slower and she pulls away, off the edge of the screen. You
             // watch the distance close.
             var hold = clamp01(fishHold);
-            var target = fishTargetFor(sceneAspect(), fishLead) +
+            var target = fishTargetFor(fishAspect, fishLead) +
                          Math.sin(sceneClock * 0.31) * 0.025 * (1.0 - hold);
             fishX = fishStep(fishX, target, dt);
             // It comes up from the depths when it surfaces.
@@ -1118,11 +1256,27 @@ var RowingAnimation = (function() {
             // A real frame carries both: this is what the scene carries on from.
             if (hasDistance && hasElapsed) {
                 var now = performance.now() / 1000;
-                if (havePacket && elapsedSeconds > sessionElapsed) {
-                    var rate = (distance - currentDistance) / (elapsedSeconds - sessionElapsed);
-                    distanceRate = (isFinite(rate) && rate > 0) ? Math.min(rate, 10) : 0;
-                } else if (!havePacket || elapsedSeconds < sessionElapsed) {
+                if (!havePacket || elapsedSeconds < sessionElapsed) {
                     distanceRate = 0;       // a first frame, or a new session: no pace yet
+                    frameHistory.length = 0;
+                    // A new session is a new race: the ghost comes back onto
+                    // the water where it is, it does not slide in from where
+                    // the last one left it.
+                    ghostOn = 0;
+                    ghostShownAt = 0;
+                }
+                // Every frame with a later clock is kept, the first one too:
+                // the pace is read over the last RATE_WINDOW frames.
+                if (frameHistory.length === 0 || elapsedSeconds > frameHistory[frameHistory.length - 1].t) {
+                    frameHistory.push({ t: elapsedSeconds, d: distance });
+                    while (frameHistory.length > RATE_WINDOW + 1) frameHistory.shift();
+                }
+                if (frameHistory.length >= 2) {
+                    var oldest = frameHistory[0];
+                    var newest = frameHistory[frameHistory.length - 1];
+                    var span = newest.t - oldest.t;
+                    var rate = span > 0 ? (newest.d - oldest.d) / span : 0;
+                    distanceRate = (isFinite(rate) && rate > 0) ? Math.min(rate, 10) : 0;
                 }
                 packetAt = now;
                 havePacket = true;
@@ -1155,6 +1309,10 @@ var RowingAnimation = (function() {
             ghostProfile = profile || null;
             ghostOn = 0;
             ghostOffset = 0;
+            ghostShown = 0;
+            ghostShownAt = 0;
+            ghostCarryErr = 0;
+            ghostPrevPacketAt = -1;
         },
         // The koi. The game layer says whether it is there and how
         // close it is to being landed; the scene swims it, and says
@@ -1178,9 +1336,10 @@ var RowingAnimation = (function() {
                     // in place; the existing swim-toward-target easing
                     // in the fishOn branch below carries her the rest
                     // of the way in.
-                    fishX = offscreenRightX();
-                    // It surfaces: it starts in the depths and comes up.
-                    fishDepth = FISH_RISE_DEPTH;
+                    // Sa place n'est pas decidee ici : elle est decidee
+                    // sur l'image qui la dessine, avec la taille que
+                    // l'ecran a vraiment a ce moment-la.
+                    fishPending = true;
                     fishDive = 0;
                 }
                 fishOn = 1;
@@ -1238,6 +1397,9 @@ var RowingAnimation = (function() {
             outOfSightX: outOfSightX,
             offscreenRightX: offscreenRightX,
             FISH_SWIM_SPEED: FISH_SWIM_SPEED,
+            FISH_MAX_STEP_S: FISH_MAX_STEP_S,
+            fishPending: function () { return fishPending; },
+            hasCanvasSize: hasCanvasSize,
             fishHold: function () { return fishHold; },
             fishLead: function () { return fishLead; },
             fishFade: function () { return fishFade; },
@@ -1251,6 +1413,7 @@ var RowingAnimation = (function() {
             // screen. Nothing in the real app calls this.
             forceFishGone: function () {
                 fishOn = 0; fishExit = 0; fishDive = 0; fishLandedSeen = false;
+                fishPending = false; lastAspect = 0;
             },
             FISH_STATION_X: FISH_STATION_X,
             // The scene's own geometry: the water's line, the boat's
