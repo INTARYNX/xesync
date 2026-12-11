@@ -1,0 +1,802 @@
+[
+ {
+  "id": "coach-milestone-step",
+  "file": "coaching.js",
+  "note": "le palier suivant avance de 100 m au lieu de 1000 m apres le premier kilometre",
+  "status": "caught",
+  "ran": 515,
+  "detail": "view/the-milestones-are-said-on-the-way - the second kilometre is announced too: got 0, wanted 1"
+ },
+ {
+  "id": "coach-sprint-total-distance",
+  "file": "coaching.js",
+  "note": "le sprint mesure la distance totale de la seance au lieu de celle du sprint",
+  "status": "caught",
+  "ran": 523,
+  "detail": "view/a-sprint-is-proposed-and-run - and it took thirty-five seconds: got 1, wanted 35 +/- 1"
+ },
+ {
+  "id": "view-banner-stuck",
+  "file": "coaching_view.js",
+  "note": "le bandeau du coach reste 40 s au lieu de 4 s",
+  "status": "caught",
+  "ran": 528,
+  "detail": "view/the-coaching-banner-hides-itself - it goes away after four seconds"
+ },
+ {
+  "id": "view-split-insufficient",
+  "file": "view.js",
+  "note": "une ligne sans assez de donnees affiche l'allure au lieu du message",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "hud-reset-ring",
+  "file": "run_view.js",
+  "note": "l'anneau reste plein au redemarrage d'une seance",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "modes-default-is-the-game",
+  "file": "game_modes.js",
+  "note": "the app starts in CARP QUEST instead of GUIDED: the score chip and the koi are already there before the rower has chosen anything",
+  "status": "caught",
+  "ran": 90,
+  "detail": "capture/the-start-the-pause-and-the-resume-are-recorded - it says how the rower was rowing: got \"run\", wanted \"coached\""
+ },
+ {
+  "id": "course-month-is-one-behind",
+  "file": "daily_course.js",
+  "note": "the day is written with the month before the right one: the third of November reads as the third of October",
+  "status": "caught",
+  "ran": 159,
+  "detail": "game/the-livery-follows-the-number-of-sessions - the same day is the same day: got \"2026-10-12\", wanted \"2026-11-12\""
+ },
+ {
+  "id": "ghost-gap-sign",
+  "file": "ghost.js",
+  "note": "the gap is counted the wrong way round, so a ghost that is ahead appears behind the rower",
+  "status": "caught",
+  "ran": 184,
+  "detail": "ghost/the-profile-is-built-from-what-the-samples-say - the ghost is ahead: got -4, wanted 4"
+ },
+ {
+  "id": "ghost-candidate-min-distance",
+  "file": "ghost.js",
+  "note": "a run shorter than 100 m is not a ghost, so a short best run gives no ghost at all",
+  "status": "caught",
+  "ran": 170,
+  "detail": "ghost/appears-when-a-past-run-is-worth-racing - the ghost of the best run is loaded"
+ },
+ {
+  "id": "ghost-rate-window",
+  "file": "rowing_display.js",
+  "note": "the pace the distance is carried on is read over thirty frames, so the distance the ghost is placed against lags behind the rower",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "api-save-timeout",
+  "file": "api.js",
+  "note": "the caller's own deadline is thrown away, so saving a workout and sending a capture give up after 10 s instead of 30 s",
+  "status": "caught",
+  "ran": 102,
+  "detail": "capture/a-request-that-never-answers-is-given-up-on - and nothing is said yet: got \"no answer in 10 s\", wanted null"
+ },
+ {
+  "id": "cap-connect-timeout",
+  "file": "capacitor/bridge.src.js",
+  "note": "connecting to the rower gives up after 0.8 s instead of 8 s, so it fails on a slow phone",
+  "status": "caught",
+  "ran": 52,
+  "detail": "ble/connect-is-given-eight-seconds - the app gives the phone eight seconds: got 800, wanted 8000"
+ },
+ {
+  "id": "ftms-multibyte-256",
+  "file": "ftms_integration.js",
+  "note": "the multi-byte fields of the FTMS frame are decoded with a 256 base instead of the hardware 255, so distance, strokes and calories read slightly wrong and drift further the longer the row goes",
+  "status": "caught",
+  "ran": 303,
+  "detail": "real/cap_20261127105802_ue5t/run - the app measured the metres the rower really rowed: got 311, wanted 310"
+ },
+ {
+  "id": "controller-autoconnect-guard",
+  "file": "controller.js",
+  "note": "the app still connects to the rower it remembers even after the user has tapped a different one in the list, so the wrong machine is used",
+  "status": "caught",
+  "ran": 43,
+  "detail": "ble/no-auto-connect-when-the-user-picked-another-rower - the remembered rower is not connected to behind the rower's back: got 3, wanted 2"
+ },
+ {
+  "id": "splits-split-size-offbyone",
+  "file": "splits.js",
+  "note": "a session of exactly 5000 m gets 1000 m rows instead of 500 m rows, so the split size changes right at the boundary",
+  "status": "caught",
+  "ran": 534,
+  "detail": "view/the-split-grows-with-the-session - and still at 5 km: got 1000, wanted 500"
+ },
+ {
+  "id": "site-viewer-image-alt",
+  "file": "site/site.js",
+  "note": "the enlarged screenshot has no description any more, so a screen reader says nothing at all when the picture opens",
+  "status": "caught",
+  "ran": 501,
+  "detail": "site/a-screenshot-opens-in-the-viewer - with its description: got \"\", wanted \"XEsync workout history with weekly, monthly and yearly totals and saved sessions\""
+ },
+ {
+  "id": "debug-fake-scan-no-name",
+  "file": "debug.js",
+  "note": "the rower of the debug build shows up in the list as a bare address with no name, so the list has nothing readable to tap",
+  "status": "caught",
+  "ran": 120,
+  "detail": "debug/the-debug-build-fakes-the-scan-and-the-connection - it is the debug rower: \"Debug Rower\" in \"DE:BU:G0:00:01DE:BU:G0:00:01\""
+ },
+ {
+  "id": "coach-approach-lost",
+  "file": "coaching.js",
+  "note": "le message \"plus que 100 m\" avant le palier ne sort jamais",
+  "status": "caught",
+  "ran": 515,
+  "detail": "view/the-milestones-are-said-on-the-way - the approach is said once: got 0, wanted 1"
+ },
+ {
+  "id": "coach-gap-inverted",
+  "file": "coaching.js",
+  "note": "les defis se suivent sans attendre au lieu de laisser 3 minutes",
+  "status": "caught-by-crash",
+  "ran": 520,
+  "detail": "view/a-cadence-challenge-is-proposed - one challenge is proposed: got 0, wanted 1"
+ },
+ {
+  "id": "view-cadence-counts-up",
+  "file": "coaching_view.js",
+  "note": "le decompte du defi cadence monte au lieu de descendre",
+  "status": "caught",
+  "ran": 529,
+  "detail": "view/the-challenge-indicator-follows-the-challenge - the target and the time left: got \"27+ spm · 3s\", wanted \"27+ spm · 27s\""
+ },
+ {
+  "id": "view-capture-colours",
+  "file": "view.js",
+  "note": "le temoin de capture est vert quand ca bloque et rouge quand tout va bien",
+  "status": "caught",
+  "ran": 78,
+  "detail": "capture/the-badge-says-what-the-capture-is-doing - and that all is well: got \"err\", wanted \"ok\""
+ },
+ {
+  "id": "hud-hold-clamp",
+  "file": "run_view.js",
+  "note": "la jauge n'est plus bornee en dessous: une valeur negative passe telle quelle",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "score-lift-measured-against-the-bar",
+  "file": "run_score.js",
+  "note": "the lift is measured against the bar instead of the norm, so the rower has to be two strokes a minute above his own pace before the chain starts at all",
+  "status": "caught",
+  "ran": 165,
+  "detail": "game/a-small-lift-keeps-the-flow-but-is-not-a-push - the rower was in flow for 0 s"
+ },
+ {
+  "id": "course-day-ten-writes-three-digits",
+  "file": "daily_course.js",
+  "note": "the tenth of the month is written with three digits, so the day of the tenth is not the day of the tenth",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "ghost-best-run-slowest",
+  "file": "ghost.js",
+  "note": "the best run is chosen as the slowest one, so the ghost on the water is the worst run the rower has done",
+  "status": "caught",
+  "ran": 171,
+  "detail": "ghost/the-fastest-run-is-the-one-to-race - the fast run is the one the app looks for: got \"workout_20231114231342_865a8b8ccdff\", wanted \"workout_20231114231403_6b35d22b46b3\""
+ },
+ {
+  "id": "ghost-uv-per-m",
+  "file": "rowing_display.js",
+  "note": "a metre is a hundredth of a unit instead of a tenth, so the ghost sits on the hull of the player",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "ghost-max-speed",
+  "file": "rowing_display.js",
+  "note": "the ghost may only travel a tenth of a unit a second, so it crawls and stays behind the gap",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "bridge-ftms-min-bytes",
+  "file": "bridge.js",
+  "note": "a short numeric string is accepted as a rower frame, so the session shows nonsense",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "cap-offline-token",
+  "file": "capacitor/bridge.src.js",
+  "note": "the offline guard is gone, so a network blip wipes the saved session and the app asks for the password again",
+  "status": "caught",
+  "ran": 18,
+  "detail": "auth/auto-login-network-error - the token is kept for when the network comes back"
+ },
+ {
+  "id": "ftms-rolling-pace-km",
+  "file": "ftms_integration.js",
+  "note": "the rolling pace is worked out per kilometre instead of per 500 m, so the pace on screen and the pace stored with every sample read twice as slow as the rower is going",
+  "status": "caught-by-crash",
+  "ran": 171,
+  "detail": "ghost/the-fastest-run-is-the-one-to-race - two slow runs: got 3, wanted 2"
+ },
+ {
+  "id": "controller-score-delete-inverted",
+  "file": "controller.js",
+  "note": "the score is thrown away when the game is on and kept when it is off, so the session card shows no score in the mode that is supposed to have one",
+  "status": "caught",
+  "ran": 169,
+  "detail": "game/the-summary-of-the-run - but the score is not in it: got 300, wanted undefined"
+ },
+ {
+  "id": "state-ready-screen-id",
+  "file": "state.js",
+  "note": "the screen that waits for the first stroke is never shown: the rowing screen takes its place and the card with the ways to row stays hidden",
+  "status": "caught",
+  "ran": 576,
+  "detail": "view/the-start-menu-waits-for-the-first-stroke - and the start menu is the screen that is shown"
+ },
+ {
+  "id": "site-viewer-modifier-click",
+  "file": "site/site.js",
+  "note": "a click with a key held (the command key on a Mac) opens the viewer instead of letting the browser open the full-size picture in a new tab",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "debug-sim-tick-interval",
+  "file": "debug_sim.js",
+  "note": "the debug rower sends its frame every second instead of every half second, so the numbers on the screen are twice as old and the session looks frozen in between",
+  "status": "caught",
+  "ran": 121,
+  "detail": "debug/the-debug-rower-sends-a-frame-every-half-second - six frames in three seconds: got 3, wanted 6"
+ },
+ {
+  "id": "coach-approach-text",
+  "file": "coaching.js",
+  "note": "le message annonce la distance deja faite au lieu de celle qui reste",
+  "status": "caught",
+  "ran": 515,
+  "detail": "view/the-milestones-are-said-on-the-way - and it says how far is left: got \"900 m to go before 1 km\", wanted \"100 m to go before 1 km\""
+ },
+ {
+  "id": "coach-trend-sign",
+  "file": "coaching.js",
+  "note": "la baisse de puissance est prise pour une hausse: les defis se coupent quand le rameur va mieux",
+  "status": "caught",
+  "ran": 580,
+  "detail": "view/a-rower-who-fades-is-not-asked-to-sprint - a rower whose power drops is not asked to sprint: got 1, wanted 0"
+ },
+ {
+  "id": "view-sprint-arrow",
+  "file": "coaching_view.js",
+  "note": "la fleche du sprint est a l'envers: en avance affiche la fleche du retard",
+  "status": "caught",
+  "ran": 529,
+  "detail": "view/the-challenge-indicator-follows-the-challenge - the distance covered, and the way: got \"80 / 350 m ↓\", wanted \"80 / 350 m ↑\""
+ },
+ {
+  "id": "view-escape-less-than",
+  "file": "view.js",
+  "note": "les noms de rameur contenant < ne sont plus echappes",
+  "status": "caught",
+  "ran": 562,
+  "detail": "view/a-scan-that-cannot-be-done-says-so - the message is escaped: \"&lt;b&gt;off&lt;/b&gt;\" in \"<div class=\\\"empty-msg\\\"><b&gt;off</b&gt;</div>\""
+ },
+ {
+  "id": "modes-selected-inverted",
+  "file": "game_modes_view.js",
+  "note": "la facon de ramer selectionnee est l'inverse de celle choisie",
+  "status": "caught",
+  "ran": 157,
+  "detail": "game/the-menu-offers-the-three-ways - the chosen one is marked: got \"true,false,true\", wanted \"false,true,false\""
+ },
+ {
+  "id": "score-excess-lost-its-divider",
+  "file": "run_score.js",
+  "note": "the excess factor is no longer divided by the push threshold: a metre in flow pays up to three and a half times instead of twice",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "course-hours-are-utc-hours",
+  "file": "daily_course.js",
+  "note": "the weather changes at the UTC hour instead of the hour on the rower own clock, so the sky is a few hours out for anyone not on UTC",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "ghost-spm-field-index",
+  "file": "ghost.js",
+  "note": "the seven field samples are read with the stroke count as the stroke rate, so the ghost rows on a cycle that speeds up on every sample",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "ghost-max-gap-m",
+  "file": "rowing_display.js",
+  "note": "the ghost is only drawn within 40 m instead of 400 m, so it vanishes almost at once",
+  "status": "caught",
+  "ran": 181,
+  "detail": "ghost/the-ghost-is-only-drawn-when-it-is-near - it left around 5 s"
+ },
+ {
+  "id": "scene-flow-rate",
+  "file": "rowing_display.js",
+  "note": "the water scrolls two and a half times too fast, so the scene reads as a blur",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "bridge-legacy-action",
+  "file": "bridge.js",
+  "note": "a raw frame from the AppInventor shell goes to no handler, so the session never starts",
+  "status": "caught",
+  "ran": 65,
+  "detail": "ble/the-appinventor-bridge-takes-a-raw-frame - the raw frame was read: got 0, wanted 1"
+ },
+ {
+  "id": "capture-record-timestamp",
+  "file": "capture.js",
+  "note": "a record carries the clock of the phone instead of the milliseconds since the capture opened, so a replay cannot line up",
+  "status": "caught",
+  "ran": 80,
+  "detail": "capture/the-capture-opens-at-the-launch - and it is the first thing the capture holds: got 1700000000000, wanted 0"
+ },
+ {
+  "id": "ftms-reset-offset-offbyone",
+  "file": "ftms_integration.js",
+  "note": "the erg counter reset is spotted with <= instead of <, so every frame where the distance did not move adds the counter once more and the distance runs away while the rower is not moving",
+  "status": "caught",
+  "ran": 54,
+  "detail": "ble/the-first-frame-after-the-subscribe-is-dropped - and the session starts at zero: the machine counter of that moment is the baseline: got 10, wanted 0"
+ },
+ {
+  "id": "controller-splits-duration-arg",
+  "file": "controller.js",
+  "note": "the splits table is built from the distance instead of the duration, so the rows come out with the wrong times and the wrong paces",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "state-reconnect-overlay-id",
+  "file": "state.js",
+  "note": "the RECONNECTING overlay never appears when the link to the rower drops, so the rower is not told that the app is trying to get the rower back",
+  "status": "caught",
+  "ran": 58,
+  "detail": "ble/an-unexpected-drop-opens-the-reconnecting-overlay - the overlay is on the screen"
+ },
+ {
+  "id": "site-reveal-class",
+  "file": "site/site.js",
+  "note": "the sections of the page never fade in: the script adds a class the stylesheet does not know, so the cards stay invisible",
+  "status": "caught",
+  "ran": 505,
+  "detail": "site/a-section-appears-when-it-enters-the-screen - it appears when it enters the screen"
+ },
+ {
+  "id": "debug-sim-spm-halved",
+  "file": "debug_sim.js",
+  "note": "the stroke rate is written in the frame without the factor two, so the app reads half of it: the cadence on screen is far too low",
+  "status": "caught",
+  "ran": 122,
+  "detail": "debug/the-debug-profile-warms-up-holds-and-cools-down - the first stroke is a warm-up: got 8, wanted 15.5"
+ },
+ {
+  "id": "coach-cadence-no-boost",
+  "file": "coaching.js",
+  "note": "le defi cadence ne demande aucune hausse de cadence",
+  "status": "caught",
+  "ran": 520,
+  "detail": "view/a-cadence-challenge-is-proposed - three strokes a minute more than the rower does: got 24, wanted 27"
+ },
+ {
+  "id": "coach-resume-silent",
+  "file": "coaching.js",
+  "note": "aucun message apres une pause",
+  "status": "caught-by-crash",
+  "ran": 526,
+  "detail": "view/the-resume-after-a-pause-is-said - the coach says something when the rower comes back"
+ },
+ {
+  "id": "view-cadence-colour",
+  "file": "coaching_view.js",
+  "note": "la couleur du defi cadence est a l'envers: hors cible affiche comme dans la cible",
+  "status": "caught",
+  "ran": 529,
+  "detail": "view/the-challenge-indicator-follows-the-challenge - and the rower is told he is in range"
+ },
+ {
+  "id": "view-koi-count",
+  "file": "view.js",
+  "note": "le resume dit \"1 carpe landed\" au lieu de \"carpe landed\"",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "modes-aria-pressed",
+  "file": "game_modes_view.js",
+  "note": "l'etat accessible du bouton dit l'inverse du choix",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "score-chain-heats-up-too-fast",
+  "file": "run_score.js",
+  "note": "the chain reaches its top in seconds instead of a minute: the seconds per tier are multiplied into the heat instead of divided by it",
+  "status": "caught-by-crash",
+  "ran": 149,
+  "detail": "game/the-koi-appears-and-is-caught - the chain was moving when she surfaced"
+ },
+ {
+  "id": "costume-livery-arrives-one-session-late",
+  "file": "costume.js",
+  "note": "the racing stripe comes on at the sixth session instead of the fifth: the livery is earned one session late",
+  "status": "caught",
+  "ran": 159,
+  "detail": "game/the-livery-follows-the-number-of-sessions - five sessions earn the racing stripe: got \"club\", wanted \"stripe\""
+ },
+ {
+  "id": "ghost-profile-phase-wrapped",
+  "file": "ghost.js",
+  "note": "the stroke phase is wrapped when it is stored, so the ghost stroke runs backwards once per cycle",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "ghost-max-offset",
+  "file": "rowing_display.js",
+  "note": "the ghost stops a quarter of a unit from the boat, so it freezes in place while the gap keeps growing",
+  "status": "caught",
+  "ran": 306,
+  "detail": "real/cap_20261127105802_ue5t/the-ghost-of-a-past-run-never-leaps - it never goes past the edge of the picture (0.87)"
+ },
+ {
+  "id": "api-list-not-array",
+  "file": "api.js",
+  "note": "a list call that is not a list comes back whole, so the list of past sessions is broken",
+  "status": "caught",
+  "ran": 195,
+  "detail": "network/a-list-call-that-is-not-a-list-is-empty - the app always gets a list"
+ },
+ {
+  "id": "bridge-double-encode",
+  "file": "bridge.js",
+  "note": "the messages the app sends are encoded twice, so the AppInventor shell understands nothing",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "capture-meta-every-chunk",
+  "file": "capture.js",
+  "note": "the meta (build, screen, clock zone) is written in every chunk instead of the first one only",
+  "status": "caught",
+  "ran": 81,
+  "detail": "capture/the-meta-tells-a-replay-what-it-has-to-reproduce - the other pieces carry no meta (alice/cap_20231114221320_mkor/1): got {\"appVersion\":\"2.06\",\"renderMode\":\"webgl\",\"apiBaseUrl\":\"https://xesync.intarynx.com/api\",\"userAgent\":\"xesync-sim\",\"screen\":{\"w\":904,\"h\":406,\"dpr\":1},\""
+ },
+ {
+  "id": "ftms-baseline-offset",
+  "file": "ftms_integration.js",
+  "note": "a new session starts from the distance the rower had already rowed on the erg instead of zero, so the distance counter is already ahead when the first stroke lands",
+  "status": "caught",
+  "ran": 54,
+  "detail": "ble/the-first-frame-after-the-subscribe-is-dropped - and the session starts at zero: the machine counter of that moment is the baseline: got 10, wanted 0"
+ },
+ {
+  "id": "controller-sprint-best-inverted",
+  "file": "controller.js",
+  "note": "the slowest sprint is kept as the personal best, so a rower never sees a new best time as a best and the recap tells them the opposite",
+  "status": "caught",
+  "ran": 531,
+  "detail": "view/the-sprint-best-is-remembered - and the best is kept, not the last one: got 40, wanted 35"
+ },
+ {
+  "id": "site-canvas-height",
+  "file": "site/site.js",
+  "note": "the canvas is too short for the logo: the word ROWING and the graphs under it are cut off, and the logo sits too high on the page",
+  "status": "caught",
+  "ran": 493,
+  "detail": "site/the-logo-draws-when-its-font-is-there - and as tall as the logo needs: got 220, wanted 320"
+ },
+ {
+  "id": "config-api-trailing-slash",
+  "file": "config.js",
+  "note": "the base address of the API ends in a slash, so every call goes to a doubled slash: the app cannot log in and cannot save a workout",
+  "status": "caught",
+  "ran": 1,
+  "detail": "auth/login-ok - the home screen follows a good login: got \"login\", wanted \"home\""
+ },
+ {
+  "id": "debug-sim-distance-bytes-swapped",
+  "file": "debug_sim.js",
+  "note": "the distance is written in the frame the wrong way round, so the app reads a distance in the thousands of metres instead of the metres really rowed",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "coach-cadence-too-easy",
+  "file": "coaching.js",
+  "note": "une seule seconde dans la cible suffit a gagner le defi",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "text-seconds-floor",
+  "file": "coaching_text.js",
+  "note": "les temps affiches perdent l'arrondi: 1:00 devient 0:59",
+  "status": "caught",
+  "ran": 593,
+  "detail": "view/the-texts-with-nothing-to-say - a time that rounds up to a minute is a minute: got \"0:59 · first time at this distance\", wanted \"1:00 · first time at this distance\""
+ },
+ {
+  "id": "view-disconnect-button",
+  "file": "view.js",
+  "note": "le bouton de deconnexion apparait quand le rameur n'est pas connecte",
+  "status": "caught",
+  "ran": 558,
+  "detail": "view/the-top-bar-buttons-follow-the-connection - the disconnect button is not: got \"\", wanted \"none\""
+ },
+ {
+  "id": "hud-ring-backwards",
+  "file": "run_view.js",
+  "note": "l'anneau de la carpe se vide quand le bateau se rapproche",
+  "status": "caught",
+  "ran": 154,
+  "detail": "game/the-hud-shows-the-score-and-the-ring - the ring fills as the measure goes on: got 65.54939054240177, wanted 97.81342744426749 +/- 0.01"
+ },
+ {
+  "id": "modes-has-loses-the-calm-mode",
+  "file": "game_modes.js",
+  "note": "the calm mode is no longer one of the three ways to row: tapping ZEN on the start menu does nothing, and the rower gets GUIDED instead",
+  "status": "caught",
+  "ran": 305,
+  "detail": "real/cap_20261127105802_ue5t/justRow - ZEN: the coach said nothing: got 1, wanted 0"
+ },
+ {
+  "id": "score-chain-bleeds-before-the-grace",
+  "file": "run_score.js",
+  "note": "the chain loses a tier the moment the rower eases off, and then stops bleeding altogether once the grace period is over",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "costume-land-falls-out-of-step",
+  "file": "costume.js",
+  "note": "the land changes one session later than the boat: at five sessions the boat wears the racing stripe but the hills are still the conifers",
+  "status": "caught",
+  "ran": 159,
+  "detail": "game/the-livery-follows-the-number-of-sessions - and it moves with the livery: got \"conifers\", wanted \"clearing\""
+ },
+ {
+  "id": "ghost-final-at-max",
+  "file": "ghost.js",
+  "note": "the race is settled at the end of the longer run, so the gap says the rower is behind when he is ahead",
+  "status": "caught",
+  "ran": 184,
+  "detail": "ghost/the-profile-is-built-from-what-the-samples-say - the rower is behind his own ghost: got -6, wanted -2"
+ },
+ {
+  "id": "ghost-offset-side",
+  "file": "rowing_display.js",
+  "note": "the sign of the ghost offset is inverted, so a ghost behind the rower is drawn ahead of him",
+  "status": "caught",
+  "ran": 393,
+  "detail": "scene/the-ghost-appears-where-the-gap-says - behind the player, who is ahead of it"
+ },
+ {
+  "id": "api-last-row",
+  "file": "api.js",
+  "note": "a call that answers with several rows takes the last one instead of the first, so the wrong session is shown",
+  "status": "caught",
+  "ran": 196,
+  "detail": "network/a-single-row-call-takes-the-first-row - the first row is the answer: got undefined, wanted \"first\""
+ },
+ {
+  "id": "cap-byte-offset",
+  "file": "capacitor/bridge.src.js",
+  "note": "the frame is read from the start of the shared buffer, so speed and heart rate are wrong",
+  "status": "caught",
+  "ran": 56,
+  "detail": "ble/a-frame-is-read-at-its-own-offset - the cadence is the one the frame carried: got 0, wanted 24"
+ },
+ {
+  "id": "capture-no-retry",
+  "file": "capture.js",
+  "note": "the retry is never armed, so a chunk that failed never goes out again and the recording stays on the phone",
+  "status": "caught-by-crash",
+  "ran": 101,
+  "detail": "capture/a-piece-that-cannot-go-out-stays-and-is-sent-again-unchanged - the piece is gone from the queue: got 1, wanted 0"
+ },
+ {
+  "id": "ftms-pause-never-resumes",
+  "file": "ftms_integration.js",
+  "note": "a paused session never comes back: the PAUSED dialog stays on screen and the session clock stays frozen even though the rower has started rowing again",
+  "status": "caught-by-crash",
+  "ran": 90,
+  "detail": "capture/the-start-the-pause-and-the-resume-are-recorded - and a new frame takes the rower back: got \"PAUSED\", wanted \"ACTIVE\""
+ },
+ {
+  "id": "splits-pace-per-km",
+  "file": "splits.js",
+  "note": "the pace of every row is worked out per kilometre in a table that reads per 500 m, so every pace in the splits table is twice as slow as the rower really was",
+  "status": "caught",
+  "ran": 532,
+  "detail": "view/a-short-session-is-one-row - and the pace for 500 m: got \"5:33.3\", wanted \"2:46.7\""
+ },
+ {
+  "id": "site-viewport-width-order",
+  "file": "site/site.js",
+  "note": "after the phone is turned back to portrait the canvas keeps the width of the landscape screen, so the logo is drawn off-centre and half off the screen",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "config-capture-always-on",
+  "file": "config.js",
+  "note": "the recording of the sessions is left on in a normal build: every row is captured and uploaded to the server without the user asking for it",
+  "status": "caught",
+  "ran": 77,
+  "detail": "capture/a-normal-build-records-nothing - but the capture is off: got true, wanted false"
+ },
+ {
+  "id": "coach-cadence-counts-ticks",
+  "file": "coaching.js",
+  "note": "le temps dans la cible compte les images au lieu des secondes",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "text-km-wrong",
+  "file": "coaching_text.js",
+  "note": "le palier de 1000 m est annonce comme 10 km",
+  "status": "caught",
+  "ran": 515,
+  "detail": "view/the-milestones-are-said-on-the-way - and the first kilometre comes before the second: got false, wanted true"
+ },
+ {
+  "id": "view-ghost-gap-words",
+  "file": "view.js",
+  "note": "l'ecart au fantome est annonce a l'envers: en avance devient en retard",
+  "status": "caught",
+  "ran": 183,
+  "detail": "ghost/the-race-is-settled-when-the-session-ends - the card says so: \"ahead of ghost\" in \"\\r\\n    WORKOUT SAVED\\r\\n    synced to your account\\r\\n    1200SCORE20 m behind ghost\\r\\n    \\r\\n      \\r\\n      SPLITS1 splitTIMEDI...\""
+ },
+ {
+  "id": "hud-away-sign",
+  "file": "run_view.js",
+  "note": "l'anneau se retourne quand le bateau gagne au lieu de quand la carpe s'eloigne",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "modes-game-follows-the-coach",
+  "file": "game_modes.js",
+  "note": "the game comes on in GUIDED and goes off in CARP QUEST: the score chip, the ghost, the livery and the koi are on the wrong mode",
+  "status": "caught",
+  "ran": 114,
+  "detail": "capture/the-number-of-sessions-the-rower-has-done-is-recorded - the number of sessions is recorded, both times it was looked up: got 0, wanted 2"
+ },
+ {
+  "id": "koi-swims-faster-than-the-rower",
+  "file": "run_score.js",
+  "note": "the koi swims a little faster than the rower instead of slower, so it pulls away and can never be caught",
+  "status": "caught",
+  "ran": 151,
+  "detail": "game/the-koi-slows-down-when-the-rower-is-tired - she swims just under what the rower holds (4.47 m/s)"
+ },
+ {
+  "id": "costume-sweep-when-nothing-changed",
+  "file": "costume.js",
+  "note": "the sweep of light along the hull runs on the sessions where the livery did not change, and not on the one where it did",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "ghost-visible-after-run",
+  "file": "ghost.js",
+  "note": "the ghost is hidden while its own run lasts and only shows on the water once that run is over",
+  "status": "caught",
+  "ran": 170,
+  "detail": "ghost/appears-when-a-past-run-is-worth-racing - and the scene draws it: got 0, wanted 1"
+ },
+ {
+  "id": "ghost-carry-decay",
+  "file": "rowing_display.js",
+  "note": "the carry error decays a hundredth of its rate, so the ghost never catches up with the true gap",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "api-content-type",
+  "file": "api.js",
+  "note": "the body is no longer sent as JSON, so the server refuses every call",
+  "status": "escaped",
+  "ran": 594,
+  "detail": ""
+ },
+ {
+  "id": "cap-first-frame-remembered",
+  "file": "capacitor/bridge.src.js",
+  "note": "the stale first reading is no longer remembered, so the rower replaying it starts a session by itself",
+  "status": "caught",
+  "ran": 55,
+  "detail": "ble/a-frame-identical-to-the-previous-one-is-dropped - only one frame reached the app: got 2, wanted 1"
+ },
+ {
+  "id": "capture-not-logged-in",
+  "file": "capture.js",
+  "note": "not being logged in is shown as the server being down, so the badge lies about the network",
+  "status": "caught",
+  "ran": 101,
+  "detail": "capture/a-piece-that-cannot-go-out-stays-and-is-sent-again-unchanged - the server is not there: got \"ok\", wanted \"down\""
+ },
+ {
+  "id": "controller-can-start-always",
+  "file": "controller.js",
+  "note": "the session starts on the first stroke even before the rower has chosen a way to row, so the run they get is a mode they never picked and the hint to stop rowing never appears",
+  "status": "caught",
+  "ran": 116,
+  "detail": "capture/the-rower-who-rows-too-early-is-recorded - the rower who rowed too early is recorded: got 0, wanted 1"
+ },
+ {
+  "id": "splits-cadence-swapped",
+  "file": "splits.js",
+  "note": "the cadence divides the wrong way round, so the strokes per minute in the splits table are not the rate the rower held",
+  "status": "caught",
+  "ran": 117,
+  "detail": "capture/a-call-that-fails-is-recorded - text of #post-workout reads \"\r\n    WORKOUT SAVED\r\n    stored offline, will sync on next l\""
+ },
+ {
+  "id": "site-viewer-zoom-label",
+  "file": "site/site.js",
+  "note": "the zoom button says the opposite of what it does: it offers to zoom in when the picture is already zoomed, and offers to fit it when it is not",
+  "status": "caught",
+  "ran": 502,
+  "detail": "site/the-viewer-zooms-and-closes - and the button offers to bring it back: got \"Zoom in\", wanted \"Fit image\""
+ },
+ {
+  "id": "debug-fake-connect-fails",
+  "file": "debug.js",
+  "note": "the debug build never connects to its imaginary rower: the fake connection always answers that it failed",
+  "status": "caught",
+  "ran": 120,
+  "detail": "debug/the-debug-build-fakes-the-scan-and-the-connection - the connection went through: got false, wanted true"
+ }
+]
