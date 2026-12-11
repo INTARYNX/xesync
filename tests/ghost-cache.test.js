@@ -53,7 +53,7 @@ async function boot({ username = 'bob', store = {}, list = async () => [], best 
     RunScore: {
       createRun() { return { score: 0, multiplier: 1, heat: 0, liftSpm: 0, events: [] }; },
       reset(s) { return s; }, tick() { return null; }, summarize() { return null; },
-      setDailyPar() {}, setFishEnabled() {}, setGhostResult() {}, setLivery() {}
+      setFishEnabled() {}, setGhostResult() {}, setLivery() {}
     },
     RunView: { mount() {}, render() {}, reset() {}, setVisible() {}, setFish() {} },
     DailyCourse: { forDate() { return null; } },

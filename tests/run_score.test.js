@@ -301,64 +301,6 @@ test('pushes respect a cooldown', () => {
   assert.ok(state.pushes >= 2);
 });
 
-// -- the course of the day -------------------------------------------------
-
-test('the chain reaching the day\'s par flags the event', () => {
-  const state = startRun(20);
-  RunScore.setDailyPar(state, { key: '2026-11-19', chainPar: 2, pushPar: 3 });
-
-  // A push that gets the chain to x2.
-  let flagged = null;
-  for (let i = 0; i < 30 && !flagged; i++) {
-    const evt = row(state, 1, 26, 3);
-    if (evt && evt.parReached) flagged = evt;
-  }
-  assert.ok(flagged, 'reaching the par should flag the event');
-  assert.equal(state.dailyParReached, true);
-});
-
-test('landing the pushes the day asks for flags the event too', () => {
-  const state = startRun(20);
-  RunScore.setDailyPar(state, { key: '2026-11-19', chainPar: 6, pushPar: 1 });
-
-  // The chain stays low: only the push can reach the par.
-  let flagged = null;
-  for (let i = 0; i < 60 && !flagged; i++) {
-    const evt = row(state, 1, 26, 3);
-    if (evt && evt.parReached) flagged = evt;
-  }
-  assert.ok(flagged, 'the push should have reached the par');
-  assert.equal(state.pushes >= 1, true);
-});
-
-test('without a par of the day, nothing is flagged', () => {
-  const state = startRun(20);
-  let flagged = false;
-  for (let i = 0; i < 60; i++) {
-    const evt = row(state, 1, 26, 3);
-    if (evt && evt.parReached) flagged = true;
-  }
-  assert.equal(flagged, false);
-});
-
-test('the summary carries the course of the day', () => {
-  const state = startRun(20);
-  RunScore.setDailyPar(state, { key: '2026-11-19', chainPar: 3, pushPar: 2 });
-  row(state, 20, 23, 3);
-  const s = RunScore.summarize(state);
-  assert.equal(s.dailyPar.key, '2026-11-19');
-  assert.equal(s.dailyPar.chainPar, 3);
-  assert.equal(s.dailyPar.pushPar, 2);
-  assert.equal(typeof s.dailyPar.reached, 'boolean');
-  assert.equal(s.dailyPar.reached, true, 'the chain reached x3 during that run');
-
-  // A run that never gets there says so, and says nothing else.
-  const other = startRun(20);
-  RunScore.setDailyPar(other, { key: '2026-11-19', chainPar: 6, pushPar: 3 });
-  row(other, 20, 23, 3);
-  assert.equal(RunScore.summarize(other).dailyPar.reached, false);
-});
-
 test('the summary carries the race against the ghost', () => {
   const state = startRun(20);
   row(state, 20, 23, 3);
@@ -548,14 +490,14 @@ test('she swims a little faster than the measured cruise: holding the pace does 
   row(state, 60, 24, 4);                              // holding his cruise
   assert.ok(state.fish.gap >= I.FISH_START_GAP_M - 0.5, `holding the pace does not close it (${state.fish.gap.toFixed(1)} m)`);
   const before = state.fish.gap;
-  row(state, 20, 24, 4.6);                            // a push
+  row(state, 20, 24, state.fish.speed * 1.15);         // a push: above her pace
   assert.ok(state.fish.gap < before - 5, `a push does (${before.toFixed(1)} m -> ${state.fish.gap.toFixed(1)} m)`);
 });
 
 test('the ring fills from far as the boat closes in, and runs the other way when the rower is slower than she is', () => {
   const closing = hardRun();
   row(closing, I.CRUISE_MIN_S, 24, 4);
-  row(closing, 30, 24, 4.8);
+  row(closing, 30, 24, closing.fish.speed * 1.15);
   assert.ok(RunScore.fishState(closing).ring > 0.4, `closing in: ${RunScore.fishState(closing).ring.toFixed(2)}`);
   const slow = hardRun();
   row(slow, I.CRUISE_MIN_S, 24, 4);
@@ -569,7 +511,13 @@ test('she never speeds up while the rower chases her, however he pushes', () => 
   const state = hardRun();
   row(state, I.CRUISE_MIN_S, 24, 4);
   const v0 = state.fish.speed;
-  row(state, 40, 24, 4.4);
+  // As long as she is on the water: he pushes as hard as he can, and she
+  // never speeds up with him. (She is caught a little further down the
+  // chase, so the test stops before that - it is about her pace, not the
+  // catch.)
+  for (let i = 0; i < 60 && state.fish.present && state.fish.gap > 5; i++) {
+    row(state, 1, 24, state.fish.speed * 1.15);
+  }
   assert.equal(state.fish.present, true, 'not caught yet');
   assert.ok(state.fish.speed <= v0 + 1e-9, `she swims at ${state.fish.speed.toFixed(3)}, she started at ${v0.toFixed(3)}`);
 });
@@ -666,6 +614,19 @@ test('the game says how many koi this session has landed, and that does not go b
   assert.equal(RunScore.fishState(RunScore.createRun()).count, 0, 'a new run starts at none');
 });
 
+test('the chase has a limit: a koi does not wait for ever', () => {
+  // A rower who holds his pace does not catch her - and she does not stay
+  // on the water for the whole session either. The chase has a limit, so
+  // a koi is never left there with nothing to do.
+  const state = cruising(4);
+  assert.equal(eventsOf(state, 'fish_appeared').length, 1);
+  row(state, I.FISH_CHASE_MAX_S + 5, 24, 4);
+  assert.equal(state.fish.present, false, 'she has gone');
+  assert.equal(eventsOf(state, 'fish_dived').length, 1, 'she dived');
+  // And the one that replaces her is an easy one, back at its place.
+  assert.equal(state.fish.mode, 'easy');
+});
+
 test('the ring has no jump where it changes direction', () => {
   // A rower who closes in a little and then eases off crosses the surfacing
   // distance: the ring must go through zero, not hop from one side to the other.
@@ -711,14 +672,14 @@ test('the game breathes: an easy koi is followed by a random one, a random one b
   row(state, I.CRUISE_MIN_S, 24, 4);
   assert.equal(state.fish.mode, 'easy');
   // Caught, and that one cost nothing: the next is drawn at random.
-  rowUntil(state, 4.6, s => s.fish.landed, 120);
+  rowUntil(state, state.fish.speed * 1.15, s => s.fish.landed, 120);
   rowUntil(state, 4, s => s.fish.present, I.FISH_PAUSE_S + 2);
   assert.equal(state.fish.mode, 'random', 'after an easy one, the game tightens again');
   assert.equal(state.fish.gap, I.FISH_START_GAP_M, 'and it comes from far away');
   assert.ok(state.fish.push >= I.FISH_EASY_PUSH - 1e-9 && state.fish.push <= I.FISH_FIRST_PUSH + 1e-9,
     `she swims between ${(I.FISH_EASY_PUSH * 100).toFixed(0)} % and ${(I.FISH_FIRST_PUSH * 100).toFixed(0)} % faster than the cruise (${(state.fish.push * 100).toFixed(1)} %)`);
   // Caught again: the rower has emptied himself, so the next is a breather.
-  rowUntil(state, 5.4, s => s.fish.landed, 200);
+  rowUntil(state, state.fish.speed * 1.15, s => s.fish.landed, 200);
   rowUntil(state, 4, s => s.fish.present, I.FISH_PAUSE_S + 2);
   assert.equal(state.fish.mode, 'easy', 'after a hard one, a breather');
   assert.equal(state.fish.gap, I.FISH_EASY_GAP_M, 'nearer in, so the chase is shorter');
@@ -728,12 +689,12 @@ test('the game breathes: an easy koi is followed by a random one, a random one b
 test('the random one is harder than the breather, and the breather is taken with a small push', () => {
   const state = RunScore.createRun();
   row(state, I.CRUISE_MIN_S, 24, 4);                   // the easy one
-  rowUntil(state, 4.6, s => s.fish.landed, 120);
+  rowUntil(state, state.fish.speed * 1.15, s => s.fish.landed, 120);
   rowUntil(state, 4, s => s.fish.present, I.FISH_PAUSE_S + 2);
   assert.equal(state.fish.mode, 'random');
   assert.ok(state.fish.push > I.FISH_EASY_PUSH, `she swims ${(state.fish.push * 100).toFixed(1)} % faster than the cruise`);
   // And the breather that follows is taken with a small push.
-  rowUntil(state, 5.4, s => s.fish.landed, 200);
+  rowUntil(state, state.fish.speed * 1.15, s => s.fish.landed, 200);
   rowUntil(state, 4, s => s.fish.present, I.FISH_PAUSE_S + 2);
   assert.equal(state.fish.mode, 'easy');
   assert.ok(state.fish.push <= I.FISH_EASY_PUSH + 1e-9, 'she swims barely faster than the cruise');
@@ -833,7 +794,7 @@ test('the koi follows the rower\'s cruise slowly: a first measure that was a lit
   assert.ok(RunScore.fishState(state).lead > 1, 'a little further off than it surfaced');
 });
 
-test('she keeps half of her margin while the rower chases her: the difference between them is the game', () => {
+test('she keeps a part of her margin while the rower chases her: the difference between them is the game', () => {
   // A long way ahead, so she is not lost while the test runs: what it is
   // about is the margin.
   const state = hardRun({ fishStartGapM: 400, fishEasyGapM: 400 });
@@ -841,7 +802,7 @@ test('she keeps half of her margin while the rower chases her: the difference be
   const surfaced = state.fish.speed;
   assert.ok(Math.abs(surfaced - 4 * (1 + I.FISH_FIRST_PUSH)) < 0.01, `she surfaces at ${surfaced.toFixed(3)}`);
   // The rower holds his cruise: she comes down towards him, but she does not
-  // become him. She keeps half of her margin, for ever.
+  // become him. She keeps KOI_EASE_FLOOR of her margin, for ever.
   row(state, 300, 24, 4);
   const floor = 4 * (1 + I.FISH_FIRST_PUSH * I.KOI_EASE_FLOOR);
   assert.ok(state.fish.speed >= floor - 1e-9, `she swims at ${state.fish.speed.toFixed(3)}, the floor is ${floor.toFixed(3)}`);
@@ -880,10 +841,15 @@ test('the distance to the koi neither twitches nor drifts with the packets\' tim
   const state = RunScore.createRun();
   const j = jitter(5);
   let d = 0, lastT = 0, previous = null, koi = null, worst = 0, seen = 0;
+  let dives = 0;
+  const diveSpeeds = [];
   for (let k = 1; k <= 400; k++) {
     d += 4;
     lastT = Math.max(lastT + 0.2, k + j());
     RunScore.tick(state, { activeSeconds: lastT, distance: Math.floor(d), strokes: k / 2, spm: 24, watts: 150 });
+    // A dive that has just happened: the speed she was swimming at.
+    const dived = eventsOf(state, 'fish_dived').length;
+    if (dived > dives) { dives = dived; diveSpeeds.push(state.fish.speed); }
     if (!state.fish.present) { previous = null; continue; }
     if (koi !== state.fish.chaseT) { koi = state.fish.chaseT; previous = null; }
     if (previous !== null) worst = Math.max(worst, Math.abs(state.fish.gap - previous));
@@ -898,7 +864,13 @@ test('the distance to the koi neither twitches nor drifts with the packets\' tim
   // tens of metres.
   assert.ok(worst < 1.5, `it never moves more than ${worst.toFixed(2)} m between two packets`);
   assert.equal(state.fish.count, 0, 'a steady rower does not land it by luck');
-  assert.equal(eventsOf(state, 'fish_dived').length, 0, 'nor lose it');
+  // He does lose her, but by her margin and not by the noise: she swims ten
+  // per cent faster than the boat, and it is that difference that takes
+  // her away. A jitter of half a metre would not.
+  assert.ok(diveSpeeds.length >= 1, 'a steady rower lets her go: she swims away');
+  for (const s of diveSpeeds) {
+    assert.ok(s > 4.05, `she swims at ${s.toFixed(3)}, the boat at 4.000`);
+  }
 });
 
 // -- the rower stops -----------------------------------------------------------
@@ -926,7 +898,9 @@ test('a koi swims away when the rower stops, without waiting for a packet', () =
     if (!state.fish.present) far = i * 0.5;
   }
   assert.ok(far !== null, 'she swam away');
-  assert.ok(far <= 4, `in ${far} s: 8 m more at 4 m/s is 2 s`);
+  // She is lost at three times and a half the distance she started at: from
+  // 8 m ahead that is 20 m more, at 4 m/s, so 5 s.
+  assert.ok(far <= 6, `in ${far} s: 20 m more at 4 m/s is 5 s`);
   assert.equal(state.fish.present, false, 'and she is lost');
   assert.equal(eventsOf(state, 'fish_dived').length, 1);
   assert.equal(state.fish.landed, false, 'it was not landed: the boat did not move');

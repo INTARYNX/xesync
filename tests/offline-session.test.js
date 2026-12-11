@@ -76,10 +76,10 @@ async function boot() {
     RunScore: {
       createRun() { return { score: 0, multiplier: 1, heat: 0, liftSpm: 0, events: [] }; },
       reset(s) { return s; }, tick() { return null; }, summarize() { return null; },
-      setDailyPar() {}, setLivery() {}
+      setLivery() {}
     },
     RunView: { mount() {}, render() {}, reset() {}, setVisible() {}, setFish() {} },
-    DailyCourse: { forDate() { return null; }, parFraction() { return null; } },
+    DailyCourse: { forDate() { return null; } },
     XESYNC_CONFIG: { apexHomeUrl: 'https://example.test/' }
   };
 

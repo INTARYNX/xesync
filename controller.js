@@ -946,7 +946,7 @@ function saveGameMode() {
 // What is on, right now.
 function gameFeatures() {
   if (typeof GameModes === 'undefined') {
-    return { coaching: true, score: true, daily: true, ghost: true, dressing: true, koi: true };
+    return { coaching: true, score: true, ghost: true, dressing: true, koi: true };
   }
   return GameModes.features(gameMode);
 }
@@ -970,16 +970,12 @@ function renderGameModes() {
 }
 
 // What the mode does, right now. The game comes as a whole: the chip,
-// the day's par, the ghost, the dressing and the koi all follow it.
+// the ghost, the dressing and the koi all follow it.
 function applyGameModes() {
   var m = gameFeatures();
 
   // The chip: the score, the chain ring and the lift bar.
   RunView.setVisible(m.score);
-
-  // The day's par. The sky still follows the day - that is the scene's
-  // weather, not the game's business.
-  RunScore.setDailyPar(runState, m.daily ? dailyCourse : null);
 
   // The koi: it only swims when the game is on.
   RunScore.setFishEnabled(runState, m.koi);
@@ -1056,9 +1052,8 @@ window.onFtmsSessionStart = function () {
   // And with no koi: a new session is a new run, and the water forgets.
   if (typeof setFish === 'function') setFish({ present: false, hold: 0, landed: false });
 
-  // The course of the day. Two marks in the HUD - a notch on the ring
-  // and the push dots - and a sky that is the same for everyone rowing
-  // at this hour. No words, no setup, nothing to configure.
+  // The conditions of the day: a sky that is the same for everyone
+  // rowing at this hour. No words, no setup, nothing to configure.
   dailyCourse = (typeof DailyCourse !== 'undefined')
     ? DailyCourse.forDate(new Date())
     : null;
@@ -1146,12 +1141,6 @@ window.onFtmsTick = function (snapshot) {
   if (runEvt && runEvt.type === 'chain_up' && typeof pulseChain === 'function') {
     pulseChain();
   }
-  // Reaching the day's par gets the same visual beat: a short swell of
-  // the boat. Nothing is said, nothing is awarded - the mark on the
-  // ring is enough.
-  if (runEvt && runEvt.parReached && typeof pulseChain === 'function') {
-    pulseChain();
-  }
 };
 window.onBeforeSave = function (payload) {
   var session = window.FtmsInternals.getSession();
@@ -1173,8 +1162,8 @@ window.onBeforeSave = function (payload) {
   //
   // Off means off: with the score switched off, the number is not
   // saved at all - the server reads it from here, so the session card
-  // shows no score. The par and the koi keep their own marks: they are
-  // their own features, and they live in the same summary.
+  // shows no score. The koi keeps its own mark: it is its own feature,
+  // and it lives in the same summary.
   var runSummary = RunScore.summarize(runState);
   if (!gameFeatures().score) delete runSummary.score;
   payload.runScore = runSummary;

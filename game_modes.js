@@ -109,15 +109,14 @@ var GameModes = (function () {
     return null;
   }
 
-  // What is on, right now. The game comes as a whole: score, day's par,
-  // ghost, dressing and koi. There is no half a game.
+  // What is on, right now. The game comes as a whole: score, ghost,
+  // dressing and koi. There is no half a game.
   function features(key) {
     var m = find(key) || find(DEFAULT);
     var game = !!m.game;
     return {
       coaching: !!m.coaching,
       score: game,
-      daily: game,
       ghost: game,
       dressing: game,
       koi: game

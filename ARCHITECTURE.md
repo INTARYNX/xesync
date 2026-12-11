@@ -126,26 +126,26 @@ Nothing here is configurable, and nothing here says anything: the livery
 changes when the history crosses a threshold, and the only announcement
 is a sweep of light along the hull (`u_livery`, 2.2 s on the real clock).
 
-## The course of the day
+## The conditions of the day
 
 `daily_course.js` is a third pure module, next to `run_score.js` and
-`run_view.js`. It takes a date and returns the day: the conditions (the
-weather index the shader reads as `u_day`) and the par (the chain
-multiplier and the number of pushes the day asks for).
+`run_view.js`. It takes a date and returns the day: the conditions - the
+weather index the shader reads as `u_day`.
 
-```
-date ─▶ daily_course.js ─▶ { dayIndex, chainPar, pushPar }
-                │                    │
-                │                    ├─▶ RunScore.setDailyPar()  (the rule)
-                │                    └─▶ RunView.setDailyCourse() (the mark)
+`
+date ▶ daily_course.js ▶ { dayIndex }
+                │
                 └─▶ setSceneDay() → u_day (the sky)
+`
 ```
 
-The hash is FNV-1a over `YYYY-MM-DD`, so the course of a day is the same
-on every device without a server: that is what makes it a shared
-challenge rather than a personal one. The par is a mark, never a
-condition - the rules that decide it live in `run_score.js`, which
-reports it as `event.parReached` and archives it in the run summary.
+The hash is FNV-1a over `YYYY-MM-DD` and the hour, so the sky of an hour
+is the same on every device, without a server.
+
+The day asks for nothing. There used to be a par - a chain multiplier and
+a number of pushes to land - and the rules that decided it lived in
+`run_score.js`. That was abandoned: the game does not hand out a
+challenge of the day.
 
 ### The ghost of your best run
 

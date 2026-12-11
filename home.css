@@ -391,17 +391,8 @@ body.rowing-dashboard {
   letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
 }
-/* The course of that day was met: a small gold mark on the card. The
-   only colour in the history that is not a number. */
-.card-par {
-  display: inline;
-  color: #ffd76a;
-  margin-left: 8px;
-}
-
 /* Icons in a card header sit on the date's baseline (see .summary-koi): the
    middle of the icon on the middle of the digits, 0.35em above it. */
-.card-par svg,
 .card-koi svg {
   display: inline-block;
   width: 1.15em;

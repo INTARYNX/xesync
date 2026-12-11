@@ -142,22 +142,14 @@
         return k.koi_landed === true ? 1 : 0;
       }
 
-      function renderCard(w, runScore, dailyPar, koiCount) {
+      function renderCard(w, runScore, koiCount) {
         // The score, when the session had one. Old workouts have none and
         // simply do not show it.
         var score = (runScore === null || runScore === undefined)
           ? ''
           : '<div class="card-score">' + escHtml(runScore) + ' <span>SCORE</span></div>';
-        // The course of that day, when it was met: a small gold mark, and
-        // the only trace the daily ritual leaves in the history.
-        var par = dailyPar === true
-          ? '<div class="card-par" title="the course of that day was met">'
-            + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"'
-            + ' stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/>'
-            + '<path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg></div>'
-          : '';
-        // The koi, when any was landed: a small mark, the way the course
-        // of the day leaves one - and how many, when it was more than one.
+        // The koi, when any was landed: a small mark - and how many,
+        // when it was more than one.
         var koi = koiCount > 0
           ? '<div class="card-koi" title="' + (koiCount === 1 ? 'a koi was landed' : koiCount + ' koi were landed') + '">'
             + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"'
@@ -168,7 +160,7 @@
             + '</div>'
           : '';
         return '<div class="rowing-card" onclick="openWorkout(\'' + escHtml(w.workout_id) + '\')">'
-          + '<div class="card-header">' + escHtml(fmtDate(w.workout_date)) + par + koi + score + '</div>'
+          + '<div class="card-header">' + escHtml(fmtDate(w.workout_date)) + koi + score + '</div>'
           + '<div class="card-stats">'
           + stat('Distance',   (w.distance_m || 0) + 'm')
           + stat('Elapsed',    fmtDuration(w.duration_sec))
@@ -626,28 +618,20 @@
           // precondition for the history.
           return post('/rpc/list_workout_scores', { token: hToken })
             .then(function (scores) {
-              // The course of the day is a third optional call, for the
-              // same reason: a workout saved before the course of the day
-              // existed simply has none.
-              return post('/rpc/list_workout_daily_pars', { token: hToken })
-                .then(function (pars) {
-                  // The koi is a fourth: a workout saved before the koi
-                  // existed simply has none. A failed call is null, not
-                  // an empty list: "no koi caught" is an answer, "we could
-                  // not ask" is not, and the two must not look alike.
-                  return post('/rpc/list_workout_kois', { token: hToken })
-                    .then(function (kois) {
-                      return { rows: rows, scores: scores, pars: pars, kois: kois };
-                    })
-                    .catch(function () {
-                      return { rows: rows, scores: scores, pars: pars, kois: null };
-                    });
+              // The koi is a second optional call, for the same reason: a
+              // workout saved before the koi existed simply has none. A
+              // failed call is null, not an empty list: "no koi caught" is
+              // an answer, "we could not ask" is not, and the two must not
+              // look alike.
+              return post('/rpc/list_workout_kois', { token: hToken })
+                .then(function (kois) {
+                  return { rows: rows, scores: scores, kois: kois };
                 })
                 .catch(function () {
-                  return { rows: rows, scores: scores, pars: [], kois: null };
+                  return { rows: rows, scores: scores, kois: null };
                 });
             })
-            .catch(function () { return { rows: rows, scores: [], pars: [], kois: null }; });
+            .catch(function () { return { rows: rows, scores: [], kois: null }; });
         })
         .then(function (both) {
           if (!both) return;
@@ -658,10 +642,8 @@
           renderSummary(both.rows, Array.isArray(both.kois) ? byKoi : null);
           var byId = {};
           (both.scores || []).forEach(function (s) { byId[s.workout_id] = s.run_score; });
-          var byPar = {};
-          (both.pars || []).forEach(function (p) { byPar[p.workout_id] = p.daily_par_reached; });
           dashEl.innerHTML = both.rows.map(function (r) {
-            return renderCard(r, byId[r.workout_id], byPar[r.workout_id], byKoi[r.workout_id]);
+            return renderCard(r, byId[r.workout_id], byKoi[r.workout_id]);
           }).join('');
         })
         .catch(function (err) {

@@ -185,11 +185,32 @@ var RunScore = (function () {
   // not the speed of the last stroke.
   var FISH_NAME = 'koi';
   var FISH_GAP_M = 8;             // her station: where she comes into the screen
-  var FISH_START_GAP_M = 30;      // how far ahead a koi starts, out of the screen
-  var FISH_EASY_GAP_M = 18;       // the easy one starts nearer: a shorter chase
-  var FISH_FIRST_PUSH = 0.05;     // the hardest: how much faster she swims than the cruise
-  var FISH_EASY_PUSH = 0.01;      // the breather: barely faster than the cruise
-  var FISH_ESCAPE_RATIO = 2;      // the farthest she gets, in times her starting distance: past that she is lost
+  var FISH_START_GAP_M = 20;      // how far ahead a koi starts, out of the screen
+  var FISH_EASY_GAP_M = 12;       // the easy one starts nearer: a shorter chase
+  // How much faster she swims than the rower's cruise. This is the bar he
+  // has to clear, so it has to sit ABOVE the noise: the machine's own
+  // jitter on the measured cruise is around 1 %, and a warm-up leaves him
+  // another 8 % above it. At 1 % the koi was caught by the rower's wobble
+  // and by his warm-up - never by his effort - and a rower who held his
+  // pace could leave her on the water for the whole session with nothing
+  // ever happening to her.
+  //
+  // Measured on the simulator and on a synthetic rower (dev/sim_session.js):
+  // at 6 % a steady rower lands nothing at all in fifteen minutes - she is
+  // never caught by chance - and a push of ten to twelve per cent, which
+  // is what the chain already pays for, lands her in twenty-five to
+  // seventy-five seconds. The chase has to be an effort, and it has to be
+  // possible.
+  var FISH_FIRST_PUSH = 0.10;     // the hardest: a real push
+  var FISH_EASY_PUSH = 0.06;      // the breather: the push threshold itself
+  // The farthest she gets, in times her starting distance: past that she
+  // is lost. Far enough that it is the margin - and not the rower falling
+  // behind - that decides when a chase ends.
+  var FISH_ESCAPE_RATIO = 3.5;
+  // The chase has a time limit. A koi that is neither caught nor lost is a
+  // koi that is not in the game, and she must never be left on the water
+  // for a whole session with nothing to do.
+  var FISH_CHASE_MAX_S = 300;
   var FISH_PAUSE_S = 10;          // the breather between a koi and the next
   var FISH_BONUS = 2000;          // what landing it is worth, times the chain
   // The cruising speed: the average over this many seconds, once there are
@@ -205,13 +226,13 @@ var RunScore = (function () {
   // this time constant: slow enough to be no jolt, fast enough that a rower who
   // really has slowed is not chasing a koi he cannot catch for ever.
   //
-  // She stops half way: she keeps KOI_EASE_FLOOR of the margin she had over his
-  // cruise, and the margin is always measured against the cruise as it is now, so
-  // it follows him up and down. The difference between them is the game and it has
-  // to be there while he chases her - but it is a margin, not a wall: a rower who
-  // eases off is not run down.
+  // She stops short of him: she keeps KOI_EASE_FLOOR of the margin she had over
+  // his cruise, and the margin is always measured against the cruise as it is
+  // now, so it follows him up and down. The difference between them is the game
+  // and it has to be there while he chases her - but it is a margin, not a wall:
+  // a rower who eases off is not run down.
   var KOI_EASE_S = 90;
-  var KOI_EASE_FLOOR = 0.5;
+  var KOI_EASE_FLOOR = 0.4;
   // The distance to the koi is smoothed over this many seconds: the
   // packets arrive with jitter, and a jittering distance is a koi that
   // twitches.
@@ -306,11 +327,6 @@ var RunScore = (function () {
       barSpm: null,
       refSpm: null,
       liftSpm: 0,
-
-      // The course of the day (see daily_course.js). Null when the day
-      // has no par to chase; the rules below simply never fire.
-      dailyPar: null,
-      dailyParReached: false,
 
       // The result of the race against the ghost of the best run, once
       // the session is over.
@@ -418,9 +434,6 @@ var RunScore = (function () {
     };
   }
 
-  // The course of the day. The rules for reaching it live here, with
-  // the rest of the rules - the view only draws the mark and the
-  // controller only orchestrates.
   // The race against the ghost, settled. The controller computes it
   // from the session's samples; the scoring layer only carries it.
   function setGhostResult(state, result) {
@@ -434,12 +447,6 @@ var RunScore = (function () {
   function setLivery(state, livery) {
     state.livery = livery || null;
     state.liveryChanged = !!(livery && livery.changed);
-  }
-
-  function setDailyPar(state, par) {
-    state.dailyPar = par || null;
-    state.dailyParReached = false;
-    return state;
   }
 
   // Whether the koi is part of the run. Off means off: the push calls
@@ -581,6 +588,16 @@ var RunScore = (function () {
     // one on top of it.
     var farM = f.startGap * FISH_ESCAPE_RATIO;
     if (raw >= farM) {
+      f.present = false;
+      f.landed = false;
+      f.gap = farM;
+      f.nextMode = 'easy';
+      f.pauseS = FISH_PAUSE_S;
+      return { type: 'fish_dived', t: t, name: f.name };
+    }
+    // The chase has a limit: she does not wait for ever. A koi that is neither
+    // caught nor lost is not in the game.
+    if (t - f.chaseT >= FISH_CHASE_MAX_S) {
       f.present = false;
       f.landed = false;
       f.gap = farM;
@@ -800,15 +817,6 @@ var RunScore = (function () {
         event = push(state, {
           type: 'chain_up', t: t, multiplier: state.multiplier, bonus: bonus
         });
-        // The day's par is reached when the chain gets there. It is a
-        // mark, not a reward: nothing is added to the score, nothing is
-        // said. The only thing that happens is the visual beat - the
-        // event carries the flag, it does not replace the tier event.
-        if (state.dailyPar && !state.dailyParReached &&
-            state.multiplier >= state.dailyPar.chainPar) {
-          state.dailyParReached = true;
-          event.parReached = state.dailyPar.chainPar;
-        }
       }
 
       // A push: a sustained excursion above the bar. It pays, and it is
@@ -828,13 +836,6 @@ var RunScore = (function () {
             type: 'push', t: t, rate: rate, barSpm: bar,
             multiplier: state.multiplier, bonus: pushBonus
           });
-          // The day's par can also be reached by landing the pushes it
-          // asks for. Same thing: a mark, a visual beat, no words.
-          if (state.dailyPar && !state.dailyParReached &&
-              state.pushes >= state.dailyPar.pushPar) {
-            state.dailyParReached = true;
-            event.parReached = state.dailyPar.pushPar;
-          }
         }
       } else {
         state.pushSeconds = 0;
@@ -913,12 +914,6 @@ var RunScore = (function () {
         name: state.livery.name,
         changed: !!state.liveryChanged
       } : null,
-      dailyPar: state.dailyPar ? {
-        key: state.dailyPar.key,
-        chainPar: state.dailyPar.chainPar,
-        pushPar: state.dailyPar.pushPar,
-        reached: !!state.dailyParReached
-      } : null,
       // The koi landed, if any. A koi that was let go is not in the
       // summary at all: the game never says what was missed.
       fish: state.fish.count > 0 ? {
@@ -946,7 +941,6 @@ var RunScore = (function () {
     summarize: summarize,
     chainLevel: chainLevel,
     fishState: fishState,
-    setDailyPar: setDailyPar,
     setLivery: setLivery,
     setGhostResult: setGhostResult,
     setFishEnabled: setFishEnabled,
@@ -975,6 +969,7 @@ var RunScore = (function () {
       KOI_EASE_S: KOI_EASE_S,
       KOI_EASE_FLOOR: KOI_EASE_FLOOR,
       FISH_ESCAPE_RATIO: FISH_ESCAPE_RATIO,
+      FISH_CHASE_MAX_S: FISH_CHASE_MAX_S,
       FISH_PAUSE_S: FISH_PAUSE_S,
       FISH_EASY_GAP_M: FISH_EASY_GAP_M,
       FISH_EASY_PUSH: FISH_EASY_PUSH,

@@ -95,7 +95,8 @@ test.describe('the three ways to row', () => {
     await startSimulatedSession(page);
     expect(await page.locator('#run-hud').evaluate((e) => getComputedStyle(e).display)).toBe('none');
     expect(await page.evaluate(() => window.runState.fishEnabled)).toBe(false);
-    expect(await page.evaluate(() => window.runState.dailyPar)).toBe(null);
+    // The day asks for nothing: there is no par any more.
+    expect(await page.evaluate(() => window.runState.dailyPar)).toBe(undefined);
   });
 
   test('carp quest is the game, and says nothing', async ({ page }) => {
@@ -110,12 +111,12 @@ test.describe('the three ways to row', () => {
     // The coaching is off...
     expect(await page.evaluate(() => Coaching.getMode())).toBe('justRow');
 
-    // ...but the game is on: the chip is there, the koi can come, the
-    // day's par is there.
+    // ...but the game is on: the chip is there, the koi can come. The
+    // day asks for nothing, though: there is no par any more.
     await startSimulatedSession(page);
     expect(await page.locator('#run-hud').evaluate((e) => getComputedStyle(e).display)).not.toBe('none');
     expect(await page.evaluate(() => window.runState.fishEnabled)).toBe(true);
-    expect(await page.evaluate(() => !!window.runState.dailyPar)).toBe(true);
+    expect(await page.evaluate(() => window.runState.dailyPar)).toBe(undefined);
   });
 
   test('guided is the coaching, and the game is off', async ({ page }) => {
@@ -131,10 +132,11 @@ test.describe('the three ways to row', () => {
     await startSimulatedSession(page);
     // The coaching talks...
     expect(await page.evaluate(() => Coaching.getMode())).toBe('coaching');
-    // ...and the game is off: no chip, no koi, no day's par.
+    // ...and the game is off: no chip, no koi.
     expect(await page.locator('#run-hud').evaluate((e) => getComputedStyle(e).display)).toBe('none');
     expect(await page.evaluate(() => window.runState.fishEnabled)).toBe(false);
-    expect(await page.evaluate(() => window.runState.dailyPar)).toBe(null);
+    // The day asks for nothing: there is no par any more.
+    expect(await page.evaluate(() => window.runState.dailyPar)).toBe(undefined);
   });
 
   test('the day still turns in every mode', async ({ page }) => {

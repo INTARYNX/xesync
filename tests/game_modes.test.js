@@ -20,7 +20,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const GameModes = require('../game_modes.js');
 
-const GAME = ['score', 'daily', 'ghost', 'dressing', 'koi'];
+const GAME = ['score', 'ghost', 'dressing', 'koi'];
 
 test('there are three ways to row', () => {
   assert.deepEqual(GameModes.keys(), ['justRow', 'coached', 'run']);

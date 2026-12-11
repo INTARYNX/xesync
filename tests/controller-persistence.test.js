@@ -72,12 +72,11 @@ async function boot({
       createRun() { return { score: 0, multiplier: 1, heat: 0, liftSpm: 0, events: [] }; },
       reset(s) { return s; },
       tick() { return null; },
-      summarize() { return null; },
-      setDailyPar() {}
+      summarize() { return null; }
     },
     RunView: { mount() {}, render() {}, reset() {}, setVisible() {} },
     // The course of the day (daily_course.js).
-    DailyCourse: { forDate() { return null; }, parFraction() { return 0; } },
+    DailyCourse: { forDate() { return null; } },
     XESYNC_CONFIG: { apexHomeUrl: 'https://example.test/' }
   };
   vm.createContext(context);

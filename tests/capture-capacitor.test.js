@@ -86,10 +86,10 @@ async function boot({ token = 'tok', ping = async () => {}, logCapture, store = 
     RunScore: {
       createRun() { return { score: 0, multiplier: 1, heat: 0, liftSpm: 0, events: [] }; },
       reset(s) { return s; }, tick() { return null; }, summarize() { return null; },
-      setDailyPar() {}, setFishEnabled() {}, fishState() { return { present: false, hold: 0, landed: false }; }
+      setFishEnabled() {}, fishState() { return { present: false, hold: 0, landed: false }; }
     },
     RunView: { mount() {}, render() {}, reset() {}, setVisible() {}, setFish() {} },
-    DailyCourse: { forDate() { return null; }, parFraction() { return 0; } },
+    DailyCourse: { forDate() { return null; } },
     XESYNC_CONFIG: { apexHomeUrl: 'about:blank', apiBaseUrl: 'https://dev.test/api', captureSession: true, appVersion: 't+capture', renderMode: 'webgl' },
     __stale: buildFrame({ spm: 24, strokes: 900, distance: 4000, watts: 140, pace: 110 })
   };

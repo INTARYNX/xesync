@@ -66,9 +66,10 @@ ALTER TABLE xesync.workouts
     ADD COLUMN IF NOT EXISTS run_score INTEGER;
 
 -- Whether the course of that day was met (the chain par and the pushes
--- the day asked for). NULL when the session predates the course of the
--- day, or when there was no course that day. Kept next to the other
--- headline figures for the same reason as run_score.
+-- the day asked for). The par of the day was abandoned: nothing writes
+-- this column any more, and it keeps only the rows of the sessions that
+-- were played while it still existed. The column and the RPC that reads
+-- it stay, because the old versions of the app still ask for them.
 ALTER TABLE xesync.workouts
     ADD COLUMN IF NOT EXISTS daily_par_reached BOOLEAN;
 
@@ -1146,7 +1147,9 @@ $$;
 
 
 -- Which sessions met the course of their day. Separate from
--- list_workouts, which cannot change its return type.
+-- list_workouts, which cannot change its return type. The par of the day
+-- was abandoned: this answers for the old rows only, and the old versions
+-- of the app still ask for it.
 CREATE OR REPLACE FUNCTION xesync.list_workout_daily_pars(token TEXT)
 RETURNS TABLE (
     workout_id          TEXT,
