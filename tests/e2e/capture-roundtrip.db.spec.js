@@ -19,7 +19,8 @@
 // what it is given is.
 //
 // Requires: podman compose -f dev/docker-compose.yml up -d
-// Skips itself if the dev server is not reachable, like save-workout.db.spec.js.
+// PostgREST is required by default (fails with a clear message when absent);
+// set XESYNC_DB_OPTIONAL=1 to skip the DB tests instead, like save-workout.db.spec.js.
 //
 //   npx playwright test --project=db-integration tests/e2e/capture-roundtrip.db.spec.js
 // =====================================================================
@@ -32,6 +33,7 @@ const { assemble, rpc, login, koiEvents } = require('../../dev/fetch_capture');
 const { replay, compare } = require('../../dev/replay_capture');
 
 const TEST_USER = { username: 'e2e_test_user', password: 'E2eTestPass123!' };
+const DB_OPTIONAL = process.env.XESYNC_DB_OPTIONAL === '1';
 
 // 2026-11-27 14:00 UTC: a fixed instant, so the day's course is the same
 // wherever this runs.
@@ -81,10 +83,18 @@ test.describe('a recorded session, replayed', () => {
       failOnStatusCode: false
     }).catch(() => null);
     dbUp = !!probe && probe.ok();
+    if (!dbUp && DB_OPTIONAL) {
+      console.warn(`[db-integration] Local PostgREST not reachable at ${api} - skipped (XESYNC_DB_OPTIONAL=1)`);
+    }
   });
 
   test.beforeEach(() => {
-    test.skip(!dbUp, `Local PostgREST not reachable at ${api} - start dev/docker-compose.yml`);
+    if (!dbUp && DB_OPTIONAL) {
+      test.skip(true, `Local PostgREST not reachable at ${api} - start dev/docker-compose.yml (skipped by XESYNC_DB_OPTIONAL=1)`);
+    }
+    if (!dbUp) {
+      throw new Error(`Local PostgREST not reachable at ${api} - start dev/docker-compose.yml (or set XESYNC_DB_OPTIONAL=1 to skip the DB tests)`);
+    }
   });
 
   test('the replay of what the server kept does what the rower did and shows what the rower saw', async ({ browser, baseURL }) => {

@@ -375,6 +375,10 @@ test.describe('rowing session (debug simulator)', () => {
     // The next packet carries it to the scene.
     await page.waitForFunction(
       () => window.RowingAnimation._internals.fishOn() === 1, null, { timeout: 15000 });
+    // Her place on the water is decided on the frame that draws her (the
+    // canvas has to have its real size first), not on the packet itself.
+    await page.waitForFunction(
+      () => window.RowingAnimation._internals.fishX() !== 0, null, { timeout: 15000 });
 
     const after = await page.evaluate(() => ({
       on: window.RowingAnimation._internals.fishOn(),

@@ -761,6 +761,30 @@ module.exports = {
         t.check(!!sim.internals().ghostProfile(), 'and the ghost of the best run is there');
         t.eq(sim.internals().ghostOn(), 1, 'on the water');
       }
+    },
+    {
+      name: 'ghost/the-profile-of-the-app-reads-the-rate-and-keeps-the-whole-phase',
+      covers: ['ghost.js:sampleFields', 'ghost.js:buildProfile', 'ghost.js:phaseAt'],
+      async run(t) {
+        const sim = await t.boot({ seed: 11 });
+        const G = sim.ctx.Ghost;
+
+        // The app's own samples: [time, distance, strokes, spm, watts, hr, pace].
+        const samples = [];
+        for (let i = 0; i <= 30; i++) samples.push([i, i * 3, i * 2, 24, 150, 0, 120]);
+        const profile = G.buildProfile(samples);
+        t.check(!!profile, 'the profile of a run of the app is built');
+
+        // Thirty seconds at twenty-four strokes a minute: twelve cycles,
+        // and the counter only goes up.
+        const last = profile.points[profile.points.length - 1];
+        t.near(last.phase, 12, 0.01, 'the phase counts the twelve cycles of the run');
+        for (let i = 1; i < profile.points.length; i++) {
+          t.check(profile.points[i].phase > profile.points[i - 1].phase, 'and it never goes back');
+        }
+        t.near(G.phaseAt(profile, 15.5), 0.2, 0.01,
+          'the pose of the ghost at a moment is the phase of that moment');
+      }
     }
   ]
 };

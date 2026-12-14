@@ -464,7 +464,12 @@ body.with-bar .ftms-overlay { inset: 56px 0 0 0; }
   overflow-y: auto;
 }
 
+/* The start menu is flat like the rest of the app: pure black, #111 cards,
+   hairline #1a1a1a borders, 2px corners, and the single #00A2E8 accent - no
+   gradient, no per-mode colours. The sizes stay big: it is read from the
+   rower's console, not from the hand. */
 .game-panel {
+  position: relative;
   width: 100%;
   max-width: 940px;
   max-height: 100%;
@@ -480,14 +485,14 @@ body.with-bar .ftms-overlay { inset: 56px 0 0 0; }
   display: flex;
   align-items: center;
   gap: clamp(10px, 2.4vw, 28px);
-  border-bottom: 1px solid #1a202b;
+  border-bottom: 1px solid #1a1a1a;
   padding-bottom: clamp(4px, 1vh, 10px);
 }
 .gi-step {
   font-size: clamp(16px, 6.2vh, 32px);
   font-weight: bold;
-  letter-spacing: 0.06em;
-  color: #e7ebf1;
+  letter-spacing: 0.1em;
+  color: #fff;
   white-space: nowrap;
 }
 .gi-num {
@@ -496,9 +501,9 @@ body.with-bar .ftms-overlay { inset: 56px 0 0 0; }
   height: 1.5em;
   line-height: 1.5em;
   margin-right: 0.45em;
-  border-radius: 50%;
+  border-radius: 2px;
   background: #00A2E8;
-  color: #05080c;
+  color: #000;
   text-align: center;
 }
 .gi-arrow {
@@ -508,8 +513,7 @@ body.with-bar .ftms-overlay { inset: 56px 0 0 0; }
 
 /* The three ways to row: one under the other, each as wide as the screen -
    the name, and what the mode does in a line the rower can read from the
-   console. (They were three tiles side by side: 11 px of explanation under a
-   name, on a phone that is not in the hand.) */
+   console. */
 .gi-rows {
   display: flex;
   flex-direction: column;
@@ -530,26 +534,26 @@ body.with-bar .ftms-overlay { inset: 56px 0 0 0; }
   min-height: 0;
   /* Room on the right for the mark. */
   padding: 0 clamp(52px, 7vw, 72px) 0 clamp(14px, 2.4vw, 28px);
-  background: linear-gradient(180deg, #0d1219 0%, #070a0f 100%);
-  border: 1px solid #1e2430;
-  border-radius: 16px;
+  background: #111;
+  border: 1px solid #1a1a1a;
+  border-radius: 2px;
   font-family: inherit;
   color: #fff;
   text-align: left;
   cursor: pointer;
   overflow: hidden;
   -webkit-tap-highlight-color: transparent;
-  transition: border-color .18s ease, box-shadow .18s ease, transform .12s ease;
+  transition: border-color .18s ease, background .18s ease;
 }
 
-/* Each mode has its own colour: the calm one, the guided one, the hunt. */
-.gi-justRow { --acc: #35b7e8; }
-.gi-coached { --acc: #9b7cf6; }
-.gi-run     { --acc: #f0a62a; }
+.gi-row:active { background: #161616; }
 
-.gi-row:active { transform: scale(.985); }
-
-.gi-icon { display: block; flex: 0 0 auto; color: var(--acc); opacity: .8; }
+.gi-icon {
+  display: block;
+  flex: 0 0 auto;
+  color: #777;
+  transition: color .18s ease;
+}
 .gi-icon svg {
   display: block;
   width: clamp(34px, 12vh, 58px);
@@ -574,7 +578,7 @@ body.with-bar .ftms-overlay { inset: 56px 0 0 0; }
   font-weight: bold;
   letter-spacing: 0.03em;
   white-space: nowrap;
-  color: #e7ebf1;
+  color: #e0e0e0;
 }
 .gi-hint {
   display: block;
@@ -583,11 +587,11 @@ body.with-bar .ftms-overlay { inset: 56px 0 0 0; }
   margin: 0;
   font-size: clamp(15px, min(6.6vh, 3.2vw), 30px);
   line-height: 1.2;
-  color: #c4cddb;
+  color: #aaa;
   letter-spacing: 0;
 }
 
-/* The mark: one choice, one dot. */
+/* The mark: one choice, one square tick, sharp like the app's buttons. */
 .gi-mark {
   position: absolute;
   top: 50%;
@@ -595,9 +599,9 @@ body.with-bar .ftms-overlay { inset: 56px 0 0 0; }
   transform: translateY(-50%);
   width: 30px;
   height: 30px;
-  border-radius: 50%;
-  border: 1px solid #2a3240;
-  background: #10141b;
+  border-radius: 2px;
+  border: 1px solid #333;
+  background: #000;
 }
 .gi-mark::after {
   content: '';
@@ -606,7 +610,7 @@ body.with-bar .ftms-overlay { inset: 56px 0 0 0; }
   top: 4px;
   width: 7px;
   height: 13px;
-  border: solid #05080c;
+  border: solid #000;
   border-width: 0 3px 3px 0;
   transform: rotate(45deg);
   opacity: 0;
@@ -614,19 +618,20 @@ body.with-bar .ftms-overlay { inset: 56px 0 0 0; }
 
 .gi-row.selected {
   border-color: var(--acc);
-  background: #0c1219;
-  box-shadow: 0 0 0 1px var(--acc), 0 0 26px -8px var(--acc);
+  background: #161616;
 }
 .gi-row.selected .gi-label { color: #fff; }
-.gi-row.selected .gi-hint { color: #eef2f8; }
-.gi-row.selected .gi-icon { opacity: 1; }
+.gi-row.selected .gi-hint { color: #fff; }
+.gi-row.selected .gi-icon {
+  color: var(--acc);
+  filter: drop-shadow(0 0 6px var(--acc));
+}
 .gi-row.selected .gi-mark { border-color: var(--acc); background: var(--acc); }
 .gi-row.selected .gi-mark::after { opacity: 1; }
 
 /* The rower started before choosing a mode: the session did not start, and
    the screen says so as big as it can - over the whole panel, tappable
    through (the rower may be choosing while they stop). */
-.game-panel { position: relative; }
 .gi-too-early {
   position: absolute;
   inset: 0;
@@ -636,7 +641,10 @@ body.with-bar .ftms-overlay { inset: 56px 0 0 0; }
   align-items: center;
   justify-content: center;
   gap: clamp(8px, 2vh, 18px);
-  background: rgba(5, 8, 12, 0.985);
+  padding: clamp(10px, 2.5vh, 24px);
+  background: #000;
+  border: 1px solid #f44336;
+  border-radius: 2px;
   text-align: center;
   pointer-events: none;
 }
@@ -644,10 +652,10 @@ body.with-bar .ftms-overlay { inset: 56px 0 0 0; }
 .gi-too-early-title {
   font-size: clamp(32px, 17vh, 88px);
   font-weight: bold;
-  letter-spacing: 0.06em;
-  color: #ff5a4f;
+  letter-spacing: 0.08em;
+  color: #f44336;
 }
 .gi-too-early-text {
   font-size: clamp(16px, 7vh, 32px);
-  color: #e7ebf1;
+  color: #fff;
 }

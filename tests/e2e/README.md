@@ -146,9 +146,11 @@ No container runtime? `dev/dev-stack.sh` brings the same stack up natively
 ../../dev/dev-stack.sh up      # or: down / reset / status
 ```
 
-They check reachability in `beforeAll` and call `test.skip()` if it's down,
-so `npm run test:e2e` (which runs both projects) doesn't hard-fail for
-someone who hasn't started Postgres. The fixture user
+They check reachability in `beforeAll`. If PostgREST is down the DB tests
+FAIL with a clear message by default - a green run never hides tests that
+did not run. Set `XESYNC_DB_OPTIONAL=1` to skip them explicitly when the
+stack is deliberately not running (for example `npm run test:e2e:client`).
+The fixture user
 (`e2e_test_user` / `E2eTestPass123!`) is seeded by
 `dev/db-init/70-seed.sql` — keep the two in sync if either changes.
 
@@ -157,7 +159,8 @@ someone who hasn't started Postgres. The fixture user
 ```bash
 npx playwright test                        # both projects
 npx playwright test --project=client       # no backend needed
-npx playwright test --project=db-integration
+npx playwright test --project=db-integration   # fails if PostgREST is down
+XESYNC_DB_OPTIONAL=1 npx playwright test   # DB tests skipped explicitly
 npx playwright test --ui                   # interactive
 ```
 

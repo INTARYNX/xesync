@@ -4,9 +4,13 @@
   "version": "1.0.0",
   "scripts": {
     "test": "node --test \"tests/*.test.js\"",
+    "test:sim": "node dev/sim/run.js",
+    "test:sim:coverage": "node dev/sim/run.js --coverage",
     "test:e2e": "playwright test",
+    "test:e2e:client": "playwright test --project=client",
+    "test:e2e:db": "playwright test --project=db-integration",
     "test:e2e:ui": "playwright test --ui",
-    "test:all": "npm test && npm run test:e2e"
+    "test:all": "npm test && npm run test:sim && npm run test:e2e"
   },
   "devDependencies": {
     "@playwright/test": "^1.48.0"

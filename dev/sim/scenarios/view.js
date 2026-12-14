@@ -1967,6 +1967,99 @@ module.exports = {
         t.eq(now.dayIndex, same.dayIndex, 'and the same sky');
         t.check(/^\d{4}-\d{2}-\d{2}$/.test(now.key), 'the day is written as YYYY-MM-DD (' + now.key + ')');
       }
+    },
+    {
+      name: 'view/one-koi-is-not-counted-on-the-card',
+      covers: ['view.js:renderRunScore'],
+      async run(t) {
+        const sim = await t.boot();
+        sim.call('renderPostWorkout', 'online', true, null, null, {
+          score: 1234,
+          fish: { name: 'koi', count: 1 }
+        });
+        const html = sim.html('pw-run-score');
+        t.includes(html, 'koi landed', 'the card says the koi was landed');
+        t.excludes(html, '1 koi landed', 'and a single koi is not counted');
+      }
+    },
+    {
+      name: 'view/a-row-of-the-table-shows-its-own-distance',
+      covers: ['view.js:renderSplitsTable'],
+      async run(t) {
+        const sim = await t.boot();
+        sim.call('renderSplitsTable', {
+          rows: [
+            { duration: '1:45.0', distance: '500 m', pace: '2:10.5', cadence: 24, hr: 0,
+              insufficientData: false },
+            { duration: '0:30.0', distance: '—', pace: '—', cadence: '—', hr: 0,
+              insufficientData: true }
+          ],
+          total: { duration: '2:15.0', distance: '700 m', pace: '2:10.5', cadence: 24, hr: 0 }
+        });
+        const rows = sim.document.getElementById('pw-splits-table').querySelectorAll('tr');
+        t.eq(rows.length, 4, 'a heading, the total and the two rows');
+        const first = rows[2].querySelectorAll('td');
+        t.eq(first[2].textContent, '500 m', 'the row shows its own distance');
+        t.eq(first[3].textContent, '2:10.5', 'and its own pace in the pace column');
+        const second = rows[3].querySelectorAll('td');
+        t.includes(second[2].textContent, 'insufficient data',
+          'a row without enough data says so');
+      }
+    },
+    {
+      name: 'view/the-splits-of-the-session-are-built-on-its-duration',
+      covers: ['controller.js:onBeforeSave', 'splits.js:computeSplitsTable'],
+      async run(t) {
+        const sim = await t.boot();
+        await t.helpers.loggedIn(sim);
+        await t.helpers.connected(sim);
+        const frames = erg.ergSession({ seconds: 60, intervalMs: 1000 });
+        await sim.row(frames, { step: 100 });
+        const samples = sim.session().samples.slice();
+        await sim.save();
+
+        const calls = sim.server.calls.filter((c) => c.path === '/rpc/save_workout');
+        const payload = calls[calls.length - 1].body.data;
+        const table = payload.splitsTable;
+        t.check(!!table && table.rows.length >= 1, 'the splits are saved with the session');
+
+        // The table is built on the duration of the session: its total is
+        // the time the rower rowed, not the metres he covered.
+        const expected = sim.ctx.Splits.computeSplitsTable(samples, payload.summary.duration);
+        t.eq(table.total.duration, expected.total.duration,
+          'the total time is the time of the session');
+        t.eq(JSON.stringify(table.rows), JSON.stringify(expected.rows),
+          'and the rows are the rows of a table built on the duration');
+      }
+    },
+    {
+      name: 'view/the-cadence-challenge-counts-seconds-in-the-target',
+      covers: ['coaching.js:tickChallenge', 'coaching.js:endChallenge'],
+      async run(t) {
+        const sim = await t.boot();
+        const C = sim.ctx.Coaching;
+        C.reset();
+        C.setMode('coaching');
+
+        coachTick(sim, 0, 120, (s) => snap(s, 0, 24, 150));
+        t.check(C.getChallenge() !== null, 'the challenge is on');
+        coachTick(sim, 121, 125, (s) => snap(s, 0, 24, 150));
+        t.eq(C.getChallenge().phase, 'active', 'and it starts');
+
+        // The rower picks up the cadence for ten seconds - the coach is
+        // ticked four times a second, as it is when the machine sends its
+        // frames - then lets it drop for the rest of the window.
+        const fine = (from, to, spm) => {
+          for (let s = from; s < to; s += 0.25) C.tick(snap(s, 0, spm, 150));
+        };
+        fine(125.25, 135.25, 30);
+        fine(135.25, 158, 20);
+
+        const journal = C.getSessionEvents().filter((e) => e.type === 'challenge');
+        t.eq(journal.length, 1, 'the attempt is in the journal');
+        t.near(journal[0].inRangeS, 10, 0.5, 'ten seconds in the target are ten seconds');
+        t.eq(journal[0].outcome, 'ignored', 'and ten seconds are not enough to win it');
+      }
     }
   ]
 };

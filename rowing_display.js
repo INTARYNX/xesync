@@ -163,12 +163,28 @@ var RowingAnimation = (function() {
         return x + Math.max(-limit, Math.min(limit, eased));
     }
 
+    // The box the scene is drawn in. In the WebGL renderer it is the canvas
+    // itself; in the shader-free 'phases' build the canvas is hidden and the
+    // visible box is the wrapper that holds it. They are the same size on
+    // screen, so the geometry reads the same in both modes.
+    function sceneBox() {
+        if (gl && gl.canvas && gl.canvas.clientWidth > 0 && gl.canvas.clientHeight > 0) return gl.canvas;
+        // Only the shader-free 'phases' build hides the canvas on purpose;
+        // its visible box is then the wrapper that holds it. In WebGL an
+        // empty canvas means the screen really has no size yet.
+        if (renderMode() === 'phases') {
+            var w = (typeof document !== 'undefined') ? document.getElementById('wrapper') : null;
+            if (w && w.clientWidth > 0 && w.clientHeight > 0) return w;
+        }
+        return null;
+    }
+
     // L'ecran a-t-il une taille ? Tant qu'il n'en a pas, la carpe n'est
     // pas dessinee : sa place hors ecran serait calculee sur une largeur
     // inventee, et elle apparaitrait sur l'ecran. Mesure : sans cette
     // garde, elle sortait 125 px sur l'ecran.
     function hasCanvasSize() {
-        return !!(gl && gl.canvas && gl.canvas.clientWidth > 0 && gl.canvas.clientHeight > 0);
+        return !!sceneBox();
     }
 
     // Where she swims for a given distance to the boat, on a screen of this
@@ -188,8 +204,8 @@ var RowingAnimation = (function() {
     }
 
     function sceneAspect() {
-        return (gl && gl.canvas && gl.canvas.clientHeight > 0) ?
-            gl.canvas.clientWidth / gl.canvas.clientHeight : 1.5;
+        var box = sceneBox();
+        return box ? box.clientWidth / box.clientHeight : 1.5;
     }
 
     // How far right counts as off screen - shared by the surfacing
@@ -877,12 +893,12 @@ var RowingAnimation = (function() {
       }
     }
 
-    function frame() {
-        resize();
-        var now = performance.now() / 1000;
-        var dt = now - lastT;
-        lastT = now;
-
+    // One step of the scene's state, run once per frame. Both renderers call
+    // it: the WebGL one draws with what it leaves behind, and the shader-free
+    // one shows the stroke strip from the same state - so the koi's swim, the
+    // ghost's slide and the chain's speed behave the same in the test build as
+    // on the water. Returns the phase to draw.
+    function advanceScene(now, dt) {
         updateGhost();
 
         // The scene's own clock. It runs faster while the chain is up, so
@@ -966,6 +982,17 @@ var RowingAnimation = (function() {
         driveFraction += (driveFractionForSpm(currentSpm) - driveFraction) *
             Math.min(1.0, dt * DRIVE_EASE_RATE);
         var renderPhase = toRenderPhase(animPhase, driveFraction);
+        sharpLevel += (chainLevel - sharpLevel) * Math.min(1, dt * SHARP_SLEW);
+        return renderPhase;
+    }
+
+    function frame() {
+        resize();
+        var now = performance.now() / 1000;
+        var dt = now - lastT;
+        lastT = now;
+
+        var renderPhase = advanceScene(now, dt);
 
         var timeWrapped = sceneClock % TIME_WRAP;
 
@@ -978,7 +1005,6 @@ var RowingAnimation = (function() {
         // hold above it. The shape of the land is not a reflex, though -
         // it moves on a long leash, so the range evolves over a minute
         // rather than jumping from one shape to the next.
-        sharpLevel += (chainLevel - sharpLevel) * Math.min(1, dt * SHARP_SLEW);
         gl.uniform1f(uniforms.uSharp,  sharpLevel * SHARP_MAX);
         gl.uniform1f(uniforms.uFlow,   flow);
         gl.uniform1f(uniforms.uPhase,  renderPhase);
@@ -1114,16 +1140,7 @@ var RowingAnimation = (function() {
         var dt = now - lastT;
         lastT = now;
 
-        var targetSurge = currentSpm > 0 ? surgeFactor(animPhase) : 1.0;
-        displaySurge += (targetSurge - displaySurge) * Math.min(1.0, dt * SURGE_SLEW_RATE);
-        flow -= dt * currentSpeed * FLOW_RATE * displaySurge;
-        if (flow < -FLOW_WRAP) flow += FLOW_WRAP;
-        if (flow >  FLOW_WRAP) flow -= FLOW_WRAP;
-
-        animPhase = tracker.advance(animPhase, dt, now, currentSpm);
-        driveFraction += (driveFractionForSpm(currentSpm) - driveFraction) *
-            Math.min(1.0, dt * DRIVE_EASE_RATE);
-
+        advanceScene(now, dt);
         renderPhaseStrip(phaseAt(toRenderPhase(animPhase, driveFraction)));
 
         if (!shaderReadySent) {

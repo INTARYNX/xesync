@@ -1,9 +1,9 @@
 {
  "files": [
   {
-   "file": "analytics.html#inline-bd395c58",
-   "bytes": 4428,
-   "covered": 4371,
+   "file": "analytics.html#inline-20d430ae",
+   "bytes": 4334,
+   "covered": 4277,
    "percent": 98.7,
    "uncoveredLines": 0,
    "uncovered": [],
@@ -27,16 +27,16 @@
   },
   {
    "file": "bridge.js",
-   "bytes": 2902,
-   "covered": 2702,
-   "percent": 93.1,
-   "uncoveredLines": 8,
+   "bytes": 2826,
+   "covered": 2687,
+   "percent": 95.1,
+   "uncoveredLines": 5,
    "uncovered": [
-    "15-17",
+    "16",
     "29",
     "47",
     "66",
-    "68-69"
+    "69"
    ],
    "variants": 1
   },
@@ -66,8 +66,8 @@
   },
   {
    "file": "capture.js",
-   "bytes": 13331,
-   "covered": 13281,
+   "bytes": 12977,
+   "covered": 12929,
    "percent": 99.6,
    "uncoveredLines": 3,
    "uncovered": [
@@ -77,8 +77,8 @@
   },
   {
    "file": "coaching.js",
-   "bytes": 19969,
-   "covered": 19933,
+   "bytes": 19534,
+   "covered": 19498,
    "percent": 99.8,
    "uncoveredLines": 3,
    "uncovered": [
@@ -90,8 +90,8 @@
   },
   {
    "file": "coaching_text.js",
-   "bytes": 3797,
-   "covered": 3797,
+   "bytes": 3736,
+   "covered": 3736,
    "percent": 100,
    "uncoveredLines": 0,
    "uncovered": [],
@@ -99,9 +99,9 @@
   },
   {
    "file": "coaching_view.js",
-   "bytes": 3604,
-   "covered": 3588,
-   "percent": 99.6,
+   "bytes": 3512,
+   "covered": 3496,
+   "percent": 99.5,
    "uncoveredLines": 1,
    "uncovered": [
     "22"
@@ -207,8 +207,8 @@
   },
   {
    "file": "debug.js",
-   "bytes": 1042,
-   "covered": 1042,
+   "bytes": 1014,
+   "covered": 1014,
    "percent": 100,
    "uncoveredLines": 0,
    "uncovered": [],
@@ -216,8 +216,8 @@
   },
   {
    "file": "debug_sim.js",
-   "bytes": 5842,
-   "covered": 5791,
+   "bytes": 5660,
+   "covered": 5609,
    "percent": 99.1,
    "uncoveredLines": 2,
    "uncovered": [
@@ -272,14 +272,13 @@
   {
    "file": "ghost.js",
    "bytes": 10514,
-   "covered": 10426,
+   "covered": 10430,
    "percent": 99.2,
-   "uncoveredLines": 11,
+   "uncoveredLines": 10,
    "uncovered": [
     "164",
     "173",
     "182",
-    "185",
     "212",
     "217",
     "221-222",
@@ -307,25 +306,25 @@
   },
   {
    "file": "rowing_display.js",
-   "bytes": 71334,
-   "covered": 71156,
-   "percent": 99.8,
-   "uncoveredLines": 11,
+   "bytes": 73600,
+   "covered": 73251,
+   "percent": 99.5,
+   "uncoveredLines": 14,
    "uncovered": [
     "141-143",
-    "426",
-    "444",
-    "802",
-    "900-902",
-    "1120",
-    "1278"
+    "175-178",
+    "442",
+    "460",
+    "818",
+    "916-918",
+    "1295"
    ],
    "variants": 1
   },
   {
    "file": "run_score.js",
-   "bytes": 37132,
-   "covered": 36975,
+   "bytes": 38032,
+   "covered": 37873,
    "percent": 99.6,
    "uncoveredLines": 12,
    "uncovered": [
@@ -344,14 +343,13 @@
   },
   {
    "file": "run_view.js",
-   "bytes": 6935,
-   "covered": 6884,
-   "percent": 99.3,
-   "uncoveredLines": 7,
+   "bytes": 6765,
+   "covered": 6731,
+   "percent": 99.5,
+   "uncoveredLines": 5,
    "uncovered": [
     "58",
-    "93-95",
-    "99",
+    "94-95",
     "140-141"
    ],
    "variants": 1
@@ -394,8 +392,8 @@
   },
   {
    "file": "site/site.js",
-   "bytes": 13479,
-   "covered": 13348,
+   "bytes": 13148,
+   "covered": 13017,
    "percent": 99,
    "uncoveredLines": 6,
    "uncovered": [
@@ -419,12 +417,12 @@
   },
   {
    "file": "splits.js",
-   "bytes": 11437,
-   "covered": 11339,
+   "bytes": 11190,
+   "covered": 11094,
    "percent": 99.1,
-   "uncoveredLines": 7,
+   "uncoveredLines": 6,
    "uncovered": [
-    "58-60",
+    "59-60",
     "70",
     "73",
     "89",
@@ -442,10 +440,10 @@
    "variants": 1
   },
   {
-   "file": "test_app.html#inline-40983d6c",
-   "bytes": 5709,
-   "covered": 5170,
-   "percent": 90.6,
+   "file": "test_app.html#inline-b8104f52",
+   "bytes": 5561,
+   "covered": 5032,
+   "percent": 90.5,
    "uncoveredLines": 0,
    "uncovered": [],
    "variants": 1
@@ -461,8 +459,8 @@
   }
  ],
  "total": {
-  "bytes": 404380,
-  "covered": 399364,
-  "percent": 98.8
+  "bytes": 405328,
+  "covered": 400235,
+  "percent": 98.7
  }
 }

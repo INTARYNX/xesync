@@ -391,6 +391,46 @@ const scenarios = [
       await p.advance(100);
       t.check(!internals(p).ghostProfile(), 'and taken away when the box is unchecked');
     }
+  },
+  {
+    name: 'site/the-canvas-follows-the-layout-viewport-when-the-phone-turns-back',
+    covers: ['site/site.js:viewportWidth', 'site/site.js:sizeCanvas'],
+    async run(t) {
+      const p = await open(t, 'site/index.html', { fonts: 'ok' });
+      const canvas = p.document.getElementById('bg');
+
+      // The phone is in landscape...
+      p.ctx.innerWidth = 900;
+      p.document.documentElement.clientWidth = 900;
+      p.ctx.dispatchEvent({ type: 'orientationchange' });
+      await p.advance(50);
+      t.eq(canvas.width, 900, 'the canvas is as wide as the landscape screen');
+
+      // ... and turns back to portrait: some browsers keep the landscape
+      // innerWidth for a moment, the layout viewport is already the
+      // portrait one. The canvas must follow the layout viewport.
+      p.document.documentElement.clientWidth = 400;
+      p.ctx.dispatchEvent({ type: 'orientationchange' });
+      await p.advance(50);
+      t.eq(canvas.width, 400, 'and it takes the width of the portrait screen');
+    }
+  },
+  {
+    name: 'site/a-click-with-the-command-key-is-left-to-the-browser',
+    covers: ['site/site.js:viewer'],
+    async run(t) {
+      const p = await open(t, 'site/index.html', { fonts: 'ok' });
+      const link = p.all('.screenshot-link')[0];
+      const viewer = p.document.querySelector('dialog');
+
+      for (const key of ['metaKey', 'shiftKey', 'altKey']) {
+        const left = link.dispatchEvent(Object.assign({ type: 'click' }, { [key]: true }));
+        t.eq(viewer.open, false, 'the viewer does not open with ' + key);
+        t.eq(left, true, 'and the click is not swallowed');
+      }
+      link.click();
+      t.eq(viewer.open, true, 'a plain click does open it');
+    }
   }
 ];
 

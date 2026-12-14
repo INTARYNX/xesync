@@ -8,14 +8,15 @@
 // correctly end to end - not three things independently mocked.
 //
 // Requires: podman compose -f dev/docker-compose.yml up -d
-// If PostgREST isn't reachable, every test in this file skips itself
-// (via beforeAll) rather than failing the whole suite - `npm run test:e2e`
-// should still be runnable without the DB stack for the client-only specs.
+// PostgREST is required by default: if it is unreachable the tests fail with
+// a clear message, never a silent green. Set XESYNC_DB_OPTIONAL=1 to skip
+// the DB tests when the stack is deliberately not running.
 // =====================================================================
 
 const { test, expect } = require('@playwright/test');
 
 const TEST_USER = { username: 'e2e_test_user', password: 'E2eTestPass123!' };
+const DB_OPTIONAL = process.env.XESYNC_DB_OPTIONAL === '1';
 
 test.describe('save_workout against real PostgREST', () => {
   let postgrestUrl;
@@ -32,10 +33,18 @@ test.describe('save_workout against real PostgREST', () => {
       failOnStatusCode: false
     }).catch(() => null);
     dbUp = !!health && health.ok();
+    if (!dbUp && DB_OPTIONAL) {
+      console.warn(`[db-integration] Local PostgREST not reachable at ${postgrestUrl} - skipped (XESYNC_DB_OPTIONAL=1)`);
+    }
   });
 
   test.beforeEach(() => {
-    test.skip(!dbUp, `Local PostgREST not reachable at ${postgrestUrl} - start dev/docker-compose.yml`);
+    if (!dbUp && DB_OPTIONAL) {
+      test.skip(true, `Local PostgREST not reachable at ${postgrestUrl} - start dev/docker-compose.yml (skipped by XESYNC_DB_OPTIONAL=1)`);
+    }
+    if (!dbUp) {
+      throw new Error(`Local PostgREST not reachable at ${postgrestUrl} - start dev/docker-compose.yml (or set XESYNC_DB_OPTIONAL=1 to skip the DB tests)`);
+    }
   });
 
   test('logging in through the real form reaches the home screen with a real token', async ({ page }) => {

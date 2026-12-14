@@ -32,6 +32,22 @@ function load() {
   return out;
 }
 
+// The pure unit tests (tests/*.test.js minus sim.test.js, which only replays
+// the simulation) take over when the simulation lets a defect through: a
+// defect is a hole only if the whole fast suite misses it.
+function runUnitTests() {
+  const dir = path.join(ROOT, 'tests');
+  const files = fs.readdirSync(dir)
+    .filter((f) => f.endsWith('.test.js') && f !== 'sim.test.js').sort()
+    .map((f) => path.join('tests', f));
+  const child = spawnSync(process.execPath, ['--test'].concat(files),
+    { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26, timeout: 300000 });
+  if (child.status === 0) return null;
+  const stdout = child.stdout || '';
+  const m = /^not ok \d+ - (.*)$/m.exec(stdout);
+  if (!m) return { died: true, why: (child.stderr || child.stdout || 'unit tests died').slice(0, 200) };
+  return { died: false, name: m[1].trim() };
+}
 function runSuite(extra) {
   const argv = [path.join(__dirname, 'mutation_child.js')];
   if (extra && extra.group) argv.push('--group=' + extra.group);
@@ -80,21 +96,36 @@ async function main(argv) {
     }
     fs.writeFileSync(file, text.replace(m.find, m.replace));
     let res;
-    try { res = runSuite({ group: args.group, name: args.name }); } finally { fs.writeFileSync(file, original); }
+    let unit = null;
+    try {
+      res = args['unit-only'] ? { parsed: { failed: null, ran: 0 } } : runSuite({ group: args.group, name: args.name });
+      // The unit tests run while the defect is still in place, before the restore.
+      if (res.parsed && !res.parsed.failed) unit = runUnitTests();
+    } finally { fs.writeFileSync(file, original); }
     let status;
+    let by = 'none';
     let detail = '';
     if (!res.parsed) {
-      status = 'caught-by-crash';
+      status = 'caught-by-crash'; by = 'crash';
       detail = 'the run itself died: ' + res.stderr.slice(0, 200);
     } else if (res.parsed.failed) {
       status = res.parsed.failed.threw ? 'caught-by-crash' : 'caught';
+      by = res.parsed.failed.threw ? 'crash' : 'sim';
       detail = res.parsed.failed.name + ' - ' +
         String(res.parsed.failed.failures[0] || res.parsed.failed.invariants[0] || '').slice(0, 220);
+    } else if (unit) {
+      if (unit.died) {
+        status = 'caught-by-crash'; by = 'crash';
+        detail = 'the unit tests run died: ' + unit.why;
+      } else {
+        status = 'caught'; by = 'unit';
+        detail = 'unit tests: ' + unit.name;
+      }
     } else {
       status = 'escaped';
     }
     report.push({
-      id: m.id, file: m.file, note: m.note || '', status: status,
+      id: m.id, file: m.file, note: m.note || '', status: status, by: by,
       ran: res.parsed ? res.parsed.ran : null, detail: detail
     });
     process.stdout.write('  ' + status.padEnd(15) + m.id + (status === 'escaped' ? '' : '  ' + detail) + '\n');
@@ -102,7 +133,8 @@ async function main(argv) {
 
   fs.writeFileSync(args.report ? String(args.report) : path.join(__dirname, 'MUTATION.json'), JSON.stringify(report, null, 1));
   const count = (s) => report.filter((r) => r.status === s).length;
-  process.stdout.write('\n' + report.length + ' defects: ' + count('caught') + ' caught, ' +
+  const byUnit = report.filter((r) => r.by === 'unit').length;
+  process.stdout.write('\n' + report.length + ' defects: ' + count('caught') + ' caught (' + byUnit + ' by unit tests), ' +
     count('caught-by-crash') + ' caught only by an exception, ' + count('escaped') + ' escaped, ' +
     (count('invalid') + count('runner-failed')) + ' unusable\n');
   for (const e of report.filter((r) => r.status === 'escaped')) process.stdout.write('  escaped: ' + e.id + '  (' + e.file + ')\n');

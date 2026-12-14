@@ -13,8 +13,8 @@
 //   db-integration - apiBaseUrl points at the local PostgREST from
 //                     dev/docker-compose.yml. Requires that stack running
 //                     (`podman compose -f dev/docker-compose.yml up -d`);
-//                     specs skip themselves if it's unreachable rather
-//                     than failing the whole run.
+//                     the DB specs fail when it is unreachable, unless
+//                     XESYNC_DB_OPTIONAL=1 is set to skip them explicitly.
 //
 // See tests/e2e/README.md for the full local workflow.
 // =====================================================================

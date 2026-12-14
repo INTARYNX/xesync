@@ -379,6 +379,25 @@ module.exports = {
         t.eq(rows[0].status, 'error', 'the server does not pretend to know it');
         t.match(rows[0].error, /Unknown function/, 'and names what it did not find');
       }
+    },
+    {
+      name: 'network/every-call-says-its-body-is-json',
+      covers: ['api.js:request'],
+      async run(t) {
+        const sim = await t.boot();
+        const seen = [];
+        const real = sim.ctx.fetch;
+        sim.ctx.fetch = function () {
+          seen.push((arguments[1] && arguments[1].headers) || {});
+          return real.apply(null, arguments);
+        };
+
+        await t.helpers.loggedIn(sim);
+        t.check(seen.length > 0, 'the app called the server');
+        for (const h of seen) {
+          t.eq(h['Content-Type'], 'application/json', 'the body is announced as JSON');
+        }
+      }
     }
   ]
 };

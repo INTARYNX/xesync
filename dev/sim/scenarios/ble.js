@@ -914,6 +914,46 @@ module.exports = {
         t.eq(alone.ui().offline, true, 'the app knows it is alone');
         t.check(!!alone.native._prefs.get('token'), 'but the token is kept for when the network comes back');
       }
+    },
+    {
+      name: 'ble/the-appinventor-bridge-drops-a-numeric-string-too-short-to-be-a-frame',
+      covers: ['bridge.js:looksLikeFtmsFrame', 'bridge.js:receive'],
+      async run(t) {
+        const sim = await t.boot({ bridge: 'appinventor' });
+        await t.helpers.loggedIn(sim);
+
+        // Ten numbers: a rower frame carries at least twenty of them, so
+        // this is not one, whatever it looks like.
+        sim.ctx.handleAppResponse('1,2,3,4,5,6,7,8,9,10');
+        t.eq(sim.console.warn.length, 1, 'a numeric string too short to be a frame is dropped');
+        t.check(sim.console.warn.some((l) => l.indexOf('dropping unparseable message') !== -1),
+          'and the bridge says so');
+        t.eq(sim.ctx.FtmsInternals.metrics.packets, 0, 'the app saw no frame');
+        t.eq(sim.ui().screen, 'home', 'and nothing moved');
+      }
+    },
+    {
+      name: 'ble/the-appinventor-bridge-sends-its-messages-once',
+      covers: ['bridge.js:send'],
+      async run(t) {
+        const sent = [];
+        const sim = await t.boot({
+          bridge: 'appinventor',
+          appInventor: { setWebViewString: (s) => { sent.push(s); } }
+        });
+        await t.helpers.loggedIn(sim);
+        await sim.scan();
+
+        t.check(sent.length > 0, 'the app talks to the shell');
+        for (const s of sent) {
+          let parsed = null;
+          let ok = true;
+          try { parsed = JSON.parse(s); } catch (e) { ok = false; }
+          t.check(ok, 'every message is JSON');
+          t.check(parsed !== null && typeof parsed === 'object',
+            'and the shell reads an object out of it, not a string');
+        }
+      }
     }
   ]
 };

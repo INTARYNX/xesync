@@ -1761,5 +1761,36 @@ module.exports = {
         t.eq(sim.ui().connected, false, 'and the app knows the rower is gone');
       }
     },
+    {
+      name: 'debug/the-debug-rower-sends-the-metres-it-really-rowed',
+      covers: ['debug_sim.js:encode'],
+      async run(t) {
+        const sim = await captureBuild(t, { search: '?debug=true' });
+        const ticks = [];
+        const orig = sim.ctx.handleAppResponse;
+        sim.ctx.handleAppResponse = function (json) {
+          ticks.push({ at: sim.clock.now(), csv: JSON.parse(json).data });
+          return orig.apply(null, arguments);
+        };
+        await t.helpers.loggedIn(sim);
+        await debugConnect(sim);
+        await sim.advance(10000);
+
+        const frames = ticks.filter((x) => x.at <= ticks[0].at + 10000);
+        t.check(frames.length > 5, 'the debug rower sent frames (' + frames.length + ')');
+
+        // The rower goes at about three metres a second: ten seconds is a
+        // few dozen metres, and a frame never adds more than a couple.
+        for (const x of frames) {
+          t.check(distanceOf(x.csv) < 200,
+            'the frame carries the metres really rowed (' + distanceOf(x.csv) + ' m)');
+        }
+        for (let i = 1; i < frames.length; i++) {
+          const step = distanceOf(frames[i].csv) - distanceOf(frames[i - 1].csv);
+          t.check(step >= 0 && step < 10,
+            'and the distance grows by a metre or two a frame (' + step + ')');
+        }
+      }
+    }
   ]
 };

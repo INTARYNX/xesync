@@ -956,6 +956,175 @@ module.exports = {
         t.check(typeof loud.runScore.maxMultiplier === 'number', 'the best chain is in it too');
         t.eq(sim.text('run-score-value'), String(Math.round(sim.ctx.runState.score)), 'and the HUD shows it');
       }
+    },
+    {
+      name: 'game/the-ring-of-the-hud-follows-the-koi',
+      covers: ['run_view.js:setFish', 'run_view.js:reset'],
+      async run(t) {
+        const sim = await t.boot({ seed: 3 });
+        await t.helpers.loggedIn(sim);
+        await t.helpers.connected(sim);
+        const V = sim.ctx.RunView;
+        const ring = () => sim.document.getElementById('run-koi-ring');
+        const wrap = () => sim.document.getElementById('run-koi-wrap');
+        const offset = () => Number(ring().getAttribute('stroke-dashoffset'));
+
+        // The boat gains on the koi: the ring fills the right way round.
+        V.setFish({ present: true, ring: 0.5 });
+        t.near(offset(), RING_C * 0.5, 0.01, 'the ring is half full when half the distance is closed');
+        t.eq(wrap().classList.contains('away'), false, 'and it is not turned over');
+        t.eq(ring().getAttribute('transform'), null, 'a ring that fills carries no transform');
+
+        // The koi pulls away: only then does the ring run the other way.
+        V.setFish({ present: true, ring: -0.5 });
+        t.eq(wrap().classList.contains('away'), true, 'the ring turns over when the koi pulls away');
+        t.eq(ring().getAttribute('transform'), 'translate(0 64) scale(1 -1)', 'and it is flipped');
+
+        // A caller that only knows the hold gets the hold - and a hold
+        // under zero is an empty ring, never one drawn backwards.
+        V.setFish({ present: true, hold: -0.5 });
+        t.near(offset(), RING_C, 0.01, 'a gauge under zero is an empty ring');
+        t.eq(wrap().classList.contains('away'), false, 'and nothing is turned over');
+
+        // A new session forgets the water: no koi, an empty ring, nothing
+        // caught yet.
+        V.setFish({ present: true, landed: true, ring: -0.6, count: 2 });
+        V.reset();
+        t.near(offset(), RING_C, 0.01, 'the ring is empty at a new session');
+        t.eq(ring().getAttribute('transform'), null, 'and it is not turned over');
+        t.eq(wrap().classList.contains('away'), false, 'no koi is pulling away');
+        t.eq(sim.text('run-koi-count-n'), '0', 'and nothing was caught');
+      }
+    },
+    {
+      name: 'game/a-row-that-is-not-chosen-says-so',
+      covers: ['game_modes_view.js:makeRow'],
+      async run(t) {
+        const sim = await t.boot({ seed: 3 });
+        await t.helpers.loggedIn(sim);
+        await t.helpers.connected(sim);
+
+        // The menu is built while nothing is chosen yet: no row may say
+        // it is the one, or a screen reader reads three pressed buttons.
+        sim.ctx.gameMode = undefined;
+        sim.ctx.GameModesView.showWaiting();
+        const rows = sim.all('#game-panel-rows .gi-row');
+        t.eq(rows.length, 3, 'the menu is built');
+        t.eq(rows.map((r) => r.getAttribute('aria-pressed')).join(','), 'false,false,false',
+          'and no row says it is chosen');
+      }
+    },
+    {
+      name: 'game/a-metre-in-flow-pays-at-most-twice',
+      covers: ['run_score.js:tick', 'run_score.js:excessFactor'],
+      async run(t) {
+        const sim = await t.boot({ seed: 3 });
+        const R = sim.ctx.RunScore;
+        const K = R._internals;
+        const st = R.createRun({});
+        let sec = 0;
+        let dist = 0;
+        const tick = (spm) => {
+          sec += 1;
+          dist += 3;
+          const before = st.score;
+          const mult = st.multiplier;
+          R.tick(st, { activeSeconds: sec, distance: dist, strokes: sec, spm: spm, watts: 150 });
+          let bonus = 0;
+          for (const e of st.events) {
+            if (e.t === sec && (e.type === 'chain_up' || e.type === 'push')) bonus += e.bonus;
+          }
+          return { gain: st.score - before - bonus, mult: mult };
+        };
+
+        // Forty seconds at a steady rate: the norm is there.
+        for (let i = 0; i < 40; i++) tick(24);
+        t.check(st.barSpm !== null, 'the norm is measured');
+
+        // Five seconds of a real push: two and a half strokes a minute
+        // above the norm - the most the excess can pay.
+        const ratios = [];
+        for (let i = 0; i < 5; i++) {
+          const r = tick(26.5);
+          if (r.gain > 0) ratios.push(r.gain / (3 * K.SCORE_PER_METER * r.mult));
+        }
+        t.check(ratios.length >= 3, 'the push is in flow (' + ratios.length + ' ticks)');
+        for (const x of ratios) {
+          t.check(x <= 2.001, 'a metre in flow never pays more than twice the base (' + x + ')');
+        }
+        t.near(Math.max.apply(null, ratios), 2, 0.05, 'and a full push pays exactly twice');
+      }
+    },
+    {
+      name: 'game/the-chain-holds-through-the-grace',
+      covers: ['run_score.js:tick'],
+      async run(t) {
+        const sim = await t.boot({ seed: 3 });
+        const R = sim.ctx.RunScore;
+        const K = R._internals;
+        const st = R.createRun({});
+        let sec = 0;
+        let dist = 0;
+        const tick = (spm) => {
+          sec += 1;
+          dist += 3;
+          R.tick(st, { activeSeconds: sec, distance: dist, strokes: sec, spm: spm, watts: 150 });
+          return {
+            out: st.outOfFlowSeconds,
+            mult: st.multiplier,
+            down: st.events.some((e) => e.type === 'chain_down' && e.t === sec)
+          };
+        };
+
+        for (let i = 0; i < 40; i++) tick(24);
+        for (let i = 0; i < 20; i++) tick(32);
+        t.check(st.multiplier >= 2, 'the push built a chain (' + st.multiplier + ')');
+        const top = st.multiplier;
+
+        // The rower eases off: the chain holds for the grace period, then
+        // bleeds.
+        const eased = [];
+        for (let i = 0; i < 40; i++) eased.push(tick(18));
+        t.check(eased.some((s) => s.out > 0), 'the rower left the flow');
+        for (const s of eased) {
+          if (s.out < K.FLOW_GRACE_S) {
+            t.eq(s.down, false, 'the chain holds inside the grace (' + s.out + ' s out of flow)');
+          }
+        }
+        t.check(eased.some((s) => s.out >= K.FLOW_GRACE_S && s.down),
+          'and it bleeds once the grace is over');
+        t.check(st.multiplier < top, 'the chain came down');
+      }
+    },
+    {
+      name: 'game/the-sweep-of-light-only-when-the-livery-changed',
+      covers: ['costume.js:changed'],
+      async run(t) {
+        const sim = await t.boot({ seed: 3 });
+        const C = sim.ctx.Costume;
+        t.eq(C.changed(C.livery(5), C.livery(5)), false, 'the same livery twice is not a change');
+        t.eq(C.changed(C.livery(5), C.livery(20)), true, 'another livery is a change');
+        t.eq(C.changed(null, C.livery(5)), false, 'and a first session has nothing to show');
+      }
+    },
+    {
+      name: 'game/the-course-is-the-rowers-own-day-and-hour',
+      covers: ['daily_course.js:dateKey', 'daily_course.js:hourKey'],
+      async run(t) {
+        const sim = await t.boot({ seed: 3 });
+        const D = sim.ctx.DailyCourse;
+        t.eq(D.dateKey(new Date(2023, 10, 10, 8, 30, 0)), '2023-11-10',
+          'the tenth is written with two digits');
+        t.eq(D.dateKey(new Date(2023, 10, 9, 8, 30, 0)), '2023-11-09',
+          'and the ninth with a zero in front');
+
+        // The sky follows the hour on the rower's own clock, not UTC.
+        const when = new Date(2024, 0, 2, 15, 0, 0);
+        const hour = when.getHours();
+        const key = '2024-01-02-' + (hour < 10 ? '0' : '') + hour;
+        t.eq(D.forDate(when).dayIndex, D.hashString(key) % 1000,
+          'the sky is the sky of the hour on the rower\'s own clock');
+      }
     }
   ]
 };

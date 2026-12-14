@@ -72,8 +72,9 @@ async function main(argv) {
   fs.writeFileSync(path.join(__dirname, 'MUTATION.json'), JSON.stringify(all, null, 1));
 
   const count = (s) => all.filter((r) => r.status === s).length;
+  const byUnit = all.filter((r) => r.by === 'unit').length;
   process.stdout.write('\n' + all.length + ' defects in ' + ((Date.now() - started) / 1000).toFixed(0) + ' s: ' +
-    count('caught') + ' caught, ' + count('caught-by-crash') + ' caught only by an exception, ' +
+    count('caught') + ' caught (' + byUnit + ' by unit tests), ' + count('caught-by-crash') + ' caught only by an exception, ' +
     count('escaped') + ' escaped, ' + count('invalid') + ' unusable\n');
   for (const e of all.filter((r) => r.status === 'escaped')) process.stdout.write('  escaped: ' + e.id + '  (' + e.file + ')\n');
   for (const b of all.filter((r) => r.status === 'invalid')) process.stdout.write('  unusable: ' + b.id + '  ' + (b.why || '') + '\n');

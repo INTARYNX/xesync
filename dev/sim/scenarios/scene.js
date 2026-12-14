@@ -1614,6 +1614,114 @@ module.exports = {
           1.5 * 0.5 + 0.1 + sim.internals().koiReach(), 1e-9,
           'while the scene falls back on a shape of its own');
       }
+    },
+    {
+      name: 'scene/the-ghost-is-drawn-at-the-scale-of-the-water',
+      covers: ['rowing_display.js:updateGhost', 'rowing_display.js:ghostOffsetFor'],
+      async run(t) {
+        const sim = await sceneUp(t);
+        await sim.advance(100);
+
+        // A ghost that stays where it is: the gap is exactly what the
+        // player does.
+        sim.call('setGhostProfile', {
+          startTime: 0, duration: 600, distance: 10,
+          points: [{ t: 0, d: 10, phase: 0 }, { t: 600, d: 10, phase: 0 }]
+        });
+        sim.call('setConsoleSpeedAndSpm', 0.5, 24, 7, 10);
+        await sim.advance(200);
+
+        t.eq(u(sim, 'u_ghostOn'), 1, 'the ghost is on the water');
+        t.near(sim.internals().ghostOffset(), 0.3, 0.01,
+          'three metres of lead is three tenths of a unit');
+      }
+    },
+    {
+      name: 'scene/the-ghost-keeps-up-with-a-gap-that-moves',
+      covers: ['rowing_display.js:updateGhost'],
+      async run(t) {
+        const sim = await sceneUp(t);
+        await sim.advance(100);
+
+        // A ghost that rows at three metres a second from the same start:
+        // the gap grows three metres a second, and the ghost has to keep up.
+        sim.call('setGhostProfile', {
+          startTime: 0, duration: 600, distance: 1800,
+          points: [{ t: 0, d: 0, phase: 0 }, { t: 600, d: 1800, phase: 0 }]
+        });
+        sim.call('setConsoleSpeedAndSpm', 0.5, 24, 0, 0);
+        await sim.advance(50);
+        await sim.advance(1000);
+
+        t.near(sim.internals().ghostOffset(), 0.315, 0.05,
+          'a second later the ghost is where the gap says');
+      }
+    },
+    {
+      name: 'scene/the-ghost-makes-up-a-jump-in-a-stroke',
+      covers: ['rowing_display.js:updateGhost'],
+      async run(t) {
+        const sim = await sceneUp(t);
+        await sim.advance(100);
+
+        // A ghost that stays at ten metres; the player is level with it.
+        sim.call('setGhostProfile', {
+          startTime: 0, duration: 600, distance: 10,
+          points: [{ t: 0, d: 10, phase: 0 }, { t: 600, d: 10, phase: 0 }]
+        });
+        sim.call('setConsoleSpeedAndSpm', 0.5, 24, 10, 10);
+        await sim.advance(200);
+        t.near(sim.internals().ghostOffset(), 0, 0.02, 'the ghost is level with the rower');
+
+        // The machine's counter goes back two metres in one frame: the
+        // ghost has two metres to make up, and it does it in a stroke.
+        sim.call('setConsoleSpeedAndSpm', 0.5, 24, 8, 11);
+        await sim.advance(2000);
+        t.near(sim.internals().ghostOffset(), 0.2, 0.02,
+          'two seconds later the ghost is exactly where the gap says');
+      }
+    },
+    {
+      name: 'scene/the-ghost-pulls-away-when-the-rower-stops',
+      covers: ['rowing_display.js:setConsoleSpeedAndSpm', 'rowing_display.js:updateGhost'],
+      async run(t) {
+        const sim = await sceneUp(t);
+        await sim.advance(100);
+
+        // A ghost that stays at twenty metres; the rower rows up to it
+        // at one metre a second.
+        sim.call('setGhostProfile', {
+          startTime: 0, duration: 600, distance: 20,
+          points: [{ t: 0, d: 20, phase: 0 }, { t: 600, d: 20, phase: 0 }]
+        });
+        for (let i = 1; i <= 20; i++) {
+          sim.call('setConsoleSpeedAndSpm', 0.5, 24, i, i);
+          await sim.advance(1000);
+        }
+
+        // The machine keeps sending frames, the distance does not move:
+        // the ghost must stay where it is, not drift behind.
+        for (let i = 21; i <= 28; i++) {
+          sim.call('setConsoleSpeedAndSpm', 0, 0, 20, i);
+          await sim.advance(1000);
+        }
+        t.near(sim.internals().ghostOffset(), 0, 0.02,
+          'and it does not move while the rower is not moving');
+      }
+    },
+    {
+      name: 'scene/the-water-moves-at-the-pace-of-the-boat',
+      covers: ['rowing_display.js:frame'],
+      async run(t) {
+        const sim = await sceneUp(t);
+        sim.call('setConsoleSpeedAndSpm', 5, 24);
+        await sim.advance(500);
+        const start = u(sim, 'u_flow');
+        await sim.advance(10000);
+        const end = u(sim, 'u_flow');
+        t.near((start - end) / 10, 0.10, 0.02,
+          'the surface crosses a tenth of the screen in a second');
+      }
     }
   ]
 };
