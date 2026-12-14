@@ -38,3 +38,7 @@ captures/
 *.env
 # Debug captures of the koi (local scratch)
 .diag/
+# The rules of the AI agent working on this repo: local, never published
+CLAUDE.md
+AGENTS.md
+.claude/
