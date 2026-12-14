@@ -104,6 +104,28 @@ var XESYNC_CONFIG = {
 };
 ```
 
+The values in the repo's `config.js` point at the live server
+(`https://xesync.intarynx.com/api`). **A fork has to point them at its own
+backend** - copy `config.example.js` over `config.js`, or let the Android build
+patch it (`capacitor/build-capacitor.ps1 -ApiBaseUrl ...`). Left as they are, a
+fork writes its rowers' accounts and sessions into someone else's database.
+The home page must be served by the same server the app logs in to: it checks
+the token against its own API.
+
+### Fonts
+
+`SpaceGrotesk-Regular.ttf` is **not tracked** in the repo - it is a downloaded
+file, and the repository stays free of binaries. Download Space Grotesk from
+[Google Fonts](https://fonts.google.com/specimen/Space+Grotesk) (SIL Open Font
+License) and put it next to `app.html`:
+
+```
+SpaceGrotesk-Regular.ttf
+```
+
+The deploy script copies it to `dist/` with the rest. Without it the app falls
+back to the monospace font: everything still works, the look is just not the one.
+
 The app calls PostgREST RPC endpoints under `apiBaseUrl/rpc/*`:
 
 | Method | Endpoint | Description |

@@ -34,3 +34,7 @@ test-results/
 .playwright-mcp/
 # Captured sessions (dev/fetch_capture.js): real rowing data, kept local
 captures/
+# Secrets of the local stack (the mail worker's token lives in one)
+*.env
+# Debug captures of the koi (local scratch)
+.diag/

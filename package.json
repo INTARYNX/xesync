@@ -2,6 +2,16 @@
   "name": "xesync",
   "private": true,
   "version": "1.0.0",
+  "description": "A Bluetooth bridge between your Xebex rower and the web: live FTMS metrics, automatic session saving, WebGL animation.",
+  "license": "MIT",
+  "author": "INTARYNX",
+  "homepage": "https://xesync.intarynx.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/INTARYNX/xesync.git"
+  },
+  "bugs": { "url": "https://github.com/INTARYNX/xesync/issues" },
+  "keywords": ["rowing", "xebex", "ftms", "bluetooth", "webgl", "capacitor"],
   "scripts": {
     "test": "node --test \"tests/*.test.js\"",
     "test:sim": "node dev/sim/run.js",

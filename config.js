@@ -1,4 +1,10 @@
 // XeSync configuration
+//
+// These are the live addresses: the app talks to the server that holds the
+// accounts and the sessions. A fork has to point them at its own backend -
+// copy config.example.js over this file, or let the Android build patch it
+// (capacitor/build-capacitor.ps1 -ApiBaseUrl ...). Left as they are, a fork
+// writes its rowers' sessions into someone else's database.
 var XESYNC_CONFIG = {
   // Base URL for the PostgREST API.
   // Nginx proxies /api/ → http://127.0.0.1:3000 (PostgREST).
