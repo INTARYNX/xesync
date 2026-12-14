@@ -377,7 +377,7 @@ so existing installs/reviews carried over. Full setup is done:
   `/work/capacitor/keys/play-store-sa.json` (container path, gitignored).
 
 **Releasing an update:** bump `versionCode`/`versionName` in
-`android/app/build.gradle` and `appVersion` in `../config.js` (see the
+`android/app/build.gradle` and `appVersion` in `../app/config.js` (see the
 comment there - no build step syncs them automatically), then:
 ```powershell
 .\build-capacitor.ps1 -Release

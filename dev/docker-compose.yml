@@ -70,10 +70,10 @@ services:
     volumes:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./web-config.js:/usr/share/nginx/html/config.js:ro
-      - ../home.html:/usr/share/nginx/html/home.html:ro
-      - ../home.css:/usr/share/nginx/html/home.css:ro
-      - ../analytics.html:/usr/share/nginx/html/analytics.html:ro
-      - ../SpaceGrotesk-Regular.ttf:/usr/share/nginx/html/SpaceGrotesk-Regular.ttf:ro
+      - ../app/home.html:/usr/share/nginx/html/home.html:ro
+      - ../app/home.css:/usr/share/nginx/html/home.css:ro
+      - ../app/analytics.html:/usr/share/nginx/html/analytics.html:ro
+      - ../app/SpaceGrotesk-Regular.ttf:/usr/share/nginx/html/SpaceGrotesk-Regular.ttf:ro
 
 volumes:
   xesync-dev-pgdata:
