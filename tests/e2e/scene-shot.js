@@ -35,7 +35,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const OUT = path.join(ROOT, 'docs', 'images');
 
 function readShaders() {
-  const html = fs.readFileSync(path.join(ROOT, 'rowing_display.html'), 'utf8');
+  const html = fs.readFileSync(path.join(ROOT, 'app', 'rowing_display.html'), 'utf8');
   return {
     vs: html.match(/<script id="vs"[^>]*>([\s\S]*?)<\/script>/)[1],
     fs: html.match(/<script id="fs"[^>]*>([\s\S]*?)<\/script>/)[1]

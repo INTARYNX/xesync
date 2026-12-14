@@ -35,9 +35,9 @@ const ROOT = path.join(__dirname, '..', '..');
 
 function readSources() {
   return {
-    html: fs.readFileSync(path.join(ROOT, 'rowing_display.html'), 'utf8'),
-    js: fs.readFileSync(path.join(ROOT, 'rowing_display.js'), 'utf8'),
-    css: fs.readFileSync(path.join(ROOT, 'rowing_display.css'), 'utf8')
+    html: fs.readFileSync(path.join(ROOT, 'app', 'rowing_display.html'), 'utf8'),
+    js: fs.readFileSync(path.join(ROOT, 'app', 'rowing_display.js'), 'utf8'),
+    css: fs.readFileSync(path.join(ROOT, 'app', 'rowing_display.css'), 'utf8')
   };
 }
 

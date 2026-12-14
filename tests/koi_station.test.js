@@ -36,7 +36,7 @@ function loadAnimation() {
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  const file = path.join(__dirname, '..', 'rowing_display.js');
+  const file = path.join(__dirname, '..', 'app', 'rowing_display.js');
   vm.runInContext(fs.readFileSync(file, 'utf8'), sandbox, { filename: file });
   return sandbox.RowingAnimation;
 }

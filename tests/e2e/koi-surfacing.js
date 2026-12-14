@@ -30,7 +30,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..', '..');
-const FILE = 'file://' + path.join(ROOT, 'rowing_display.html').replace(/\\/g, '/');
+const FILE = 'file://' + path.join(ROOT, 'app', 'rowing_display.html').replace(/\\/g, '/');
 
 // Les ecrans a verifier. Le premier est celui de son telephone ; les
 // autres sont des formes qu'on trouve ailleurs : petit telephone, grand
@@ -49,7 +49,7 @@ const SCREENS = [
 const MAX_STEP_UNITS = 0.09 * 0.1;
 
 function readShaders() {
-  const html = fs.readFileSync(path.join(ROOT, 'rowing_display.html'), 'utf8');
+  const html = fs.readFileSync(path.join(ROOT, 'app', 'rowing_display.html'), 'utf8');
   const vs = html.match(/<script id="vs"[^>]*>([\s\S]*?)<\/script>/);
   const fsrc = html.match(/<script id="fs"[^>]*>([\s\S]*?)<\/script>/);
   if (!vs || !fsrc) throw new Error('blocs vs/fs introuvables dans rowing_display.html');

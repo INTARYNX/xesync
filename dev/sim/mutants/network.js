@@ -12,49 +12,49 @@
 module.exports = [
   {
     id: 'api-list-not-array',
-    file: 'api.js',
+    file: 'app/api.js',
     note: 'a list call that is not a list comes back whole, so the list of past sessions is broken',
     find: 'return Array.isArray(arr) ? arr : [];',
     replace: 'return arr;'
   },
   {
     id: 'api-last-row',
-    file: 'api.js',
+    file: 'app/api.js',
     note: 'a call that answers with several rows takes the last one instead of the first, so the wrong session is shown',
     find: 'return Array.isArray(arr) ? arr[0] : arr;',
     replace: 'return Array.isArray(arr) ? arr[arr.length - 1] : arr;'
   },
   {
     id: 'api-content-type',
-    file: 'api.js',
+    file: 'app/api.js',
     note: 'the body is no longer sent as JSON, so the server refuses every call',
     find: "headers: { 'Content-Type': 'application/json' },",
     replace: "headers: { 'Content-Type': 'text/plain' },"
   },
   {
     id: 'api-save-timeout',
-    file: 'api.js',
+    file: 'app/api.js',
     note: 'the caller\'s own deadline is thrown away, so saving a workout and sending a capture give up after 10 s instead of 30 s',
     find: 'return request(path, body, timeoutMs || CALL_TIMEOUT_MS).then(function (arr) {',
     replace: 'return request(path, body, CALL_TIMEOUT_MS).then(function (arr) {'
   },
   {
     id: 'bridge-ftms-min-bytes',
-    file: 'bridge.js',
+    file: 'app/bridge.js',
     note: 'a short numeric string is accepted as a rower frame, so the session shows nonsense',
     find: 'var FTMS_MIN_BYTES = 20;',
     replace: 'var FTMS_MIN_BYTES = 8;'
   },
   {
     id: 'bridge-legacy-action',
-    file: 'bridge.js',
+    file: 'app/bridge.js',
     note: 'a raw frame from the AppInventor shell goes to no handler, so the session never starts',
     find: "dispatch({ action: 'ftmsData', data: json.trim(), legacy: true });",
     replace: "dispatch({ action: 'ftmsdata', data: json.trim(), legacy: true });"
   },
   {
     id: 'bridge-double-encode',
-    file: 'bridge.js',
+    file: 'app/bridge.js',
     note: 'the messages the app sends are encoded twice, so the AppInventor shell understands nothing',
     find: 'ai.setWebViewString(payload);',
     replace: 'ai.setWebViewString(JSON.stringify(payload));'
@@ -89,28 +89,28 @@ module.exports = [
   },
   {
     id: 'capture-record-timestamp',
-    file: 'capture.js',
+    file: 'app/capture.js',
     note: 'a record carries the clock of the phone instead of the milliseconds since the capture opened, so a replay cannot line up',
     find: 'record[0] = t - current.t0;',
     replace: 'record[0] = t;'
   },
   {
     id: 'capture-meta-every-chunk',
-    file: 'capture.js',
+    file: 'app/capture.js',
     note: 'the meta (build, screen, clock zone) is written in every chunk instead of the first one only',
     find: 'if (current.seq === 0 && current.meta) body.meta = current.meta;',
     replace: 'if (current.meta) body.meta = current.meta;'
   },
   {
     id: 'capture-no-retry',
-    file: 'capture.js',
+    file: 'app/capture.js',
     note: 'the retry is never armed, so a chunk that failed never goes out again and the recording stays on the phone',
     find: 'retryTimer = cfg.setTimer(function () { retryTimer = null; drain(); }, RETRY_MS);',
     replace: 'retryTimer = null;'
   },
   {
     id: 'capture-not-logged-in',
-    file: 'capture.js',
+    file: 'app/capture.js',
     note: 'not being logged in is shown as the server being down, so the badge lies about the network',
     find: "if (!(e && e.notLoggedIn)) stats.server = 'down';",
     replace: "if (e && e.notLoggedIn) stats.server = 'down';"

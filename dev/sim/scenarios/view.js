@@ -106,8 +106,8 @@ module.exports = {
 
     {
       name: 'view/the-first-word-is-lets-go',
-      covers: ['coaching.js:tick', 'coaching_text.js:resolve', 'coaching_view.js:showMessage',
-               'controller.js:onFtmsTick'],
+      covers: ['app/coaching.js:tick', 'app/coaching_text.js:resolve', 'app/coaching_view.js:showMessage',
+               'app/controller.js:onFtmsTick'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -128,7 +128,7 @@ module.exports = {
 
     {
       name: 'view/the-milestones-are-said-on-the-way',
-      covers: ['coaching.js:checkMilestones', 'coaching_text.js:resolve', 'coaching_view.js:showMessage'],
+      covers: ['app/coaching.js:checkMilestones', 'app/coaching_text.js:resolve', 'app/coaching_view.js:showMessage'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -155,7 +155,7 @@ module.exports = {
 
     {
       name: 'view/the-coaching-journal-keeps-the-milestones',
-      covers: ['coaching.js:checkMilestones', 'coaching.js:getSessionEvents'],
+      covers: ['app/coaching.js:checkMilestones', 'app/coaching.js:getSessionEvents'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -174,7 +174,7 @@ module.exports = {
 
     {
       name: 'view/the-duration-mark-comes-at-five-minutes',
-      covers: ['coaching.js:checkDurationMarks', 'coaching_text.js:resolve'],
+      covers: ['app/coaching.js:checkDurationMarks', 'app/coaching_text.js:resolve'],
       async run(t) {
         const sim = await t.boot();
         const C = sim.ctx.Coaching;
@@ -197,7 +197,7 @@ module.exports = {
 
     {
       name: 'view/the-texts-of-the-coaching',
-      covers: ['coaching_text.js:resolve', 'coaching_text.js:CATALOG'],
+      covers: ['app/coaching_text.js:resolve', 'app/coaching_text.js:CATALOG'],
       async run(t) {
         const sim = await t.boot();
         const resolve = (k, a) => sim.ctx.CoachingText.resolve(k, a);
@@ -241,7 +241,7 @@ module.exports = {
 
     {
       name: 'view/an-unknown-text-is-empty',
-      covers: ['coaching_text.js:resolve'],
+      covers: ['app/coaching_text.js:resolve'],
       async run(t) {
         const sim = await t.boot();
         t.eq(sim.ctx.CoachingText.resolve('nothingAtAll'), '', 'a text that does not exist says nothing');
@@ -253,8 +253,8 @@ module.exports = {
 
     {
       name: 'view/a-cadence-challenge-is-proposed',
-      covers: ['coaching.js:tryStartCadenceChallenge', 'coaching.js:tryStartChallenge',
-               'coaching.js:tick'],
+      covers: ['app/coaching.js:tryStartCadenceChallenge', 'app/coaching.js:tryStartChallenge',
+               'app/coaching.js:tick'],
       async run(t) {
         const sim = await t.boot();
         const C = sim.ctx.Coaching;
@@ -284,7 +284,7 @@ module.exports = {
 
     {
       name: 'view/a-cadence-challenge-goes-and-is-won',
-      covers: ['coaching.js:tickChallenge', 'coaching.js:endChallenge', 'coaching.js:onPause'],
+      covers: ['app/coaching.js:tickChallenge', 'app/coaching.js:endChallenge', 'app/coaching.js:onPause'],
       async run(t) {
         const sim = await t.boot();
         const C = sim.ctx.Coaching;
@@ -322,7 +322,7 @@ module.exports = {
 
     {
       name: 'view/a-cadence-challenge-nobody-followed-is-neutral',
-      covers: ['coaching.js:tickChallenge', 'coaching.js:endChallenge'],
+      covers: ['app/coaching.js:tickChallenge', 'app/coaching.js:endChallenge'],
       async run(t) {
         const sim = await t.boot();
         const C = sim.ctx.Coaching;
@@ -347,8 +347,8 @@ module.exports = {
 
     {
       name: 'view/a-sprint-is-proposed-and-run',
-      covers: ['coaching.js:tryStartDistanceChallenge', 'coaching.js:tickChallenge',
-               'coaching.js:endChallenge'],
+      covers: ['app/coaching.js:tryStartDistanceChallenge', 'app/coaching.js:tickChallenge',
+               'app/coaching.js:endChallenge'],
       async run(t) {
         const sim = await t.boot();
         const C = sim.ctx.Coaching;
@@ -389,7 +389,7 @@ module.exports = {
 
     {
       name: 'view/a-challenge-that-lost-the-signal-is-interrupted',
-      covers: ['coaching.js:tick', 'coaching.js:endChallenge'],
+      covers: ['app/coaching.js:tick', 'app/coaching.js:endChallenge'],
       async run(t) {
         const sim = await t.boot();
         const C = sim.ctx.Coaching;
@@ -415,7 +415,7 @@ module.exports = {
 
     {
       name: 'view/a-pause-interrupts-the-challenge',
-      covers: ['coaching.js:onPause', 'coaching.js:endChallenge'],
+      covers: ['app/coaching.js:onPause', 'app/coaching.js:endChallenge'],
       async run(t) {
         const sim = await t.boot();
         const C = sim.ctx.Coaching;
@@ -473,7 +473,7 @@ module.exports = {
 
     {
       name: 'view/the-resume-after-a-pause-is-said',
-      covers: ['coaching.js:onResume', 'coaching.js:tick'],
+      covers: ['app/coaching.js:onResume', 'app/coaching.js:tick'],
       async run(t) {
         const sim = await t.boot();
         const C = sim.ctx.Coaching;
@@ -494,7 +494,7 @@ module.exports = {
 
     {
       name: 'view/the-zen-mode-says-nothing',
-      covers: ['coaching.js:setMode', 'coaching.js:tick', 'controller.js:chooseGameMode'],
+      covers: ['app/coaching.js:setMode', 'app/coaching.js:tick', 'app/controller.js:chooseGameMode'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -524,8 +524,8 @@ module.exports = {
 
     {
       name: 'view/the-coaching-banner-hides-itself',
-      covers: ['coaching_view.js:showMessage', 'coaching_view.js:hideMessage',
-               'coaching_view.js:reset'],
+      covers: ['app/coaching_view.js:showMessage', 'app/coaching_view.js:hideMessage',
+               'app/coaching_view.js:reset'],
       async run(t) {
         const sim = await t.boot();
 
@@ -550,7 +550,7 @@ module.exports = {
 
     {
       name: 'view/the-challenge-indicator-follows-the-challenge',
-      covers: ['coaching_view.js:renderChallenge', 'coaching_view.js:hideChallenge'],
+      covers: ['app/coaching_view.js:renderChallenge', 'app/coaching_view.js:hideChallenge'],
       async run(t) {
         const sim = await t.boot();
         const V = sim.ctx.CoachingView;
@@ -595,7 +595,7 @@ module.exports = {
 
     {
       name: 'view/the-coaching-summary-tells-what-happened',
-      covers: ['controller.js:summarizeCoaching', 'coaching_text.js:resolve'],
+      covers: ['app/controller.js:summarizeCoaching', 'app/coaching_text.js:resolve'],
       async run(t) {
         const sim = await t.boot();
         const events = [
@@ -630,7 +630,7 @@ module.exports = {
 
     {
       name: 'view/the-cadence-recap-counts-whole-seconds',
-      covers: ['controller.js:summarizeCoaching', 'coaching_text.js:cadenceRecap'],
+      covers: ['app/controller.js:summarizeCoaching', 'app/coaching_text.js:cadenceRecap'],
       async run(t) {
         const sim = await t.boot();
         const sum = sim.ctx.summarizeCoaching([
@@ -646,7 +646,7 @@ module.exports = {
     },
     {
       name: 'view/the-sprint-best-is-remembered',
-      covers: ['controller.js:recordSprintResult', 'controller.js:loadSprintBests'],
+      covers: ['app/controller.js:recordSprintResult', 'app/controller.js:loadSprintBests'],
       async run(t) {
         const sim = await t.boot();
         t.eq(sim.ctx.recordSprintResult(350, 40), null, 'the first time there is no best');
@@ -665,7 +665,7 @@ module.exports = {
 
     {
       name: 'view/a-short-session-is-one-row',
-      covers: ['splits.js:computeSplitsTable', 'splits.js:computePortion', 'splits.js:buildSplitBoundaries'],
+      covers: ['app/splits.js:computeSplitsTable', 'app/splits.js:computePortion', 'app/splits.js:buildSplitBoundaries'],
       async run(t) {
         const sim = await t.boot();
         const samples = steadySamples(30, 3);
@@ -689,8 +689,8 @@ module.exports = {
 
     {
       name: 'view/the-rows-are-every-500-metres',
-      covers: ['splits.js:buildSplitBoundaries', 'splits.js:findTimeAtDistance',
-               'splits.js:interpAt'],
+      covers: ['app/splits.js:buildSplitBoundaries', 'app/splits.js:findTimeAtDistance',
+               'app/splits.js:interpAt'],
       async run(t) {
         const sim = await t.boot();
         const samples = steadySamples(400, 5);
@@ -711,7 +711,7 @@ module.exports = {
 
     {
       name: 'view/the-split-grows-with-the-session',
-      covers: ['splits.js:pickSplitMeters', 'splits.js:buildSplitBoundaries'],
+      covers: ['app/splits.js:pickSplitMeters', 'app/splits.js:buildSplitBoundaries'],
       async run(t) {
         const sim = await t.boot();
         const pick = sim.ctx.Splits._internals.pickSplitMeters;
@@ -736,7 +736,7 @@ module.exports = {
 
     {
       name: 'view/a-gap-makes-the-rows-unreadable',
-      covers: ['splits.js:hasGapAt', 'splits.js:computePortion', 'splits.js:hrCoverage'],
+      covers: ['app/splits.js:hasGapAt', 'app/splits.js:computePortion', 'app/splits.js:hrCoverage'],
       async run(t) {
         const sim = await t.boot();
         // Le rameur rame, puis le Bluetooth se tait neuf secondes : le
@@ -766,7 +766,7 @@ module.exports = {
 
     {
       name: 'view/without-a-heart-rate-there-is-no-average',
-      covers: ['splits.js:hrCoverage', 'splits.js:computePortion', 'splits.js:formatIntOrDash'],
+      covers: ['app/splits.js:hrCoverage', 'app/splits.js:computePortion', 'app/splits.js:formatIntOrDash'],
       async run(t) {
         const sim = await t.boot();
         const samples = steadySamples(30, 3);
@@ -778,7 +778,7 @@ module.exports = {
 
     {
       name: 'view/with-a-heart-rate-there-is-one',
-      covers: ['splits.js:hrCoverage', 'splits.js:computePortion'],
+      covers: ['app/splits.js:hrCoverage', 'app/splits.js:computePortion'],
       async run(t) {
         const sim = await t.boot();
         const samples = steadySamples(30, 3, { hr: 140 });
@@ -790,7 +790,7 @@ module.exports = {
 
     {
       name: 'view/a-heart-rate-on-part-of-the-session-is-not-enough',
-      covers: ['splits.js:hrCoverage', 'splits.js:HR_COVERAGE_MIN'],
+      covers: ['app/splits.js:hrCoverage', 'app/splits.js:HR_COVERAGE_MIN'],
       async run(t) {
         const sim = await t.boot();
         // La ceinture n'a repondu que pendant la premiere moitie.
@@ -803,7 +803,7 @@ module.exports = {
 
     {
       name: 'view/an-empty-session-has-one-empty-row',
-      covers: ['splits.js:computeSplitsTable', 'splits.js:computePortion'],
+      covers: ['app/splits.js:computeSplitsTable', 'app/splits.js:computePortion'],
       async run(t) {
         const sim = await t.boot();
         const table = sim.ctx.Splits.computeSplitsTable([], 0);
@@ -820,7 +820,7 @@ module.exports = {
 
     {
       name: 'view/the-time-of-the-session-is-read-from-the-last-sample',
-      covers: ['splits.js:computeSplitsTable'],
+      covers: ['app/splits.js:computeSplitsTable'],
       async run(t) {
         const sim = await t.boot();
         const samples = steadySamples(30, 3);
@@ -832,7 +832,7 @@ module.exports = {
 
     {
       name: 'view/the-time-is-read-as-minutes-and-seconds',
-      covers: ['splits.js:formatTime'],
+      covers: ['app/splits.js:formatTime'],
       async run(t) {
         const sim = await t.boot();
         const f = sim.ctx.Splits._internals.formatTime;
@@ -849,7 +849,7 @@ module.exports = {
 
     {
       name: 'view/the-pace-is-read-as-minutes-and-tenths',
-      covers: ['splits.js:formatPace'],
+      covers: ['app/splits.js:formatPace'],
       async run(t) {
         const sim = await t.boot();
         const f = sim.ctx.Splits._internals.formatPace;
@@ -866,7 +866,7 @@ module.exports = {
 
     {
       name: 'view/a-distance-that-goes-back-does-not-hang-the-table',
-      covers: ['splits.js:buildSplitBoundaries', 'splits.js:findTimeAtDistance'],
+      covers: ['app/splits.js:buildSplitBoundaries', 'app/splits.js:findTimeAtDistance'],
       async run(t) {
         const sim = await t.boot();
         // La machine a remis son compteur a zero au milieu : la distance
@@ -885,8 +885,8 @@ module.exports = {
 
     {
       name: 'view/the-splits-are-on-the-end-of-session-screen',
-      covers: ['splits.js:computeSplitsTable', 'view.js:renderSplitsTable',
-               'controller.js:onBeforeSave'],
+      covers: ['app/splits.js:computeSplitsTable', 'app/view.js:renderSplitsTable',
+               'app/controller.js:onBeforeSave'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -922,8 +922,8 @@ module.exports = {
 
     {
       name: 'view/a-session-with-a-hole-in-it-says-so-in-the-table',
-      covers: ['splits.js:hasGapAt', 'view.js:renderSplitsTable',
-               'ftms_integration.js:recordSample'],
+      covers: ['app/splits.js:hasGapAt', 'app/view.js:renderSplitsTable',
+               'app/ftms_integration.js:recordSample'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -954,7 +954,7 @@ module.exports = {
 
     {
       name: 'view/the-end-of-the-session-says-where-it-went',
-      covers: ['view.js:renderPostWorkout'],
+      covers: ['app/view.js:renderPostWorkout'],
       async run(t) {
         const sim = await t.boot();
 
@@ -979,7 +979,7 @@ module.exports = {
 
     {
       name: 'view/the-workouts-button-is-only-there-with-an-account',
-      covers: ['view.js:renderPostWorkout'],
+      covers: ['app/view.js:renderPostWorkout'],
       async run(t) {
         const sim = await t.boot();
         sim.call('renderPostWorkout', 'online', true, null, null, null);
@@ -991,7 +991,7 @@ module.exports = {
 
     {
       name: 'view/the-score-is-on-the-end-of-session-screen',
-      covers: ['view.js:renderRunScore', 'controller.js:onBeforeSave', 'run_score.js:summarize'],
+      covers: ['app/view.js:renderRunScore', 'app/controller.js:onBeforeSave', 'app/run_score.js:summarize'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -1012,7 +1012,7 @@ module.exports = {
 
     {
       name: 'view/a-session-without-the-game-shows-no-score',
-      covers: ['view.js:renderRunScore', 'controller.js:onBeforeSave'],
+      covers: ['app/view.js:renderRunScore', 'app/controller.js:onBeforeSave'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -1028,7 +1028,7 @@ module.exports = {
 
     {
       name: 'view/the-koi-and-the-ghost-are-on-the-end-of-session-screen',
-      covers: ['view.js:renderRunScore'],
+      covers: ['app/view.js:renderRunScore'],
       async run(t) {
         const sim = await t.boot();
         sim.call('renderPostWorkout', 'online', true, null, null, {
@@ -1059,7 +1059,7 @@ module.exports = {
 
     {
       name: 'view/the-challenges-are-shown-with-the-splits',
-      covers: ['view.js:renderCoachingSummary', 'view.js:renderSplitsTable'],
+      covers: ['app/view.js:renderCoachingSummary', 'app/view.js:renderSplitsTable'],
       async run(t) {
         const sim = await t.boot();
         const summary = {
@@ -1097,7 +1097,7 @@ module.exports = {
 
     {
       name: 'view/a-session-without-challenges-hides-their-section',
-      covers: ['view.js:renderCoachingSummary', 'view.js:renderSplitsTable'],
+      covers: ['app/view.js:renderCoachingSummary', 'app/view.js:renderSplitsTable'],
       async run(t) {
         const sim = await t.boot();
         sim.call('renderPostWorkout', 'online', true, null, null, null);
@@ -1110,7 +1110,7 @@ module.exports = {
 
     {
       name: 'view/the-workouts-button-takes-the-rower-to-their-workouts',
-      covers: ['controller.js:postWorkoutGoWorkouts'],
+      covers: ['app/controller.js:postWorkoutGoWorkouts'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -1128,7 +1128,7 @@ module.exports = {
 
     {
       name: 'view/the-login-button-takes-the-rower-to-the-login-screen',
-      covers: ['controller.js:postWorkoutGoLogin'],
+      covers: ['app/controller.js:postWorkoutGoLogin'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -1146,7 +1146,7 @@ module.exports = {
 
     {
       name: 'view/the-end-of-the-session-comes-up-over-the-app',
-      covers: ['controller.js:onWorkoutComplete', 'view.js:renderPostWorkout'],
+      covers: ['app/controller.js:onWorkoutComplete', 'app/view.js:renderPostWorkout'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -1167,7 +1167,7 @@ module.exports = {
 
     {
       name: 'view/the-top-bar-is-hidden-on-the-water',
-      covers: ['view.js:render', 'view.js:goScreen'],
+      covers: ['app/view.js:render', 'app/view.js:goScreen'],
       async run(t) {
         const sim = await t.boot();
         t.check(sim.document.getElementById('topbar').classList.contains('visible'),
@@ -1188,7 +1188,7 @@ module.exports = {
 
     {
       name: 'view/only-one-screen-is-shown-at-a-time',
-      covers: ['view.js:render', 'view.js:goScreen'],
+      covers: ['app/view.js:render', 'app/view.js:goScreen'],
       async run(t) {
         const sim = await t.boot();
         t.check(active(sim, 'screen-login'), 'the login screen is the one that is shown');
@@ -1206,7 +1206,7 @@ module.exports = {
 
     {
       name: 'view/the-top-bar-buttons-follow-the-connection',
-      covers: ['view.js:render', 'view.js:setDisplay'],
+      covers: ['app/view.js:render', 'app/view.js:setDisplay'],
       async run(t) {
         const sim = await t.boot();
         t.eq(display(sim, 'tbar-scan-btn'), '', 'the scan button is there when nothing is connected');
@@ -1235,7 +1235,7 @@ module.exports = {
 
     {
       name: 'view/only-one-card-is-shown-at-a-time',
-      covers: ['view.js:openOverlay', 'view.js:closeOverlay'],
+      covers: ['app/view.js:openOverlay', 'app/view.js:closeOverlay'],
       async run(t) {
         const sim = await t.boot();
         t.check(!shown(sim, 'exit-confirm'), 'no card at the start');
@@ -1259,7 +1259,7 @@ module.exports = {
 
     {
       name: 'view/the-scan-shows-what-it-is-doing',
-      covers: ['view.js:render', 'view.js:renderScanSearching', 'controller.js:startScan'],
+      covers: ['app/view.js:render', 'app/view.js:renderScanSearching', 'app/controller.js:startScan'],
       async run(t) {
         const sim = await t.boot();
         t.eq(display(sim, 'scan-idle'), 'flex', 'the idle scan is shown');
@@ -1275,7 +1275,7 @@ module.exports = {
 
     {
       name: 'view/the-scan-looks-for-the-rower-it-remembered',
-      covers: ['view.js:renderScanSearching', 'controller.js:getRememberedDevice'],
+      covers: ['app/view.js:renderScanSearching', 'app/controller.js:getRememberedDevice'],
       async run(t) {
         const sim = await t.boot({
           setup(w) {
@@ -1291,7 +1291,7 @@ module.exports = {
 
     {
       name: 'view/a-scan-that-cannot-be-done-says-so',
-      covers: ['view.js:renderScanError'],
+      covers: ['app/view.js:renderScanError'],
       async run(t) {
         const sim = await t.boot();
         sim.call('renderScanError', 'BLUETOOTH IS OFF');
@@ -1308,7 +1308,7 @@ module.exports = {
 
     {
       name: 'view/the-list-of-rowers-shows-what-was-found',
-      covers: ['view.js:renderDeviceList'],
+      covers: ['app/view.js:renderDeviceList'],
       async run(t) {
         const sim = await t.boot();
         let picked = null;
@@ -1331,7 +1331,7 @@ module.exports = {
 
     {
       name: 'view/an-empty-list-of-rowers-says-so',
-      covers: ['view.js:renderDeviceList'],
+      covers: ['app/view.js:renderDeviceList'],
       async run(t) {
         const sim = await t.boot();
         sim.call('renderDeviceList', [], () => {});
@@ -1342,7 +1342,7 @@ module.exports = {
 
     {
       name: 'view/the-badge-shows-the-initials-of-the-rower',
-      covers: ['view.js:setUserBadge', 'controller.js:setSession'],
+      covers: ['app/view.js:setUserBadge', 'app/controller.js:setSession'],
       async run(t) {
         const sim = await t.boot();
         sim.call('setUserBadge', 'alice');
@@ -1355,7 +1355,7 @@ module.exports = {
 
     {
       name: 'view/the-status-lines-say-what-happened',
-      covers: ['view.js:setLoginStatus', 'view.js:setRegisterStatus'],
+      covers: ['app/view.js:setLoginStatus', 'app/view.js:setRegisterStatus'],
       async run(t) {
         const sim = await t.boot();
         sim.call('setLoginStatus', 'Wrong password. Type it again.');
@@ -1374,7 +1374,7 @@ module.exports = {
 
     {
       name: 'view/the-connecting-label-says-what-is-happening',
-      covers: ['view.js:setConnectingLabel', 'controller.js:onConnectResult'],
+      covers: ['app/view.js:setConnectingLabel', 'app/controller.js:onConnectResult'],
       async run(t) {
         const sim = await t.boot();
         sim.call('setConnectingLabel', 'CONNECTING...');
@@ -1396,7 +1396,7 @@ module.exports = {
 
     {
       name: 'view/the-loading-overlay-comes-and-goes',
-      covers: ['view.js:showLoadingOverlay', 'view.js:hideLoadingOverlay'],
+      covers: ['app/view.js:showLoadingOverlay', 'app/view.js:hideLoadingOverlay'],
       async run(t) {
         const sim = await t.boot();
         t.check(shown(sim, 'loading-overlay'), 'the loading overlay is up when the app starts');
@@ -1409,7 +1409,7 @@ module.exports = {
 
     {
       name: 'view/the-boot-splash-goes-away',
-      covers: ['view.js:hideBootSplash', 'controller.js:finishBoot'],
+      covers: ['app/view.js:hideBootSplash', 'app/controller.js:finishBoot'],
       async run(t) {
         const sim = await t.boot({ bootMs: 0 });
         t.check(sim.document.getElementById('boot-splash'), 'the splash is up while the app starts');
@@ -1431,7 +1431,7 @@ module.exports = {
 
     {
       name: 'view/the-offline-notice-is-only-on-the-login-screen',
-      covers: ['view.js:render', 'controller.js:goOffline'],
+      covers: ['app/view.js:render', 'app/controller.js:goOffline'],
       async run(t) {
         const sim = await t.boot({ online: false });
         t.eq(sim.ui().offline, true, 'the app knows it is alone');
@@ -1447,7 +1447,7 @@ module.exports = {
 
     {
       name: 'view/the-capture-badge-says-what-the-server-is-doing',
-      covers: ['view.js:setCaptureBadge'],
+      covers: ['app/view.js:setCaptureBadge'],
       async run(t) {
         const sim = await t.boot();
         sim.call('setCaptureBadge', { server: 'ok', frames: 10, sent: 10 });
@@ -1475,7 +1475,7 @@ module.exports = {
 
     {
       name: 'view/the-text-of-the-app-is-never-read-as-code',
-      covers: ['view.js:escHtml'],
+      covers: ['app/view.js:escHtml'],
       async run(t) {
         const sim = await t.boot();
         t.eq(sim.ctx.escHtml('<b>'), '&lt;b&gt;', 'the brackets are escaped');
@@ -1490,7 +1490,7 @@ module.exports = {
 
     {
       name: 'view/the-conditions-of-the-day-are-the-same-for-everyone',
-      covers: ['daily_course.js:forDate', 'daily_course.js:hashString'],
+      covers: ['app/daily_course.js:forDate', 'app/daily_course.js:hashString'],
       async run(t) {
         const sim = await t.boot();
         const when = new Date(2024, 0, 2, 3, 4, 5);
@@ -1506,7 +1506,7 @@ module.exports = {
 
     {
       name: 'view/the-conditions-change-with-the-hour',
-      covers: ['daily_course.js:forDate', 'daily_course.js:hourKey'],
+      covers: ['app/daily_course.js:forDate', 'app/daily_course.js:hourKey'],
       async run(t) {
         const sim = await t.boot();
         const morning = sim.ctx.DailyCourse.forDate(new Date(2024, 0, 2, 3, 4, 5));
@@ -1523,7 +1523,7 @@ module.exports = {
 
     {
       name: 'view/the-day-is-the-local-day',
-      covers: ['daily_course.js:dateKey'],
+      covers: ['app/daily_course.js:dateKey'],
       async run(t) {
         const sim = await t.boot();
         const key = sim.ctx.DailyCourse.dateKey;
@@ -1539,7 +1539,7 @@ module.exports = {
 
     {
       name: 'view/the-start-menu-waits-for-the-first-stroke',
-      covers: ['controller.js:enterRowing', 'controller.js:onFtmsSessionStart', 'view.js:goScreen'],
+      covers: ['app/controller.js:enterRowing', 'app/controller.js:onFtmsSessionStart', 'app/view.js:goScreen'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -1557,8 +1557,8 @@ module.exports = {
 
     {
       name: 'view/the-session-ends-on-the-connection-screen',
-      covers: ['controller.js:onLeaveRowing', 'controller.js:onWorkoutComplete',
-               'ftms_integration.js:exitSession'],
+      covers: ['app/controller.js:onLeaveRowing', 'app/controller.js:onWorkoutComplete',
+               'app/ftms_integration.js:exitSession'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -1575,7 +1575,7 @@ module.exports = {
 
     {
       name: 'view/the-exit-is-asked-before',
-      covers: ['controller.js:doExit', 'controller.js:hideExitConfirm'],
+      covers: ['app/controller.js:doExit', 'app/controller.js:hideExitConfirm'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -1594,7 +1594,7 @@ module.exports = {
 
     {
       name: 'view/the-quit-from-the-login-screen-asks-nothing',
-      covers: ['controller.js:doExit'],
+      covers: ['app/controller.js:doExit'],
       async run(t) {
         const sim = await t.boot();
         sim.call('doExit');
@@ -1609,8 +1609,8 @@ module.exports = {
 
     {
       name: 'view/a-rower-who-fades-is-not-asked-to-sprint',
-      covers: ['coaching.js:isTrendingDown', 'coaching.js:tryStartChallenge',
-               'coaching.js:avgOf'],
+      covers: ['app/coaching.js:isTrendingDown', 'app/coaching.js:tryStartChallenge',
+               'app/coaching.js:avgOf'],
       async run(t) {
         const sim = await t.boot();
         const C = sim.ctx.Coaching;
@@ -1637,8 +1637,8 @@ module.exports = {
 
     {
       name: 'view/the-coach-stops-asking-after-two-challenges',
-      covers: ['coaching.js:endChallenge', 'coaching.js:tryStartChallenge',
-               'coaching.js:checkDurationMarks'],
+      covers: ['app/coaching.js:endChallenge', 'app/coaching.js:tryStartChallenge',
+               'app/coaching.js:checkDurationMarks'],
       async run(t) {
         const sim = await t.boot();
         const C = sim.ctx.Coaching;
@@ -1663,8 +1663,8 @@ module.exports = {
 
     {
       name: 'view/the-coach-asks-for-a-sprint-when-the-rower-moves-without-stroking',
-      covers: ['coaching.js:tryStartCadenceChallenge', 'coaching.js:tryStartChallenge',
-               'coaching.js:tryStartDistanceChallenge'],
+      covers: ['app/coaching.js:tryStartCadenceChallenge', 'app/coaching.js:tryStartChallenge',
+               'app/coaching.js:tryStartDistanceChallenge'],
       async run(t) {
         const sim = await t.boot();
         const C = sim.ctx.Coaching;
@@ -1685,7 +1685,7 @@ module.exports = {
 
     {
       name: 'view/a-sprint-that-times-out-is-not-completed',
-      covers: ['coaching.js:tickChallenge', 'coaching.js:endChallenge'],
+      covers: ['app/coaching.js:tickChallenge', 'app/coaching.js:endChallenge'],
       async run(t) {
         const sim = await t.boot();
         const C = sim.ctx.Coaching;
@@ -1723,7 +1723,7 @@ module.exports = {
 
     {
       name: 'view/a-sprint-that-lost-the-signal-is-interrupted',
-      covers: ['coaching.js:tick', 'coaching.js:endChallenge'],
+      covers: ['app/coaching.js:tick', 'app/coaching.js:endChallenge'],
       async run(t) {
         const sim = await t.boot();
         const C = sim.ctx.Coaching;
@@ -1744,7 +1744,7 @@ module.exports = {
 
     {
       name: 'view/the-coach-does-not-invent-a-speed-from-two-packets',
-      covers: ['coaching.js:recentSpeedMps', 'coaching.js:tryStartChallenge'],
+      covers: ['app/coaching.js:recentSpeedMps', 'app/coaching.js:tryStartChallenge'],
       async run(t) {
         const sim = await t.boot();
         const C = sim.ctx.Coaching;
@@ -1764,7 +1764,7 @@ module.exports = {
 
     {
       name: 'view/the-median-of-an-even-number-of-measures',
-      covers: ['coaching.js:median', 'coaching.js:tryStartCadenceChallenge'],
+      covers: ['app/coaching.js:median', 'app/coaching.js:tryStartCadenceChallenge'],
       async run(t) {
         const sim = await t.boot();
         const C = sim.ctx.Coaching;
@@ -1793,8 +1793,8 @@ module.exports = {
 
     {
       name: 'view/a-session-with-no-measurements',
-      covers: ['splits.js:computeSplitsTable', 'splits.js:computePortion',
-               'splits.js:findBracket'],
+      covers: ['app/splits.js:computeSplitsTable', 'app/splits.js:computePortion',
+               'app/splits.js:findBracket'],
       async run(t) {
         const sim = await t.boot();
         const S = sim.ctx.Splits;
@@ -1824,7 +1824,7 @@ module.exports = {
 
     {
       name: 'view/a-session-whose-first-measurement-is-late',
-      covers: ['splits.js:hrCoverage', 'splits.js:computePortion'],
+      covers: ['app/splits.js:hrCoverage', 'app/splits.js:computePortion'],
       async run(t) {
         const sim = await t.boot();
         // La premiere mesure tombe une fraction de seconde apres le depart.
@@ -1844,7 +1844,7 @@ module.exports = {
 
     {
       name: 'view/the-split-table-on-a-counter-that-went-back-and-forth',
-      covers: ['splits.js:findTimeAtDistance', 'splits.js:buildSplitBoundaries'],
+      covers: ['app/splits.js:findTimeAtDistance', 'app/splits.js:buildSplitBoundaries'],
       async run(t) {
         const sim = await t.boot();
         const S = sim.ctx.Splits;
@@ -1874,7 +1874,7 @@ module.exports = {
 
     {
       name: 'view/the-capture-badge-before-the-server-has-answered',
-      covers: ['view.js:setCaptureBadge'],
+      covers: ['app/view.js:setCaptureBadge'],
       async run(t) {
         const sim = await t.boot();
         sim.call('setCaptureBadge', { server: 'checking', frames: 0, sent: 0 });
@@ -1887,9 +1887,9 @@ module.exports = {
 
     {
       name: 'view/the-app-survives-a-page-that-is-missing-what-it-writes-on',
-      covers: ['view.js:setDisplay', 'view.js:setUserBadge', 'view.js:setRegisterStatus',
-               'view.js:renderRunScore', 'view.js:renderCoachingSummary',
-               'view.js:renderSplitsTable'],
+      covers: ['app/view.js:setDisplay', 'app/view.js:setUserBadge', 'app/view.js:setRegisterStatus',
+               'app/view.js:renderRunScore', 'app/view.js:renderCoachingSummary',
+               'app/view.js:renderSplitsTable'],
       async run(t) {
         const sim = await t.boot();
         const table = sim.ctx.Splits.computeSplitsTable(steadySamples(30, 3), 30);
@@ -1920,8 +1920,8 @@ module.exports = {
 
     {
       name: 'view/the-coaching-indicator-with-nothing-to-say',
-      covers: ['coaching_view.js:showMessage', 'coaching_view.js:renderChallenge',
-               'coaching_view.js:cadenceWindowS'],
+      covers: ['app/coaching_view.js:showMessage', 'app/coaching_view.js:renderChallenge',
+               'app/coaching_view.js:cadenceWindowS'],
       async run(t) {
         const sim = await t.boot();
         const V = sim.ctx.CoachingView;
@@ -1952,7 +1952,7 @@ module.exports = {
 
     {
       name: 'view/the-texts-with-nothing-to-say',
-      covers: ['coaching_text.js:fmtMinSec', 'coaching_text.js:resolve'],
+      covers: ['app/coaching_text.js:fmtMinSec', 'app/coaching_text.js:resolve'],
       async run(t) {
         const sim = await t.boot();
         const resolve = (k, a) => sim.ctx.CoachingText.resolve(k, a);
@@ -1973,7 +1973,7 @@ module.exports = {
 
     {
       name: 'view/the-conditions-of-the-day-with-no-date',
-      covers: ['daily_course.js:forDate'],
+      covers: ['app/daily_course.js:forDate'],
       async run(t) {
         const sim = await t.boot();
         const now = sim.ctx.DailyCourse.forDate();
@@ -1986,7 +1986,7 @@ module.exports = {
     },
     {
       name: 'view/one-koi-is-not-counted-on-the-card',
-      covers: ['view.js:renderRunScore'],
+      covers: ['app/view.js:renderRunScore'],
       async run(t) {
         const sim = await t.boot();
         sim.call('renderPostWorkout', 'online', true, null, null, {
@@ -2000,7 +2000,7 @@ module.exports = {
     },
     {
       name: 'view/a-row-of-the-table-shows-its-own-distance',
-      covers: ['view.js:renderSplitsTable'],
+      covers: ['app/view.js:renderSplitsTable'],
       async run(t) {
         const sim = await t.boot();
         sim.call('renderSplitsTable', {
@@ -2024,7 +2024,7 @@ module.exports = {
     },
     {
       name: 'view/the-splits-of-the-session-are-built-on-its-duration',
-      covers: ['controller.js:onBeforeSave', 'splits.js:computeSplitsTable'],
+      covers: ['app/controller.js:onBeforeSave', 'app/splits.js:computeSplitsTable'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -2050,7 +2050,7 @@ module.exports = {
     },
     {
       name: 'view/the-cadence-challenge-counts-seconds-in-the-target',
-      covers: ['coaching.js:tickChallenge', 'coaching.js:endChallenge'],
+      covers: ['app/coaching.js:tickChallenge', 'app/coaching.js:endChallenge'],
       async run(t) {
         const sim = await t.boot();
         const C = sim.ctx.Coaching;

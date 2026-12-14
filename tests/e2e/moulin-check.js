@@ -25,7 +25,7 @@ const OUT = path.join(ROOT, 'captures');
 const W = 904, H = 406;
 
 function readShaders() {
-  const html = fs.readFileSync(path.join(ROOT, 'rowing_display.html'), 'utf8');
+  const html = fs.readFileSync(path.join(ROOT, 'app', 'rowing_display.html'), 'utf8');
   const vs = html.match(/<script id="vs"[^>]*>([\s\S]*?)<\/script>/);
   const fsrc = html.match(/<script id="fs"[^>]*>([\s\S]*?)<\/script>/);
   if (!vs || !fsrc) throw new Error('blocs vs/fs introuvables');

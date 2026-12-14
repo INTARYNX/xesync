@@ -77,7 +77,7 @@ module.exports = {
     {
       name: 'ble/scan-keeps-only-xebex-rowers',
       covers: ['capacitor/bridge.src.js:startScan', 'capacitor/bridge.src.js:emitScanResult',
-        'controller.js:showDevices', 'view.js:renderDeviceList'],
+        'app/controller.js:showDevices', 'app/view.js:renderDeviceList'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -94,7 +94,7 @@ module.exports = {
     },
     {
       name: 'ble/scan-tells-a-rower-seen-twice-only-once',
-      covers: ['capacitor/bridge.src.js:startScan', 'controller.js:showDevices'],
+      covers: ['capacitor/bridge.src.js:startScan', 'app/controller.js:showDevices'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -113,7 +113,7 @@ module.exports = {
     },
     {
       name: 'ble/scan-lists-every-rower-it-finds',
-      covers: ['capacitor/bridge.src.js:emitScanResult', 'controller.js:showDevices', 'view.js:renderDeviceList'],
+      covers: ['capacitor/bridge.src.js:emitScanResult', 'app/controller.js:showDevices', 'app/view.js:renderDeviceList'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -129,7 +129,7 @@ module.exports = {
     },
     {
       name: 'ble/scan-with-no-rower-around',
-      covers: ['controller.js:showDevices', 'view.js:renderDeviceList'],
+      covers: ['app/controller.js:showDevices', 'app/view.js:renderDeviceList'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -143,7 +143,7 @@ module.exports = {
     },
     {
       name: 'ble/scan-stop-returns-to-the-previous-screen',
-      covers: ['controller.js:stopScan', 'capacitor/bridge.src.js:stopScan'],
+      covers: ['app/controller.js:stopScan', 'capacitor/bridge.src.js:stopScan'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -165,8 +165,8 @@ module.exports = {
     // =================================================================
     {
       name: 'ble/the-remembered-rower-connects-itself-at-the-next-scan',
-      covers: ['controller.js:rememberDevice', 'controller.js:getRememberedDevice',
-        'controller.js:startScan', 'controller.js:showDevices', 'view.js:renderScanSearching'],
+      covers: ['app/controller.js:rememberDevice', 'app/controller.js:getRememberedDevice',
+        'app/controller.js:startScan', 'app/controller.js:showDevices', 'app/view.js:renderScanSearching'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -189,7 +189,7 @@ module.exports = {
     },
     {
       name: 'ble/the-remembered-rower-connects-itself-only-once-per-scan',
-      covers: ['controller.js:startScan', 'controller.js:showDevices'],
+      covers: ['app/controller.js:startScan', 'app/controller.js:showDevices'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -208,7 +208,7 @@ module.exports = {
     },
     {
       name: 'ble/no-auto-connect-when-the-user-picked-another-rower',
-      covers: ['controller.js:showDevices', 'controller.js:doConnect'],
+      covers: ['app/controller.js:showDevices', 'app/controller.js:doConnect'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -237,7 +237,7 @@ module.exports = {
     {
       name: 'ble/scan-when-bluetooth-is-off',
       covers: ['capacitor/bridge.src.js:ensureBle', 'capacitor/bridge.src.js:bleReason',
-        'controller.js:showDevices', 'view.js:renderScanError'],
+        'app/controller.js:showDevices', 'app/view.js:renderScanError'],
       async run(t) {
         const sim = await t.boot({ native: { bleInitError: 'the Bluetooth adapter is off' } });
         await sim.scan();
@@ -257,7 +257,7 @@ module.exports = {
     },
     {
       name: 'ble/scan-when-bluetooth-is-not-allowed',
-      covers: ['capacitor/bridge.src.js:bleReason', 'view.js:renderScanError'],
+      covers: ['capacitor/bridge.src.js:bleReason', 'app/view.js:renderScanError'],
       async run(t) {
         const sim = await t.boot({ native: { bleInitError: 'the Bluetooth permission was denied' } });
         await sim.scan();
@@ -305,7 +305,7 @@ module.exports = {
     // =================================================================
     {
       name: 'ble/connect-puts-the-rower-on-the-ready-screen',
-      covers: ['capacitor/bridge.src.js:connect', 'controller.js:doConnect', 'controller.js:onConnectResult'],
+      covers: ['capacitor/bridge.src.js:connect', 'app/controller.js:doConnect', 'app/controller.js:onConnectResult'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -320,7 +320,7 @@ module.exports = {
     },
     {
       name: 'ble/connect-failure-says-why-and-goes-back-to-the-scan',
-      covers: ['capacitor/bridge.src.js:connect', 'controller.js:onConnectResult', 'view.js:setConnectingLabel'],
+      covers: ['capacitor/bridge.src.js:connect', 'app/controller.js:onConnectResult', 'app/view.js:setConnectingLabel'],
       async run(t) {
         const sim = await t.boot({ native: { connectError: 'GATT error 133' } });
         await t.helpers.loggedIn(sim);
@@ -336,7 +336,7 @@ module.exports = {
     },
     {
       name: 'ble/connect-without-a-device-is-refused',
-      covers: ['capacitor/bridge.src.js:connect', 'controller.js:onConnectResult'],
+      covers: ['capacitor/bridge.src.js:connect', 'app/controller.js:onConnectResult'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -366,7 +366,7 @@ module.exports = {
     },
     {
       name: 'ble/connect-is-given-eight-seconds',
-      covers: ['capacitor/bridge.src.js:connect', 'controller.js:onConnectResult'],
+      covers: ['capacitor/bridge.src.js:connect', 'app/controller.js:onConnectResult'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -389,7 +389,7 @@ module.exports = {
     },
     {
       name: 'ble/connect-fails-when-the-notifications-cannot-start',
-      covers: ['capacitor/bridge.src.js:connect', 'controller.js:onConnectResult'],
+      covers: ['capacitor/bridge.src.js:connect', 'app/controller.js:onConnectResult'],
       async run(t) {
         const sim = await t.boot({ native: { notificationsError: 'the notifications were refused' } });
         await t.helpers.loggedIn(sim);
@@ -416,7 +416,7 @@ module.exports = {
     // =================================================================
     {
       name: 'ble/the-first-frame-after-the-subscribe-is-dropped',
-      covers: ['capacitor/bridge.src.js:onFtmsFrame', 'ftms_integration.js:ingestData'],
+      covers: ['capacitor/bridge.src.js:onFtmsFrame', 'app/ftms_integration.js:ingestData'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -486,7 +486,7 @@ module.exports = {
     },
     {
       name: 'ble/the-dropped-frames-are-marked-for-the-capture',
-      covers: ['capacitor/bridge.src.js:noteDropped', 'capture.js:frame'],
+      covers: ['capacitor/bridge.src.js:noteDropped', 'app/capture.js:frame'],
       async run(t) {
         const sim = await t.boot({ config: { captureSession: true } });
         await t.helpers.loggedIn(sim);
@@ -517,8 +517,8 @@ module.exports = {
     // =================================================================
     {
       name: 'ble/an-unexpected-drop-opens-the-reconnecting-overlay',
-      covers: ['capacitor/bridge.src.js:onUnexpectedDisconnect', 'controller.js:onDisconnected',
-        'controller.js:attemptReconnect'],
+      covers: ['capacitor/bridge.src.js:onUnexpectedDisconnect', 'app/controller.js:onDisconnected',
+        'app/controller.js:attemptReconnect'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -537,7 +537,7 @@ module.exports = {
     },
     {
       name: 'ble/three-tries-five-seconds-apart-then-it-gives-up',
-      covers: ['controller.js:attemptReconnect', 'controller.js:stopReconnect', 'capacitor/bridge.src.js:send'],
+      covers: ['app/controller.js:attemptReconnect', 'app/controller.js:stopReconnect', 'capacitor/bridge.src.js:send'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -559,7 +559,7 @@ module.exports = {
     },
     {
       name: 'ble/a-connect-result-during-the-overlay-resumes-the-session',
-      covers: ['controller.js:onConnectResult', 'controller.js:stopReconnect'],
+      covers: ['app/controller.js:onConnectResult', 'app/controller.js:stopReconnect'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -580,7 +580,7 @@ module.exports = {
     },
     {
       name: 'ble/giving-up-by-hand-closes-the-overlay',
-      covers: ['controller.js:doGiveUp', 'capacitor/bridge.src.js:disconnect'],
+      covers: ['app/controller.js:doGiveUp', 'capacitor/bridge.src.js:disconnect'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -603,7 +603,7 @@ module.exports = {
     },
     {
       name: 'ble/a-late-answer-after-giving-up-moves-nothing',
-      covers: ['controller.js:onConnectResult', 'controller.js:doGiveUp'],
+      covers: ['app/controller.js:onConnectResult', 'app/controller.js:doGiveUp'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -625,7 +625,7 @@ module.exports = {
     },
     {
       name: 'ble/the-reconnected-message-closes-the-overlay',
-      covers: ['controller.js:onReconnected', 'capacitor/bridge.src.js:receive'],
+      covers: ['app/controller.js:onReconnected', 'capacitor/bridge.src.js:receive'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -644,8 +644,8 @@ module.exports = {
     },
     {
       name: 'ble/a-drop-does-not-pause-under-the-reconnecting-overlay',
-      covers: ['ftms_integration.js:tickInactivity', 'controller.js:isFtmsReconnecting',
-        'ftms_integration.js:noteFtmsReconnected', 'ftms_integration.js:goPaused'],
+      covers: ['app/ftms_integration.js:tickInactivity', 'app/controller.js:isFtmsReconnecting',
+        'app/ftms_integration.js:noteFtmsReconnected', 'app/ftms_integration.js:goPaused'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -679,8 +679,8 @@ module.exports = {
     },
     {
       name: 'ble/a-late-connect-result-after-saving-moves-nothing',
-      covers: ['controller.js:cancelReconnect', 'controller.js:onConnectResult',
-        'controller.js:onLeaveRowing', 'ftms_integration.js:saveWorkout'],
+      covers: ['app/controller.js:cancelReconnect', 'app/controller.js:onConnectResult',
+        'app/controller.js:onLeaveRowing', 'app/ftms_integration.js:saveWorkout'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -708,8 +708,8 @@ module.exports = {
     },
     {
       name: 'ble/a-failed-connect-does-not-pull-a-logged-out-app-back-to-scan',
-      covers: ['controller.js:doLogoff', 'controller.js:clearConnectFailTimer',
-        'controller.js:onConnectResult'],
+      covers: ['app/controller.js:doLogoff', 'app/controller.js:clearConnectFailTimer',
+        'app/controller.js:onConnectResult'],
       async run(t) {
         const sim = await t.boot({ native: { connectError: 'GATT error 133' } });
         await t.helpers.loggedIn(sim);
@@ -729,8 +729,8 @@ module.exports = {
     },
     {
       name: 'ble/logging-off-lets-the-rower-go-and-stops-any-session',
-      covers: ['controller.js:doLogoff', 'ftms_integration.js:abortFtmsSession',
-        'controller.js:canStartSession'],
+      covers: ['app/controller.js:doLogoff', 'app/ftms_integration.js:abortFtmsSession',
+        'app/controller.js:canStartSession'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -791,7 +791,7 @@ module.exports = {
     // =================================================================
     {
       name: 'ble/the-appinventor-bridge-takes-a-raw-frame',
-      covers: ['bridge.js:receive', 'bridge.js:looksLikeFtmsFrame', 'bridge.js:dispatch'],
+      covers: ['app/bridge.js:receive', 'app/bridge.js:looksLikeFtmsFrame', 'app/bridge.js:dispatch'],
       async run(t) {
         const sim = await t.boot({ bridge: 'appinventor' });
         await t.helpers.loggedIn(sim);
@@ -817,7 +817,7 @@ module.exports = {
     },
     {
       name: 'ble/the-appinventor-bridge-takes-a-json-message',
-      covers: ['bridge.js:receive', 'bridge.js:dispatch'],
+      covers: ['app/bridge.js:receive', 'app/bridge.js:dispatch'],
       async run(t) {
         const sim = await t.boot({ bridge: 'appinventor' });
         await t.helpers.loggedIn(sim);
@@ -834,7 +834,7 @@ module.exports = {
     },
     {
       name: 'ble/the-appinventor-bridge-ignores-an-empty-message',
-      covers: ['bridge.js:receive'],
+      covers: ['app/bridge.js:receive'],
       async run(t) {
         const sim = await t.boot({ bridge: 'appinventor' });
         await t.helpers.loggedIn(sim);
@@ -848,8 +848,8 @@ module.exports = {
     },
     {
       name: 'ble/a-whole-session-through-the-appinventor-bridge',
-      covers: ['bridge.js:send', 'bridge.js:receive', 'controller.js:doConnect',
-        'ftms_integration.js:buildPayload'],
+      covers: ['app/bridge.js:send', 'app/bridge.js:receive', 'app/controller.js:doConnect',
+        'app/ftms_integration.js:buildPayload'],
       async run(t) {
         const sim = await t.boot({ bridge: 'appinventor' });
         await t.helpers.loggedIn(sim);
@@ -875,8 +875,8 @@ module.exports = {
     {
       name: 'ble/the-offline-workout-waits-for-the-next-login',
       covers: ['capacitor/bridge.src.js:saveData', 'capacitor/bridge.src.js:reuploadStoredWorkouts',
-        'capacitor/bridge.src.js:uploadAck', 'controller.js:onUploadWorkout',
-        'controller.js:onWorkoutSave'],
+        'capacitor/bridge.src.js:uploadAck', 'app/controller.js:onUploadWorkout',
+        'app/controller.js:onWorkoutSave'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.connected(sim);
@@ -894,7 +894,7 @@ module.exports = {
     {
       name: 'ble/connect-when-bluetooth-cannot-start',
       covers: ['capacitor/bridge.src.js:connect', 'capacitor/bridge.src.js:ensureBle',
-        'controller.js:onConnectResult'],
+        'app/controller.js:onConnectResult'],
       async run(t) {
         const sim = await t.boot({ native: { bleInitError: 'the Bluetooth adapter is off' } });
         await t.helpers.loggedIn(sim);
@@ -915,7 +915,7 @@ module.exports = {
     },
     {
       name: 'ble/a-disconnection-the-app-asked-for-is-not-an-accident',
-      covers: ['capacitor/bridge.src.js:onUnexpectedDisconnect', 'controller.js:disconnectRower'],
+      covers: ['capacitor/bridge.src.js:onUnexpectedDisconnect', 'app/controller.js:disconnectRower'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -935,7 +935,7 @@ module.exports = {
     },
     {
       name: 'ble/a-second-drop-does-not-start-a-new-retry',
-      covers: ['controller.js:onDisconnected'],
+      covers: ['app/controller.js:onDisconnected'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -953,7 +953,7 @@ module.exports = {
     },
     {
       name: 'ble/the-appinventor-bridge-drops-a-string-that-is-not-a-frame',
-      covers: ['bridge.js:looksLikeFtmsFrame', 'bridge.js:receive'],
+      covers: ['app/bridge.js:looksLikeFtmsFrame', 'app/bridge.js:receive'],
       async run(t) {
         const sim = await t.boot({ bridge: 'appinventor' });
         await t.helpers.loggedIn(sim);
@@ -969,7 +969,7 @@ module.exports = {
     },
     {
       name: 'ble/stop-the-scan-from-the-scan-screen',
-      covers: ['controller.js:stopScan'],
+      covers: ['app/controller.js:stopScan'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -990,7 +990,7 @@ module.exports = {
     },
     {
       name: 'ble/a-stored-workout-that-cannot-be-read-stays-in-the-queue',
-      covers: ['controller.js:onUploadWorkout', 'capacitor/bridge.src.js:reuploadStoredWorkouts'],
+      covers: ['app/controller.js:onUploadWorkout', 'capacitor/bridge.src.js:reuploadStoredWorkouts'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.connected(sim);
@@ -1009,8 +1009,8 @@ module.exports = {
     },
     {
       name: 'ble/the-token-is-stored-and-cleared-by-the-answer',
-      covers: ['capacitor/bridge.src.js:onLoginResult', 'controller.js:doLogoff',
-        'controller.js:goOffline'],
+      covers: ['capacitor/bridge.src.js:onLoginResult', 'app/controller.js:doLogoff',
+        'app/controller.js:goOffline'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -1033,7 +1033,7 @@ module.exports = {
     },
     {
       name: 'ble/the-appinventor-bridge-drops-a-numeric-string-too-short-to-be-a-frame',
-      covers: ['bridge.js:looksLikeFtmsFrame', 'bridge.js:receive'],
+      covers: ['app/bridge.js:looksLikeFtmsFrame', 'app/bridge.js:receive'],
       async run(t) {
         const sim = await t.boot({ bridge: 'appinventor' });
         await t.helpers.loggedIn(sim);
@@ -1050,7 +1050,7 @@ module.exports = {
     },
     {
       name: 'ble/the-appinventor-bridge-sends-its-messages-once',
-      covers: ['bridge.js:send'],
+      covers: ['app/bridge.js:send'],
       async run(t) {
         const sent = [];
         const sim = await t.boot({

@@ -148,7 +148,7 @@ for (const cap of captures()) {
   for (const mode of MODES) {
     scenarios.push({
       name: 'real/' + cap.id + '/' + mode.key,
-      covers: ['ftms_integration.js:ingestData', 'controller.js:onFtmsTick', 'game_modes.js:features'],
+      covers: ['app/ftms_integration.js:ingestData', 'app/controller.js:onFtmsTick', 'app/game_modes.js:features'],
       async run(t) {
         const sim = await t.boot({});
         await t.helpers.loggedIn(sim);
@@ -197,7 +197,7 @@ for (const cap of captures()) {
 
   scenarios.push({
     name: 'real/' + cap.id + '/the-ghost-of-a-past-run-never-leaps',
-    covers: ['ghost.js:profile', 'ghost.js:gapMetres', 'rowing_display.js:updateGhost'],
+    covers: ['app/ghost.js:profile', 'app/ghost.js:gapMetres', 'app/rowing_display.js:updateGhost'],
     async run(t) {
       const sim = await t.boot({});
       await t.helpers.loggedIn(sim);

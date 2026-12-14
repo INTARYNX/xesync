@@ -18,8 +18,8 @@ function loadCoaching() {
   const sandbox = { window: {}, console };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  const src = fs.readFileSync(path.join(__dirname, '..', 'coaching.js'), 'utf8');
-  vm.runInContext(src, sandbox, { filename: 'coaching.js' });
+  const src = fs.readFileSync(path.join(__dirname, '..', 'app', 'coaching.js'), 'utf8');
+  vm.runInContext(src, sandbox, { filename: 'app/coaching.js' });
   return sandbox.Coaching;
 }
 

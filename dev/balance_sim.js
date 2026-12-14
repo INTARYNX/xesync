@@ -12,7 +12,7 @@
 //
 // Sweep LIFT_PER_TIER_SPM and read the ratios: the last line of each
 // block says what pushing is worth against a steady session.
-const RunScore = require('../run_score.js');
+const RunScore = require('../app/run_score.js');
 
 const WOBBLE = 0.8;
 const DT = 1;

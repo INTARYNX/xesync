@@ -44,7 +44,7 @@ function internals(p) { return p.ctx.RowingAnimation._internals; }
 
 async function demo(t, o) {
   o = o || {};
-  const p = await t.page('rowing_display.html', { startMs: NOW, search: '?koiDemo' });
+  const p = await t.page('app/rowing_display.html', { startMs: NOW, search: '?koiDemo' });
   await p.advance(o.wait === undefined ? 500 : o.wait);
   return p;
 }
@@ -281,9 +281,9 @@ const scenarios = [
   // ===================================================================
   {
     name: 'site/the-koi-demo-panel-is-not-built-without-its-flag',
-    covers: ['rowing_display.html:koiDemo'],
+    covers: ['app/rowing_display.html:koiDemo'],
     async run(t) {
-      const p = await t.page('rowing_display.html', { startMs: NOW });
+      const p = await t.page('app/rowing_display.html', { startMs: NOW });
       await p.advance(300);
       t.eq(p.document.getElementById('koiDemoAppear'), null, 'no panel');
       t.eq(p.document.getElementById('koiDemoReadout'), null, 'no readout');
@@ -292,7 +292,7 @@ const scenarios = [
   },
   {
     name: 'site/the-koi-demo-panel-draws-the-scene',
-    covers: ['rowing_display.html:koiDemo', 'rowing_display.js:initRowing'],
+    covers: ['app/rowing_display.html:koiDemo', 'app/rowing_display.js:initRowing'],
     async run(t) {
       const p = await demo(t);
       t.check(!!p.document.getElementById('koiDemoAppear'), 'the panel is built');
@@ -305,7 +305,7 @@ const scenarios = [
   },
   {
     name: 'site/the-demo-makes-the-koi-appear-at-full-hold',
-    covers: ['rowing_display.html:koiDemo', 'rowing_display.js:setFish'],
+    covers: ['app/rowing_display.html:koiDemo', 'app/rowing_display.js:setFish'],
     async run(t) {
       const p = await demo(t);
       p.click('#koiDemoAppear');
@@ -319,7 +319,7 @@ const scenarios = [
   },
   {
     name: 'site/the-demo-slider-holds-the-koi',
-    covers: ['rowing_display.html:koiDemo', 'rowing_display.js:setFish'],
+    covers: ['app/rowing_display.html:koiDemo', 'app/rowing_display.js:setFish'],
     async run(t) {
       const p = await demo(t);
       p.click('#koiDemoAppear');
@@ -334,7 +334,7 @@ const scenarios = [
   },
   {
     name: 'site/the-demo-lands-the-koi-and-lets-her-go',
-    covers: ['rowing_display.html:koiDemo', 'rowing_display.js:setFish'],
+    covers: ['app/rowing_display.html:koiDemo', 'app/rowing_display.js:setFish'],
     async run(t) {
       const p = await demo(t);
       p.click('#koiDemoAppear');
@@ -358,7 +358,7 @@ const scenarios = [
   },
   {
     name: 'site/the-demo-rows-when-its-box-is-checked',
-    covers: ['rowing_display.html:koiDemo', 'rowing_display.js:setConsoleSpeedAndSpm'],
+    covers: ['app/rowing_display.html:koiDemo', 'app/rowing_display.js:setConsoleSpeedAndSpm'],
     async run(t) {
       const p = await demo(t);
       const row = p.document.getElementById('koiDemoRow');
@@ -375,7 +375,7 @@ const scenarios = [
   },
   {
     name: 'site/the-demo-loads-the-ghost-on-demand',
-    covers: ['rowing_display.html:koiDemo', 'ghost.js:buildProfile', 'rowing_display.js:setGhostProfile'],
+    covers: ['app/rowing_display.html:koiDemo', 'app/ghost.js:buildProfile', 'app/rowing_display.js:setGhostProfile'],
     async run(t) {
       const p = await demo(t);
       const ghost = p.document.getElementById('koiDemoGhost');

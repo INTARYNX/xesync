@@ -1,7 +1,7 @@
 // Replays a real capture through the game and shows what the koi does.
 'use strict';
 const fs = require('node:fs');
-const RunScore = require('../run_score.js');
+const RunScore = require('../app/run_score.js');
 
 // A seeded Math.random, so a replay is the same every time.
 let seed = (process.argv[3] || '12345') >>> 0 || 1;

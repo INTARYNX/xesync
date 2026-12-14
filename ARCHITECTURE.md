@@ -3,10 +3,13 @@
 Single-page app embedded in an App Inventor WebViewer. Drives a XEBEX
 rower over BLE (FTMS), tracks the workout, and saves it online or offline.
 
-At deploy time `deploy.ps1` inlines every `<script src>` and `<link>` into
+At deploy time `deploy/deploy.ps1` inlines every `<script src>` and `<link>` into
 one self-contained `app.html`. In development the files stay separate.
 
 ## Module layout
+
+The web app lives in `app/`: every file a browser loads is there,
+and the repository root holds only the docs, the licence and the build files.
 
 Each file has one responsibility. Dependencies flow one way:
 `controller` is the only module that knows the others.

@@ -29,7 +29,7 @@
 'use strict';
 
 const path = require('node:path');
-const RunScore = require(path.join(__dirname, '..', 'run_score.js'));
+const RunScore = require(path.join(__dirname, '..', 'app', 'run_score.js'));
 
 // -- d'ou viennent les allures ----------------------------------------
 //

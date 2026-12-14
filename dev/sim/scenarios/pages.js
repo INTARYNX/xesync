@@ -73,7 +73,7 @@ function curves(html) {
 
 async function dashboard(t, o) {
   o = o || {};
-  const p = await t.page('home.html', {
+  const p = await t.page('app/home.html', {
     startMs: NOW,
     setup: (w) => {
       if (o.token !== null) w.localStorage.setItem('xesync_token', o.token || 'tok');
@@ -121,7 +121,7 @@ async function appWithDashboard(t, o) {
   const rows = o.rows || {};
   for (const path of Object.keys(rows)) app.server.fault(path, { mode: 'rows', rows: rows[path] });
   const frame = app.document.getElementById('home-frame');
-  const page = await t.page('home.html', {
+  const page = await t.page('app/home.html', {
     startMs: NOW,
     parent: app.ctx,
     server: app.server,
@@ -164,9 +164,9 @@ const scenarios = [
   // ===================================================================
   {
     name: 'pages/the-dashboard-without-a-token-goes-to-the-login-page',
-    covers: ['home.html:load'],
+    covers: ['app/home.html:load'],
     async run(t) {
-      const p = await t.page('home.html', { startMs: NOW });
+      const p = await t.page('app/home.html', { startMs: NOW });
       await p.advance(300);
       t.eq(p.navigations.length, 1, 'one navigation');
       t.match(p.navigations[0].to, /login\.html$/, 'to the login page');
@@ -175,7 +175,7 @@ const scenarios = [
   },
   {
     name: 'pages/the-dashboard-lists-the-workouts-of-the-account',
-    covers: ['home.html:load', 'home.html:renderCard'],
+    covers: ['app/home.html:load', 'app/home.html:renderCard'],
     async run(t) {
       const p = await dashboard(t, { rows: THREE_ROWS });
       t.eq(p.all('.rowing-card').length, 3, 'one card per workout');
@@ -189,7 +189,7 @@ const scenarios = [
   },
   {
     name: 'pages/an-empty-history-says-so-and-asks-for-nothing-more',
-    covers: ['home.html:load'],
+    covers: ['app/home.html:load'],
     async run(t) {
       const p = await dashboard(t, { rows: { [LIST]: [], [SCORES]: [], [KOIS]: [] } });
       t.eq(p.text('status'), 'Your uploaded workouts will appear here.', 'the rower is told');
@@ -201,7 +201,7 @@ const scenarios = [
   },
   {
     name: 'pages/a-history-that-is-not-a-list-is-empty',
-    covers: ['home.html:load'],
+    covers: ['app/home.html:load'],
     async run(t) {
       const p = await dashboard(t, { rows: { [LIST]: { status: 'error', error: 'nope' } } });
       t.eq(p.text('status'), 'Your uploaded workouts will appear here.', 'the rower is told');
@@ -210,7 +210,7 @@ const scenarios = [
   },
   {
     name: 'pages/an-empty-history-with-a-dead-token-sends-the-rower-back-to-login',
-    covers: ['home.html:load', 'home.html:notifyTokenExpired'],
+    covers: ['app/home.html:load', 'app/home.html:notifyTokenExpired'],
     async run(t) {
       const p = await dashboard(t, {
         rows: { [LIST]: [] },
@@ -224,7 +224,7 @@ const scenarios = [
   },
   {
     name: 'pages/a-refused-token-sends-the-rower-back-to-the-login-page',
-    covers: ['home.html:load', 'home.html:notifyTokenExpired'],
+    covers: ['app/home.html:load', 'app/home.html:notifyTokenExpired'],
     async run(t) {
       const p = await dashboard(t, { faults: { [LIST]: { mode: 'http', status: 401 } } });
       t.eq(p.text('status'), 'Session expired. Please log in again.', 'the rower is told why');
@@ -235,7 +235,7 @@ const scenarios = [
   },
   {
     name: 'pages/a-forbidden-answer-is-a-session-that-ended-too',
-    covers: ['home.html:load', 'home.html:notifyTokenExpired'],
+    covers: ['app/home.html:load', 'app/home.html:notifyTokenExpired'],
     async run(t) {
       const p = await dashboard(t, { faults: { [LIST]: { mode: 'http', status: 403 } } });
       t.eq(p.text('status'), 'Session expired. Please log in again.', 'the same words');
@@ -244,7 +244,7 @@ const scenarios = [
   },
   {
     name: 'pages/a-network-error-is-reported-without-losing-the-token',
-    covers: ['home.html:load'],
+    covers: ['app/home.html:load'],
     async run(t) {
       const p = await dashboard(t, { faults: { [LIST]: { mode: 'network' } } });
       t.eq(p.text('status'), 'Failed to load workouts: Failed to fetch', 'what happened is said');
@@ -254,7 +254,7 @@ const scenarios = [
   },
   {
     name: 'pages/a-card-shows-what-the-server-sent',
-    covers: ['home.html:renderCard', 'home.html:stat', 'home.html:fmtDuration', 'home.html:fmtPace', 'home.html:fmtDate'],
+    covers: ['app/home.html:renderCard', 'app/home.html:stat', 'app/home.html:fmtDuration', 'app/home.html:fmtPace', 'app/home.html:fmtDate'],
     async run(t) {
       const p = await dashboard(t, { rows: { [LIST]: [row()], [SCORES]: [], [KOIS]: [] } });
       const card = p.all('.rowing-card')[0].textContent;
@@ -271,7 +271,7 @@ const scenarios = [
   },
   {
     name: 'pages/a-card-without-values-shows-zeros-and-a-dash',
-    covers: ['home.html:renderCard', 'home.html:stat'],
+    covers: ['app/home.html:renderCard', 'app/home.html:stat'],
     async run(t) {
       const p = await dashboard(t, {
         rows: {
@@ -296,7 +296,7 @@ const scenarios = [
   },
   {
     name: 'pages/the-score-of-a-run-is-shown-on-its-card',
-    covers: ['home.html:renderCard'],
+    covers: ['app/home.html:renderCard'],
     async run(t) {
       const p = await dashboard(t, {
         rows: {
@@ -313,7 +313,7 @@ const scenarios = [
   },
   {
     name: 'pages/one-koi-is-a-mark-and-several-are-counted',
-    covers: ['home.html:renderCard', 'home.html:koiOf'],
+    covers: ['app/home.html:renderCard', 'app/home.html:koiOf'],
     async run(t) {
       const p = await dashboard(t, {
         rows: {
@@ -337,7 +337,7 @@ const scenarios = [
   },
   {
     name: 'pages/an-old-server-that-only-says-a-koi-was-landed-counts-one',
-    covers: ['home.html:koiOf', 'home.html:renderCard'],
+    covers: ['app/home.html:koiOf', 'app/home.html:renderCard'],
     async run(t) {
       const p = await dashboard(t, {
         rows: {
@@ -357,7 +357,7 @@ const scenarios = [
   },
   {
     name: 'pages/the-summary-counts-the-week-the-month-and-the-year',
-    covers: ['home.html:renderSummary'],
+    covers: ['app/home.html:renderSummary'],
     async run(t) {
       const p = await dashboard(t, { rows: THREE_ROWS });
       const b = p.all('.summary-block');
@@ -386,7 +386,7 @@ const scenarios = [
   },
   {
     name: 'pages/a-quiet-last-week-gets-no-comparison',
-    covers: ['home.html:renderSummary'],
+    covers: ['app/home.html:renderSummary'],
     async run(t) {
       const p = await dashboard(t, {
         rows: {
@@ -402,7 +402,7 @@ const scenarios = [
   },
   {
     name: 'pages/when-the-server-cannot-say-the-koi-nothing-about-koi-is-shown',
-    covers: ['home.html:load', 'home.html:renderSummary'],
+    covers: ['app/home.html:load', 'app/home.html:renderSummary'],
     async run(t) {
       const p = await dashboard(t, {
         rows: { [LIST]: THREE_ROWS[LIST], [SCORES]: [] },
@@ -416,7 +416,7 @@ const scenarios = [
   },
   {
     name: 'pages/when-the-scores-call-fails-the-cards-still-appear',
-    covers: ['home.html:load'],
+    covers: ['app/home.html:load'],
     async run(t) {
       const p = await dashboard(t, {
         rows: { [LIST]: THREE_ROWS[LIST], [KOIS]: [] },
@@ -428,7 +428,7 @@ const scenarios = [
   },
   {
     name: 'pages/a-workout-opens-with-its-four-charts',
-    covers: ['home.html:openWorkout', 'home.html:renderCharts', 'home.html:svgChart'],
+    covers: ['app/home.html:openWorkout', 'app/home.html:renderCharts', 'app/home.html:svgChart'],
     async run(t) {
       const p = await dashboard(t, {
         rows: {
@@ -452,7 +452,7 @@ const scenarios = [
   },
   {
     name: 'pages/a-workout-without-samples-says-so',
-    covers: ['home.html:renderCharts'],
+    covers: ['app/home.html:renderCharts'],
     async run(t) {
       const p = await dashboard(t, {
         rows: {
@@ -472,7 +472,7 @@ const scenarios = [
   },
   {
     name: 'pages/an-unknown-workout-is-not-found',
-    covers: ['home.html:openWorkout'],
+    covers: ['app/home.html:openWorkout'],
     async run(t) {
       const p = await dashboard(t, {
         rows: { [LIST]: [row()], [SCORES]: [], [KOIS]: [], [GET]: [] }
@@ -485,7 +485,7 @@ const scenarios = [
   },
   {
     name: 'pages/a-workout-that-fails-to-load-shows-the-error',
-    covers: ['home.html:openWorkout'],
+    covers: ['app/home.html:openWorkout'],
     async run(t) {
       const p = await dashboard(t, {
         rows: { [LIST]: [row()], [SCORES]: [], [KOIS]: [] },
@@ -498,7 +498,7 @@ const scenarios = [
   },
   {
     name: 'pages/a-series-with-no-value-draws-no-data',
-    covers: ['home.html:svgChart'],
+    covers: ['app/home.html:svgChart'],
     async run(t) {
       const rows = samples(4).map((s) => [s[0], s[1], s[2], s[3], null, s[5]]);
       const p = await dashboard(t, {
@@ -519,7 +519,7 @@ const scenarios = [
   },
   {
     name: 'pages/the-pace-chart-leaves-out-the-first-sample-nobody-rowed',
-    covers: ['home.html:renderCharts', 'home.html:svgChart'],
+    covers: ['app/home.html:renderCharts', 'app/home.html:svgChart'],
     async run(t) {
       const rows = [
         [0, 0, 20, 100, 120, 150],
@@ -545,7 +545,7 @@ const scenarios = [
   },
   {
     name: 'pages/clicking-outside-the-modal-closes-it-and-inside-does-not',
-    covers: ['home.html:closeModal'],
+    covers: ['app/home.html:closeModal'],
     async run(t) {
       const p = await dashboard(t, {
         rows: {
@@ -570,7 +570,7 @@ const scenarios = [
   },
   {
     name: 'pages/the-account-panel-opens-and-closes',
-    covers: ['home.html:toggleAccount'],
+    covers: ['app/home.html:toggleAccount'],
     async run(t) {
       const p = await dashboard(t, { rows: THREE_ROWS });
       const panel = p.document.getElementById('account-panel');
@@ -583,7 +583,7 @@ const scenarios = [
   },
   {
     name: 'pages/changing-the-password-checks-the-fields-first',
-    covers: ['home.html:changePassword'],
+    covers: ['app/home.html:changePassword'],
     async run(t) {
       const p = await dashboard(t, { rows: THREE_ROWS });
       const msg = p.document.getElementById('cp-msg');
@@ -603,9 +603,9 @@ const scenarios = [
   },
   {
     name: 'pages/the-account-needs-a-session',
-    covers: ['home.html:changePassword', 'home.html:exportAccount', 'home.html:deleteAccount'],
+    covers: ['app/home.html:changePassword', 'app/home.html:exportAccount', 'app/home.html:deleteAccount'],
     async run(t) {
-      const p = await t.page('home.html', { startMs: NOW });
+      const p = await t.page('app/home.html', { startMs: NOW });
       await p.advance(300);
       p.type('cp-old', 'oldpass');
       p.type('cp-new', 'newpassword');
@@ -624,7 +624,7 @@ const scenarios = [
   },
   {
     name: 'pages/changing-the-password-asks-the-server',
-    covers: ['home.html:changePassword'],
+    covers: ['app/home.html:changePassword'],
     async run(t) {
       const p = await dashboard(t, {
         token: null,
@@ -652,7 +652,7 @@ const scenarios = [
   },
   {
     name: 'pages/deleting-the-account-asks-for-the-password-then-confirms',
-    covers: ['home.html:deleteAccount', 'home.html:hideDeleteConfirm'],
+    covers: ['app/home.html:deleteAccount', 'app/home.html:hideDeleteConfirm'],
     async run(t) {
       const p = await dashboard(t, {
         token: null,
@@ -683,7 +683,7 @@ const scenarios = [
   },
   {
     name: 'pages/a-wrong-password-does-not-delete-the-account',
-    covers: ['home.html:deleteAccount'],
+    covers: ['app/home.html:deleteAccount'],
     async run(t) {
       const p = await dashboard(t, {
         token: null,
@@ -703,7 +703,7 @@ const scenarios = [
   },
   {
     name: 'pages/exporting-the-account-downloads-a-file',
-    covers: ['home.html:exportAccount'],
+    covers: ['app/home.html:exportAccount'],
     async run(t) {
       const p = await dashboard(t, {
         token: null,
@@ -722,7 +722,7 @@ const scenarios = [
   },
   {
     name: 'pages/an-export-the-server-refuses-is-reported',
-    covers: ['home.html:exportAccount'],
+    covers: ['app/home.html:exportAccount'],
     async run(t) {
       const p = await dashboard(t, { token: 'not-a-token' });
       p.ctx.exportAccount();
@@ -737,7 +737,7 @@ const scenarios = [
   // ===================================================================
   {
     name: 'pages/the-app-gives-its-token-to-the-dashboard',
-    covers: ['controller.js:showHome', 'home.html:load'],
+    covers: ['app/controller.js:showHome', 'app/home.html:load'],
     async run(t) {
       const o = await appWithDashboard(t, { rows: THREE_ROWS });
       t.eq(o.app.ui().screen, 'home', 'the app shows the dashboard');
@@ -754,7 +754,7 @@ const scenarios = [
   },
   {
     name: 'pages/the-dashboard-tells-the-app-when-the-token-is-dead',
-    covers: ['home.html:notifyTokenExpired', 'controller.js:message'],
+    covers: ['app/home.html:notifyTokenExpired', 'app/controller.js:message'],
     async run(t) {
       const o = await appWithDashboard(t, { faults: { [LIST]: { mode: 'http', status: 401 } } });
       t.eq(o.page.text('status'), 'Session expired. Please log in again.', 'the dashboard says it');
@@ -765,7 +765,7 @@ const scenarios = [
   },
   {
     name: 'pages/an-empty-history-with-a-dead-token-logs-the-app-out',
-    covers: ['home.html:load', 'home.html:notifyTokenExpired', 'controller.js:message'],
+    covers: ['app/home.html:load', 'app/home.html:notifyTokenExpired', 'app/controller.js:message'],
     async run(t) {
       const o = await appWithDashboard(t, {
         rows: { [LIST]: [], [SCORES]: [], [KOIS]: [] },
@@ -778,7 +778,7 @@ const scenarios = [
   },
   {
     name: 'pages/a-session-that-ends-in-the-dashboard-keeps-the-rower-rowing',
-    covers: ['home.html:notifyTokenExpired', 'controller.js:message', 'controller.js:sessionInProgress'],
+    covers: ['app/home.html:notifyTokenExpired', 'app/controller.js:message', 'app/controller.js:sessionInProgress'],
     async run(t) {
       const o = await appWithDashboard(t, { faults: { [LIST]: { mode: 'http', status: 401 } } });
       // The rower is on the water when the token dies: nothing must pull
@@ -794,7 +794,7 @@ const scenarios = [
   },
   {
     name: 'pages/an-account-deleted-in-the-dashboard-logs-the-app-out',
-    covers: ['home.html:deleteAccount', 'controller.js:message'],
+    covers: ['app/home.html:deleteAccount', 'app/controller.js:message'],
     async run(t) {
       const o = await appWithDashboard(t, { rows: { [LIST]: [], [SCORES]: [], [KOIS]: [] } });
       o.page.type('del-pwd', 'secret');
@@ -1225,9 +1225,9 @@ const scenarios = [
   // ===================================================================
   {
     name: 'pages/analytics-without-a-token-goes-to-the-login-page',
-    covers: ['analytics.html'],
+    covers: ['app/analytics.html'],
     async run(t) {
-      const p = await t.page('analytics.html', { startMs: NOW });
+      const p = await t.page('app/analytics.html', { startMs: NOW });
       await p.advance(300);
       t.eq(p.navigations.length, 1, 'one navigation');
       t.match(p.navigations[0].to, /login\.html$/, 'to the login page');
@@ -1236,9 +1236,9 @@ const scenarios = [
   },
   {
     name: 'pages/analytics-shows-the-figures-and-fills-the-quiet-days',
-    covers: ['analytics.html', 'analytics.html:barChart'],
+    covers: ['app/analytics.html', 'app/analytics.html:barChart'],
     async run(t) {
-      const p = await t.page('analytics.html', {
+      const p = await t.page('app/analytics.html', {
         startMs: NOW,
         setup: (w) => {
           w.localStorage.setItem('xesync_token', 'tok');
@@ -1277,9 +1277,9 @@ const scenarios = [
   },
   {
     name: 'pages/analytics-sends-a-dead-token-back-to-the-login-page',
-    covers: ['analytics.html'],
+    covers: ['app/analytics.html'],
     async run(t) {
-      const p = await t.page('analytics.html', {
+      const p = await t.page('app/analytics.html', {
         startMs: NOW,
         setup: (w) => {
           w.localStorage.setItem('xesync_token', 'tok');
@@ -1294,9 +1294,9 @@ const scenarios = [
   },
   {
     name: 'pages/analytics-shows-another-refusal-as-it-is',
-    covers: ['analytics.html'],
+    covers: ['app/analytics.html'],
     async run(t) {
-      const p = await t.page('analytics.html', {
+      const p = await t.page('app/analytics.html', {
         startMs: NOW,
         setup: (w) => {
           w.localStorage.setItem('xesync_token', 'tok');
@@ -1310,9 +1310,9 @@ const scenarios = [
   },
   {
     name: 'pages/analytics-reports-a-server-error',
-    covers: ['analytics.html'],
+    covers: ['app/analytics.html'],
     async run(t) {
-      const p = await t.page('analytics.html', {
+      const p = await t.page('app/analytics.html', {
         startMs: NOW,
         setup: (w) => {
           w.localStorage.setItem('xesync_token', 'tok');
@@ -1329,10 +1329,10 @@ const scenarios = [
   // ===================================================================
   {
     name: 'pages/the-bridge-test-page-logs-what-the-app-sends',
-    covers: ['test_app.html:handleAppResponse'],
+    covers: ['app/test_app.html:handleAppResponse'],
     async run(t) {
       const sent = [];
-      const p = await t.page('test_app.html', {
+      const p = await t.page('app/test_app.html', {
         startMs: NOW,
         appInventor: { setWebViewString: (s) => { sent.push(s); } }
       });
@@ -1354,10 +1354,10 @@ const scenarios = [
   },
   {
     name: 'pages/the-bridge-test-page-needs-a-token-before-it-uploads',
-    covers: ['test_app.html:doUploadWorkout', 'test_app.html:doUploadAck', 'test_app.html:doTagCleared'],
+    covers: ['app/test_app.html:doUploadWorkout', 'app/test_app.html:doUploadAck', 'app/test_app.html:doTagCleared'],
     async run(t) {
       const sent = [];
-      const p = await t.page('test_app.html', {
+      const p = await t.page('app/test_app.html', {
         startMs: NOW,
         appInventor: { setWebViewString: (s) => { sent.push(s); } }
       });
@@ -1373,10 +1373,10 @@ const scenarios = [
   },
   {
     name: 'pages/the-bridge-test-page-builds-a-whole-workout',
-    covers: ['test_app.html:doSaveData', 'test_app.html:buildPayload'],
+    covers: ['app/test_app.html:doSaveData', 'app/test_app.html:buildPayload'],
     async run(t) {
       const sent = [];
-      const p = await t.page('test_app.html', {
+      const p = await t.page('app/test_app.html', {
         startMs: NOW,
         appInventor: { setWebViewString: (s) => { sent.push(s); } }
       });
@@ -1397,10 +1397,10 @@ const scenarios = [
   },
   {
     name: 'pages/the-bridge-test-page-logs-in-for-real',
-    covers: ['test_app.html:fetchToken', 'test_app.html:doLoginOk', 'test_app.html:doUploadWorkout'],
+    covers: ['app/test_app.html:fetchToken', 'app/test_app.html:doLoginOk', 'app/test_app.html:doUploadWorkout'],
     async run(t) {
       const sent = [];
-      const p = await t.page('test_app.html', {
+      const p = await t.page('app/test_app.html', {
         startMs: NOW,
         appInventor: { setWebViewString: (s) => { sent.push(s); } },
         setup: (w) => w.server.addUser('demo', 'demo1234')
@@ -1430,10 +1430,10 @@ const scenarios = [
   },
   {
     name: 'pages/the-bridge-test-page-says-when-a-login-is-refused',
-    covers: ['test_app.html:fetchToken', 'test_app.html:doAutoLogin', 'test_app.html:doLoginFail'],
+    covers: ['app/test_app.html:fetchToken', 'app/test_app.html:doAutoLogin', 'app/test_app.html:doLoginFail'],
     async run(t) {
       const sent = [];
-      const p = await t.page('test_app.html', {
+      const p = await t.page('app/test_app.html', {
         startMs: NOW,
         appInventor: { setWebViewString: (s) => { sent.push(s); } }
       });
@@ -1466,7 +1466,7 @@ const WEEK_MESSAGES = [
 for (const [count, message] of WEEK_MESSAGES) {
   scenarios.push({
     name: 'pages/the-week-message-for-' + count + '-session' + (count === 1 ? '' : 's'),
-    covers: ['home.html:renderSummary', 'home.html:encouragement'],
+    covers: ['app/home.html:renderSummary', 'app/home.html:encouragement'],
     async run(t) {
       const rows = [row({ workout_id: 'old', workout_date: iso(THIS_YEAR) })];
       for (let i = 0; i < count; i++) rows.push(row({ workout_id: 'w' + i }));

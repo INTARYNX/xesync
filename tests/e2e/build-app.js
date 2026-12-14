@@ -43,6 +43,9 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
+// The web app lives in app/; the built output stays flat (the server
+// serves app.html, home.html and config.js from one directory).
+const APP = path.join(ROOT, 'app');
 
 function readUtf8(p) {
   return fs.readFileSync(p, 'utf8');
@@ -77,30 +80,30 @@ function build(apiBaseUrl, outDir, homeUrl, renderMode, captureSession) {
   // GPU is a test build that times out on a machine without one.
   renderMode = renderMode || 'phases';
   // -- rowing_display.html: CSS -> <style> list, JS inlined, body extracted --
-  let rd = readUtf8(path.join(ROOT, 'rowing_display.html'));
+  let rd = readUtf8(path.join(ROOT, 'app', 'rowing_display.html'));
   // The app loads ftms_integration.js itself: the copy and the standalone koi
   // demo panel of rowing_display.html do not belong in the app's body.
   rd = rd.replace(/<!--\s*APP_BUILD_STRIP_START[\s\S]*?APP_BUILD_STRIP_END\s*-->/g, '');
   const styles = [];
   rd = rd.replace(/<link[^>]*href=['"]([^'"]+)['"][^>]*>/gi, (_, href) => {
-    styles.push(`<style>\n${readUtf8(resolveSrc(ROOT, href))}\n</style>`);
+    styles.push(`<style>\n${readUtf8(resolveSrc(APP, href))}\n</style>`);
     return '';
   });
-  rd = inlineScripts(rd, ROOT);
+  rd = inlineScripts(rd, APP);
 
   const bodyMatch = rd.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
   if (!bodyMatch) throw new Error('Could not find <body> in rowing_display.html');
   const rowingContent = bodyMatch[1].trim();
 
   // -- app.html: inject rowing display, then inline its own assets --
-  let app = readUtf8(path.join(ROOT, 'app.html'));
+  let app = readUtf8(path.join(ROOT, 'app', 'app.html'));
   if (!app.includes('<!-- ROWING_DISPLAY -->')) {
     throw new Error('<!-- ROWING_DISPLAY --> marker not found in app.html');
   }
   app = app.replace('</head>', `${styles.join('\n')}\n</head>`);
   app = app.replace('<!-- ROWING_DISPLAY -->', rowingContent);
-  app = inlineLinks(app, ROOT);
-  app = inlineScripts(app, ROOT);
+  app = inlineLinks(app, APP);
+  app = inlineScripts(app, APP);
 
   if (apiBaseUrl) {
     const before = app;
@@ -152,7 +155,7 @@ function build(apiBaseUrl, outDir, homeUrl, renderMode, captureSession) {
   fs.writeFileSync(path.join(outDir, 'app.html'), app, 'utf8');
 
   for (const asset of ['SpaceGrotesk-Regular.ttf', 'home.html', 'home.css']) {
-    const src = path.join(ROOT, asset);
+    const src = path.join(APP, asset);
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(outDir, asset));
   }
 
@@ -160,7 +163,7 @@ function build(apiBaseUrl, outDir, homeUrl, renderMode, captureSession) {
   // and it needs the same apiBaseUrl the app was built with - the one
   // the stub server answers, never production.
   {
-    let cfg = readUtf8(path.join(ROOT, 'config.js'));
+    let cfg = readUtf8(path.join(ROOT, 'app', 'config.js'));
     if (apiBaseUrl) {
       const before = cfg;
       cfg = cfg.replace(/apiBaseUrl:\s*(['"]).*?\1/, `apiBaseUrl: '${apiBaseUrl}'`);

@@ -24,9 +24,9 @@ const { makeWorld, ROOT } = require('./world');
 async function boot(opts) {
   opts = opts || {};
   const worldOpts = Object.assign({}, opts, {
-    shell: path.join(ROOT, 'app.html'),
-    inject: path.join(ROOT, 'rowing_display.html'),
-    dir: ROOT,
+    shell: path.join(ROOT, 'app', 'app.html'),
+    inject: path.join(ROOT, 'app', 'rowing_display.html'),
+    dir: path.join(ROOT, 'app'),
     bridge: opts.bridge === 'appinventor' ? 'appinventor' : 'capacitor'
   });
   // The simulated world lives on https://localhost (world.js): its home page

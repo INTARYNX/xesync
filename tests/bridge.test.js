@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const SRC = path.join(__dirname, '..', 'bridge.js');
+const SRC = path.join(__dirname, '..', 'app', 'bridge.js');
 
 function loadBridge() {
   const sent = [];

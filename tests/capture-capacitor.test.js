@@ -94,7 +94,7 @@ async function boot({ token = 'tok', ping = async () => {}, logCapture, store = 
     __stale: buildFrame({ spm: 24, strokes: 900, distance: 4000, watts: 140, pace: 110 })
   };
   vm.createContext(context);
-  for (const file of ['state.js', 'view.js', 'capture.js', 'capacitor/bridge.src.js', 'controller.js']) {
+  for (const file of ['app/state.js', 'app/view.js', 'app/capture.js', 'capacitor/bridge.src.js', 'app/controller.js']) {
     const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
       .replace(/^import .*;\r?\n/gm, '')
       .replace(/^if \(typeof module[\s\S]*$/m, '');     // capture.js's CommonJS tail

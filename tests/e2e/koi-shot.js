@@ -24,7 +24,7 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..', '..');
 const OUT = path.join(ROOT, 'docs', 'images');
-const FILE = 'file://' + path.join(ROOT, 'rowing_display.html').replace(/\\/g, '/');
+const FILE = 'file://' + path.join(ROOT, 'app', 'rowing_display.html').replace(/\\/g, '/');
 const VIEWPORT = { width: 520, height: 330 };
 // Cropped and zoomed on her, wherever she is: the crop follows her. (It used to
 // be a fixed window under the hull, where she used to swim; she now swims ahead

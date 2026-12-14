@@ -1,7 +1,7 @@
 # Assemble capacitor/www/ from the shared web app + capacitor/bridge.src.js,
 # then build the Android APK inside the podman container (see Containerfile).
 #
-# Unlike deploy.ps1, nothing needs single-file inlining here - Capacitor
+# Unlike deploy/deploy.ps1, nothing needs single-file inlining here - Capacitor
 # happily serves a normal multi-file www/ directory - so this only does the
 # ROWING_DISPLAY marker substitution deploy.ps1 also does, then copies
 # everything else through untouched.
@@ -111,7 +111,7 @@ $sharedFiles = @(
     'SpaceGrotesk-Regular.ttf'
 )
 foreach ($f in $sharedFiles) {
-    Copy-Item (Join-Path $root $f) (Join-Path $www $f) -Force -ErrorAction Stop
+    Copy-Item (Join-Path (Join-Path $root 'app') $f) (Join-Path $www $f) -Force -ErrorAction Stop
 }
 
 # app.html -> www/index.html: Capacitor requires index.html as the native
@@ -119,14 +119,14 @@ foreach ($f in $sharedFiles) {
 # without one - hit this on the first real build). Inject rowing_display.html's
 # <body> at the marker, plus its stylesheet <link> tags in <head> (kept as
 # separate files, no inlining needed for a Capacitor www/ dir).
-$rd = Read-Utf8 (Join-Path $root 'rowing_display.html')
+$rd = Read-Utf8 (Join-Path $root 'app\rowing_display.html')
 # Sections only the standalone page uses: the app loads ftms_integration.js itself.
 $rd = [regex]::Replace($rd, '(?s)<!--\s*APP_BUILD_STRIP_START.*?APP_BUILD_STRIP_END\s*-->', '')
 $bodyMatch = [regex]::Match($rd, '(?s)<body[^>]*>(.*?)</body>')
 if (-not $bodyMatch.Success) { Write-Error "Could not find <body> in rowing_display.html"; exit 1 }
 $rowingContent = $bodyMatch.Groups[1].Value.Trim()
 
-$app = Read-Utf8 (Join-Path $root 'app.html')
+$app = Read-Utf8 (Join-Path $root 'app\app.html')
 if ($app -notmatch '<!-- ROWING_DISPLAY -->') { Write-Error "<!-- ROWING_DISPLAY --> marker not found in app.html"; exit 1 }
 $app = $app -replace '</head>', "<link rel=`"stylesheet`" href=`"rowing_display.css`">`n<link rel=`"stylesheet`" href=`"dialog.css`">`n</head>"
 $app = $app -replace '<!-- ROWING_DISPLAY -->', $rowingContent

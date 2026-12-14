@@ -52,49 +52,49 @@ module.exports = [
   },
   {
     id: 'config-api-trailing-slash',
-    file: 'config.js',
+    file: 'app/config.js',
     note: 'the base address of the API ends in a slash, so every call goes to a doubled slash: the app cannot log in and cannot save a workout',
     find: 'apiBaseUrl: \'https://xesync.intarynx.com/api\',',
     replace: 'apiBaseUrl: \'https://xesync.intarynx.com/api/\','
   },
   {
     id: 'config-capture-always-on',
-    file: 'config.js',
+    file: 'app/config.js',
     note: 'the recording of the sessions is left on in a normal build: every row is captured and uploaded to the server without the user asking for it',
     find: 'captureSession: false,',
     replace: 'captureSession: true,'
   },
   {
     id: 'debug-fake-connect-fails',
-    file: 'debug.js',
+    file: 'app/debug.js',
     note: 'the debug build never connects to its imaginary rower: the fake connection always answers that it failed',
     find: 'onResult({ success: true }); }, 800);',
     replace: 'onResult({ success: false }); }, 800);'
   },
   {
     id: 'debug-fake-scan-no-name',
-    file: 'debug.js',
+    file: 'app/debug.js',
     note: 'the rower of the debug build shows up in the list as a bare address with no name, so the list has nothing readable to tap',
     find: 'id: \'DE:BU:G0:00:01 Debug Rower\'',
     replace: 'id: \'DE:BU:G0:00:01\''
   },
   {
     id: 'debug-sim-tick-interval',
-    file: 'debug_sim.js',
+    file: 'app/debug_sim.js',
     note: 'the debug rower sends its frame every second instead of every half second, so the numbers on the screen are twice as old and the session looks frozen in between',
     find: 'var TICK_MS         = 500;',
     replace: 'var TICK_MS         = 1000;'
   },
   {
     id: 'debug-sim-spm-halved',
-    file: 'debug_sim.js',
+    file: 'app/debug_sim.js',
     note: 'the stroke rate is written in the frame without the factor two, so the app reads half of it: the cadence on screen is far too low',
     find: 'b[2] = Math.max(0, Math.round(p.spm * 2));   // SPM * 2 (matches parser\'s *0.5)',
     replace: 'b[2] = Math.max(0, Math.round(p.spm));   // SPM (the parser halves it)'
   },
   {
     id: 'debug-sim-distance-bytes-swapped',
-    file: 'debug_sim.js',
+    file: 'app/debug_sim.js',
     note: 'the distance is written in the frame the wrong way round, so the app reads a distance in the thousands of metres instead of the metres really rowed',
     find: 'u16(distance,           7, 6);',
     replace: 'u16(distance,           6, 7);'

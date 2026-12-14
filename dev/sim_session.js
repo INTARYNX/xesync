@@ -265,8 +265,8 @@ function sweep(opts) {
   console.log('\n── ce qu\'il faut en retenir ───────────────────────────────');
   console.log(`  seuil médian sur la grille   ${median.toFixed(1)} spm`);
   console.log(`  seuil sûr (pire cas)         ${worst.toFixed(1)} spm`);
-  console.log(`  LIFT_PER_TIER_SPM actuel     ${require(path.join(ROOT, 'run_score.js'))._internals.LIFT_PER_TIER_SPM}`);
-  console.log(`  PUSH_EXCESS_SPM actuel       ${require(path.join(ROOT, 'run_score.js'))._internals.PUSH_EXCESS_SPM}`);
+  console.log(`  LIFT_PER_TIER_SPM actuel     ${require(path.join(ROOT, 'app', 'run_score.js'))._internals.LIFT_PER_TIER_SPM}`);
+  console.log(`  PUSH_EXCESS_SPM actuel       ${require(path.join(ROOT, 'app', 'run_score.js'))._internals.PUSH_EXCESS_SPM}`);
   console.log('');
   console.log(`  → LIFT_PER_TIER_SPM = ${worst.toFixed(1)}`);
   console.log(`  → PUSH_EXCESS_SPM   = ${(worst * 2).toFixed(1)}`);

@@ -18,8 +18,8 @@ function loadSplits() {
   const sandbox = { window: {}, console };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  const src = fs.readFileSync(path.join(__dirname, '..', 'splits.js'), 'utf8');
-  vm.runInContext(src, sandbox, { filename: 'splits.js' });
+  const src = fs.readFileSync(path.join(__dirname, '..', 'app', 'splits.js'), 'utf8');
+  vm.runInContext(src, sandbox, { filename: 'app/splits.js' });
   return sandbox.Splits;
 }
 

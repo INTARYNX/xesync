@@ -36,7 +36,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
-const RunScore = require(path.join(ROOT, 'run_score.js'));
+const RunScore = require(path.join(ROOT, 'app', 'run_score.js'));
 const sim = require(path.join(ROOT, 'dev', 'sim_session.js'));
 
 const DEFAULT_PARAMS_FILE = path.join(__dirname, 'koi_params.json');
@@ -538,7 +538,7 @@ function main() {
   }
 
   if (opts.write) {
-    writeIntoGame(path.join(ROOT, 'run_score.js'), params);
+    writeIntoGame(path.join(ROOT, 'app', 'run_score.js'), params);
     return;
   }
 

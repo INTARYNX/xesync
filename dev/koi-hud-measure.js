@@ -19,7 +19,7 @@ const { chromium } = require('@playwright/test');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
-const FILE = 'file://' + path.join(ROOT, 'rowing_display.html').replace(/\\/g, '/');
+const FILE = 'file://' + path.join(ROOT, 'app', 'rowing_display.html').replace(/\\/g, '/');
 const W = Number(process.argv[2] || 844);
 const H = Number(process.argv[3] || 390);
 

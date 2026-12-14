@@ -39,7 +39,7 @@ module.exports = {
   scenarios: [
     {
       name: 'network/login-gives-up-after-ten-seconds',
-      covers: ['api.js:request', 'api.js:login'],
+      covers: ['app/api.js:request', 'app/api.js:login'],
       async run(t) {
         const sim = await t.boot();
         sim.server.fault(LOGIN, { mode: 'never' });
@@ -53,7 +53,7 @@ module.exports = {
     },
     {
       name: 'network/save-call-gets-thirty-seconds',
-      covers: ['api.js:saveWorkout'],
+      covers: ['app/api.js:saveWorkout'],
       async run(t) {
         const sim = await t.boot();
         const token = await loggedIn(sim);
@@ -68,7 +68,7 @@ module.exports = {
     },
     {
       name: 'network/ping-gives-up-after-five-seconds',
-      covers: ['api.js:ping'],
+      covers: ['app/api.js:ping'],
       async run(t) {
         const sim = await t.boot();
         sim.server.fault('/', { mode: 'never' });
@@ -80,7 +80,7 @@ module.exports = {
     },
     {
       name: 'network/ping-says-when-the-server-cannot-be-reached',
-      covers: ['api.js:ping'],
+      covers: ['app/api.js:ping'],
       async run(t) {
         const sim = await t.boot();
         sim.server.fault('/', { mode: 'network' });
@@ -92,7 +92,7 @@ module.exports = {
     },
     {
       name: 'network/ping-answers-when-the-server-is-there',
-      covers: ['api.js:ping'],
+      covers: ['app/api.js:ping'],
       async run(t) {
         const sim = await t.boot();
         const answer = settle(sim.ctx.Api.ping());
@@ -104,7 +104,7 @@ module.exports = {
     },
     {
       name: 'network/an-http-error-is-reported',
-      covers: ['api.js:request'],
+      covers: ['app/api.js:request'],
       async run(t) {
         const sim = await t.boot();
         sim.server.fault(LOGIN, { mode: 'http', status: 503 });
@@ -116,7 +116,7 @@ module.exports = {
     },
     {
       name: 'network/an-answer-that-is-not-json',
-      covers: ['api.js:request'],
+      covers: ['app/api.js:request'],
       async run(t) {
         const sim = await t.boot();
         sim.server.fault(LOGIN, { mode: 'badJson' });
@@ -129,7 +129,7 @@ module.exports = {
     },
     {
       name: 'network/a-slow-answer-is-not-an-error',
-      covers: ['api.js:request'],
+      covers: ['app/api.js:request'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser(USER, PASSWORD);
@@ -144,7 +144,7 @@ module.exports = {
     },
     {
       name: 'network/a-list-call-keeps-every-row',
-      covers: ['api.js:postRows', 'api.js:listWorkouts'],
+      covers: ['app/api.js:postRows', 'app/api.js:listWorkouts'],
       async run(t) {
         const sim = await t.boot();
         const token = await loggedIn(sim);
@@ -162,7 +162,7 @@ module.exports = {
     },
     {
       name: 'network/a-list-call-that-is-not-a-list-is-empty',
-      covers: ['api.js:postRows'],
+      covers: ['app/api.js:postRows'],
       async run(t) {
         const sim = await t.boot();
         const token = await loggedIn(sim);
@@ -176,7 +176,7 @@ module.exports = {
     },
     {
       name: 'network/a-single-row-call-takes-the-first-row',
-      covers: ['api.js:post'],
+      covers: ['app/api.js:post'],
       async run(t) {
         const sim = await t.boot();
         sim.server.fault(LOGIN, { mode: 'rows', rows: [{ status: 'error', error: 'first' }, { status: 'success', token: 'x' }] });
@@ -188,7 +188,7 @@ module.exports = {
     },
     {
       name: 'network/save-workout-needs-a-token',
-      covers: ['api.js:saveWorkout', 'pgsql/xesync_schema.sql:save_workout'],
+      covers: ['app/api.js:saveWorkout', 'pgsql/xesync_schema.sql:save_workout'],
       async run(t) {
         const sim = await t.boot();
         const answer = settle(sim.ctx.Api.saveWorkout(null, 'workout_x', workout()));
@@ -298,7 +298,7 @@ module.exports = {
     },
     {
       name: 'network/lists-are-empty-for-a-token-nobody-knows',
-      covers: ['api.js:listWorkouts', 'api.js:getWorkout'],
+      covers: ['app/api.js:listWorkouts', 'app/api.js:getWorkout'],
       async run(t) {
         const sim = await t.boot();
         const list = settle(sim.ctx.Api.listWorkouts('a-token-nobody-has'));
@@ -312,7 +312,7 @@ module.exports = {
     },
     {
       name: 'network/validate-token-refuses-a-token-nobody-knows',
-      covers: ['api.js:validateToken'],
+      covers: ['app/api.js:validateToken'],
       async run(t) {
         const sim = await t.boot();
         const answer = settle(sim.ctx.Api.validateToken('a-token-nobody-has'));
@@ -325,7 +325,7 @@ module.exports = {
     },
     {
       name: 'network/a-capture-chunk-must-have-its-shape',
-      covers: ['api.js:logCapture'],
+      covers: ['app/api.js:logCapture'],
       async run(t) {
         const sim = await t.boot();
         const token = await loggedIn(sim);
@@ -350,7 +350,7 @@ module.exports = {
     },
     {
       name: 'network/the-app-talks-to-the-server-it-was-configured-with',
-      covers: ['api.js:base', 'controller.js:cacheScopeOf'],
+      covers: ['app/api.js:base', 'app/controller.js:cacheScopeOf'],
       async run(t) {
         const sim = await t.boot({ config: { apiBaseUrl: 'https://another.example/api' } });
         t.eq(sim.ctx.XESYNC_CONFIG.apiBaseUrl, 'https://another.example/api', 'the app is pointed at another server');
@@ -370,7 +370,7 @@ module.exports = {
     },
     {
       name: 'network/an-unknown-route-is-an-error-row',
-      covers: ['api.js:request'],
+      covers: ['app/api.js:request'],
       async run(t) {
         const sim = await t.boot();
         const answer = sim.server.fetch('/rpc/no_such_function', { body: JSON.stringify({}) });
@@ -382,7 +382,7 @@ module.exports = {
     },
     {
       name: 'network/every-call-says-its-body-is-json',
-      covers: ['api.js:request'],
+      covers: ['app/api.js:request'],
       async run(t) {
         const sim = await t.boot();
         const seen = [];

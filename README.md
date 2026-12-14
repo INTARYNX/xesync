@@ -42,7 +42,7 @@ The frontend is split into single-responsibility modules with one-way
 dependencies (`controller` is the only module that knows the others).
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the full breakdown.
 
-The build process (`deploy.ps1`) inlines all CSS and JS into a single self-contained `app.html` for deployment. No bundler, no npm, no framework.
+The build process (`deploy/deploy.ps1`) inlines all CSS and JS into a single self-contained `app.html` for deployment. No bundler, no npm, no framework.
 
 ---
 
@@ -61,33 +61,40 @@ See [API.md](API.md) for the full API reference.
 ## Project structure
 
 ```
-app.html              # Main shell: screens, overlays, markup
-app.css               # App styles
-config.js             # Runtime configuration (URLs)
-state.js              # Application state (the `ui` object) + id maps
-view.js               # All DOM rendering; render() syncs UI to state
-api.js                # Network calls (login, save, ...) returning Promises
-bridge.js             # App Inventor messaging (send + dispatch)
-debug.js              # Debug-mode fakes (fake scan/connect)
-controller.js         # Orchestration: actions, bridge messages, state changes
-ftms_integration.js   # FTMS session tracking, state machine, save flow
-debug_sim.js          # Fake FTMS data generator for debug mode
-run_score.js          # Game layer: the run's score, chain and lift (pure rules)
-run_view.js           # Game layer's DOM: score chip, chain ring, lift bar
-rowing_display.html   # WebGL rowing scene (injected at build time)
-rowing_display.css    # Styles for the rowing display
-rowing_display.js     # WebGL init, animation loop, uniforms
-ARCHITECTURE.md       # Module breakdown, state model, screen flow
-deploy.ps1            # Build + deploy script
-deploy.config.ps1.example  # Deploy config template (copy → deploy.config.ps1)
+app/                  # The web app: everything a browser loads
+  app.html            # Main shell: screens, overlays, markup
+  app.css             # App styles
+  config.js           # Runtime configuration (URLs)
+  state.js            # Application state (the `ui` object) + id maps
+  view.js             # All DOM rendering; render() syncs UI to state
+  api.js              # Network calls (login, save, ...) returning Promises
+  bridge.js           # App Inventor messaging (send + dispatch)
+  debug.js            # Debug-mode fakes (fake scan/connect)
+  controller.js       # Orchestration: actions, bridge messages, state changes
+  ftms_integration.js # FTMS session tracking, state machine, save flow
+  debug_sim.js        # Fake FTMS data generator for debug mode
+  run_score.js        # Game layer: the run score, chain and lift (pure rules)
+  run_view.js         # Game layer DOM: score chip, chain ring, lift bar
+  rowing_display.html # WebGL rowing scene (injected at build time)
+  rowing_display.css  # Styles for the rowing display
+  rowing_display.js   # WebGL init, animation loop, uniforms
+  home.html           # The dashboard the app shows in an iframe
+  analytics.html      # The admin page of the usage statistics
+deploy/               # Build + deploy
+  deploy.ps1          # Build + deploy script
+  deploy.config.ps1.example  # Deploy config template (copy to deploy.config.ps1)
 site/                 # Static landing pages
-
-server/
+capacitor/            # The Android shell (Capacitor) and its build
+dev/                  # The simulation, the tools, the calibration
+tests/                # Unit tests and the Playwright end-to-end tests
+pgsql/                # The server: schema, install scripts
   xesync_schema.sql   # Full PostgreSQL schema (idempotent)
   install.sh          # First-time install
   migrate.sh          # Apply schema changes to existing DB
+worker/               # The mail worker
   setup_worker.sh     # Set up the mail worker (venv, cron, DB user)
   mail_worker.py      # Email queue worker (local MTA)
+ARCHITECTURE.md       # Module breakdown, state model, screen flow
 ```
 
 ---
@@ -147,9 +154,9 @@ Every endpoint that writes resolves its token before the first write, and the
 schema grants `EXECUTE` on an allowlist basis rather than revoking case by
 case — see the Security notes in [API.md](API.md).
 
-### Deploy (`deploy.config.ps1`)
+### Deploy (`deploy/deploy.config.ps1`)
 
-Copy `deploy.config.ps1.example` to `deploy.config.ps1` and fill in your values:
+Copy `deploy/deploy.config.ps1.example` to `deploy/deploy.config.ps1` and fill in your values:
 
 ```powershell
 $SSH_USER   = 'your-user'
@@ -159,7 +166,7 @@ $REMOTE_DIR = '/path/on/server'
 $SITE_URL   = 'https://your-site.example'
 ```
 
-`deploy.config.ps1` is gitignored and stays local.
+`deploy/deploy.config.ps1` is gitignored and stays local.
 
 ---
 
@@ -192,7 +199,7 @@ Both scripts are idempotent.
 ## Build & deploy (client)
 
 ```powershell
-.\deploy.ps1
+.\deploy\deploy.ps1
 ```
 
 The script:
@@ -246,7 +253,7 @@ npm run test:e2e
 Drives a real Chromium against the debug simulator (`?debug=true`) — the
 actual `app.html`, actual `rowing_display.js` WebGL scene, actual
 `ftms_integration.js` state machine, with `debug_sim.js` standing in for BLE.
-`tests/e2e/build-app.js` reproduces `deploy.ps1`'s inlining step (without its
+`tests/e2e/build-app.js` reproduces `deploy/deploy.ps1`'s inlining step (without its
 SCP/git-push side effects) so the page under test has the same DOM shape
 production ships, not raw unbuilt source.
 

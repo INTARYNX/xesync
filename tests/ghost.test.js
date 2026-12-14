@@ -12,7 +12,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const Ghost = require('../ghost.js');
+const Ghost = require('../app/ghost.js');
 
 // The app's payload shape: [time, distance, strokes, spm, watts, hr, pace]
 function appSamples(points) {

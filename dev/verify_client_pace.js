@@ -36,7 +36,7 @@ function loadApp() {
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  for (const f of ['state.js', 'view.js', 'coaching_text.js', 'coaching.js', 'splits.js', 'coaching_view.js', 'ftms_integration.js', 'run_score.js', 'run_view.js', 'controller.js']) {
+  for (const f of ['app/state.js', 'app/view.js', 'app/coaching_text.js', 'app/coaching.js', 'app/splits.js', 'app/coaching_view.js', 'app/ftms_integration.js', 'app/run_score.js', 'app/run_view.js', 'app/controller.js']) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), sandbox, { filename: f });
   }
   return { window, document, clock, sandbox };

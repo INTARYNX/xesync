@@ -21,7 +21,7 @@ const CROP = { x: 0, y: 108, w: 520, h: 26 };
 const ZOOM = 3;
 
 (async () => {
-  const html = fs.readFileSync(path.join(ROOT, 'rowing_display.html'), 'utf8');
+  const html = fs.readFileSync(path.join(ROOT, 'app', 'rowing_display.html'), 'utf8');
   const vs = html.match(/<script id="vs"[^>]*>([\s\S]*?)<\/script>/)[1];
   const fs_ = html.match(/<script id="fs"[^>]*>([\s\S]*?)<\/script>/)[1];
 

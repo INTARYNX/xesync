@@ -26,7 +26,7 @@ const ROOT = path.join(__dirname, '..', '..');
 // The shaders live in rowing_display.html, in <script id="vs"> and
 // <script id="fs"> blocks - the same source initRowing() compiles.
 function readShaders() {
-  const html = fs.readFileSync(path.join(ROOT, 'rowing_display.html'), 'utf8');
+  const html = fs.readFileSync(path.join(ROOT, 'app', 'rowing_display.html'), 'utf8');
   const vs = html.match(/<script id="vs"[^>]*>([\s\S]*?)<\/script>/);
   const fs_ = html.match(/<script id="fs"[^>]*>([\s\S]*?)<\/script>/);
   if (!vs || !fs_) throw new Error('could not find the vs/fs shader blocks');

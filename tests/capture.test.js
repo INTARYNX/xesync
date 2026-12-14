@@ -21,7 +21,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const Capture = require('../capture.js');
+const Capture = require('../app/capture.js');
 
 const flush = () => new Promise(setImmediate);
 

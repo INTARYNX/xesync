@@ -471,7 +471,7 @@ function makeWorld(opts) {
         // deploy.ps1 copies site/ and the root assets (config.js among
         // them) into one flat directory: a page of the site finds its
         // config.js at the root, not next to itself.
-        const alt = path.join(ROOT, s.src);
+        const alt = path.join(ROOT, 'app', s.src);
         if (!opts.noRootFallback && opts.dir && path.resolve(opts.dir) !== path.resolve(ROOT) && fs.existsSync(alt)) {
           try { source = fs.readFileSync(alt, 'utf8'); file = alt; world.fallbacks.push(s.src); }
           catch (e2) { record(new Error('script not found: ' + s.src), 'script'); continue; }

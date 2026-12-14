@@ -122,7 +122,7 @@ module.exports = {
     // =================================================================
     {
       name: 'capture/a-normal-build-records-nothing',
-      covers: ['controller.js:startCapture', 'capture.js:frame', 'capture.js:status'],
+      covers: ['app/controller.js:startCapture', 'app/capture.js:frame', 'app/capture.js:status'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -140,7 +140,7 @@ module.exports = {
     },
     {
       name: 'capture/the-badge-says-what-the-capture-is-doing',
-      covers: ['view.js:setCaptureBadge', 'capture.js:status', 'capture.js:notify'],
+      covers: ['app/view.js:setCaptureBadge', 'app/capture.js:status', 'app/capture.js:notify'],
       async run(t) {
         const sim = await captureBuild(t);
         const badge = sim.document.getElementById('capture-badge');
@@ -165,7 +165,7 @@ module.exports = {
 
     {
       name: 'capture/what-the-phone-had-kept-is-in-the-boot',
-      covers: ['controller.js:storageSnapshot'],
+      covers: ['app/controller.js:storageSnapshot'],
       async run(t) {
         const sim = await captureBuild(t, {
           setup: (w) => {
@@ -188,7 +188,7 @@ module.exports = {
     },
     {
       name: 'capture/the-capture-opens-at-the-launch',
-      covers: ['controller.js:startCapture', 'capture.js:open', 'capture.js:newId'],
+      covers: ['app/controller.js:startCapture', 'app/capture.js:open', 'app/capture.js:newId'],
       async run(t) {
         const sim = await captureBuild(t, { startMs: 1700000000000 });
         const st = sim.ctx.Capture.status();
@@ -215,7 +215,7 @@ module.exports = {
     },
     {
       name: 'capture/the-meta-tells-a-replay-what-it-has-to-reproduce',
-      covers: ['controller.js:captureMeta', 'capture.js:open', 'capture.js:cut'],
+      covers: ['app/controller.js:captureMeta', 'app/capture.js:open', 'app/capture.js:cut'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -243,7 +243,7 @@ module.exports = {
     },
     {
       name: 'capture/every-frame-the-app-sees-is-recorded-as-it-arrives',
-      covers: ['controller.js:onFtmsData', 'capture.js:frame', 'capture.js:push'],
+      covers: ['app/controller.js:onFtmsData', 'app/capture.js:frame', 'app/capture.js:push'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -269,7 +269,7 @@ module.exports = {
     },
     {
       name: 'capture/the-frame-the-bridge-dropped-is-recorded-all-the-same',
-      covers: ['capacitor/bridge.src.js:noteDropped', 'capture.js:frame'],
+      covers: ['capacitor/bridge.src.js:noteDropped', 'app/capture.js:frame'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -289,7 +289,7 @@ module.exports = {
     },
     {
       name: 'capture/a-duplicate-is-recorded-as-an-instant-and-nothing-else',
-      covers: ['capacitor/bridge.src.js:onFtmsFrame', 'capture.js:frame'],
+      covers: ['capacitor/bridge.src.js:onFtmsFrame', 'app/capture.js:frame'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -318,7 +318,7 @@ module.exports = {
     },
     {
       name: 'capture/a-frame-the-app-could-not-read-is-kept-all-the-same',
-      covers: ['controller.js:onFtmsData', 'ftms_integration.js:parsePacket', 'capture.js:frame'],
+      covers: ['app/controller.js:onFtmsData', 'app/ftms_integration.js:parsePacket', 'app/capture.js:frame'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -349,7 +349,7 @@ module.exports = {
     },
     {
       name: 'capture/the-taps-and-the-screens-are-recorded',
-      covers: ['controller.js:observeApp', 'controller.js:tapSummary', 'controller.js:selectorOf'],
+      covers: ['app/controller.js:observeApp', 'app/controller.js:tapSummary', 'app/controller.js:selectorOf'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -373,7 +373,7 @@ module.exports = {
     },
     {
       name: 'capture/what-the-server-answered-is-recorded-but-not-what-it-said',
-      covers: ['controller.js:observeApp', 'api.js:login'],
+      covers: ['app/controller.js:observeApp', 'app/api.js:login'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -394,7 +394,7 @@ module.exports = {
     },
     {
       name: 'capture/the-capture-never-holds-the-session-token',
-      covers: ['controller.js:startCapture', 'invariants.js:token'],
+      covers: ['app/controller.js:startCapture', 'invariants.js:token'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -414,7 +414,7 @@ module.exports = {
     },
     {
       name: 'capture/the-password-is-not-in-the-capture',
-      covers: ['controller.js:observeApp', 'controller.js:storageSnapshot'],
+      covers: ['app/controller.js:observeApp', 'app/controller.js:storageSnapshot'],
       async run(t) {
         const sim = await captureBuild(t);
         sim.server.addUser(USER, PASSWORD);
@@ -432,7 +432,7 @@ module.exports = {
     },
     {
       name: 'capture/the-start-the-pause-and-the-resume-are-recorded',
-      covers: ['controller.js:onFtmsSessionStart', 'controller.js:onFtmsPause', 'controller.js:onFtmsResume'],
+      covers: ['app/controller.js:onFtmsSessionStart', 'app/controller.js:onFtmsPause', 'app/controller.js:onFtmsResume'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -464,7 +464,7 @@ module.exports = {
     },
     {
       name: 'capture/an-error-the-app-throws-is-left-in-the-capture',
-      covers: ['controller.js:startCapture', 'capture.js:mark'],
+      covers: ['app/controller.js:startCapture', 'app/capture.js:mark'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -490,7 +490,7 @@ module.exports = {
     },
     {
       name: 'capture/the-app-going-to-the-background-sends-what-it-has',
-      covers: ['controller.js:startCapture', 'capture.js:flush', 'capture.js:cut'],
+      covers: ['app/controller.js:startCapture', 'app/capture.js:flush', 'app/capture.js:cut'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -509,7 +509,7 @@ module.exports = {
     },
     {
       name: 'capture/the-network-going-up-and-down-is-recorded',
-      covers: ['controller.js:startCapture', 'capture.js:mark'],
+      covers: ['app/controller.js:startCapture', 'app/capture.js:mark'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -526,7 +526,7 @@ module.exports = {
     },
     {
       name: 'capture/the-capture-is-not-closed-when-the-rower-leaves',
-      covers: ['capture.js:end', 'controller.js:onLeaveRowing'],
+      covers: ['app/capture.js:end', 'app/controller.js:onLeaveRowing'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -544,7 +544,7 @@ module.exports = {
     },
     {
       name: 'capture/a-workout-that-is-saved-is-recorded',
-      covers: ['controller.js:onWorkoutSave', 'controller.js:onWorkoutComplete'],
+      covers: ['app/controller.js:onWorkoutSave', 'app/controller.js:onWorkoutComplete'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -565,7 +565,7 @@ module.exports = {
     // =================================================================
     {
       name: 'capture/the-pieces-go-out-in-order-one-at-a-time',
-      covers: ['capture.js:drain', 'capture.js:cut', 'capture.js:remove'],
+      covers: ['app/capture.js:drain', 'app/capture.js:cut', 'app/capture.js:remove'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -594,7 +594,7 @@ module.exports = {
     },
     {
       name: 'capture/a-piece-is-cut-when-it-is-full',
-      covers: ['capture.js:FLUSH_RECORDS', 'capture.js:push', 'capture.js:cut'],
+      covers: ['app/capture.js:FLUSH_RECORDS', 'app/capture.js:push', 'app/capture.js:cut'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -620,7 +620,7 @@ module.exports = {
     },
     {
       name: 'capture/a-piece-is-cut-five-seconds-after-its-first-record',
-      covers: ['capture.js:FLUSH_MS', 'capture.js:armCut'],
+      covers: ['app/capture.js:FLUSH_MS', 'app/capture.js:armCut'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -641,7 +641,7 @@ module.exports = {
     },
     {
       name: 'capture/every-record-carries-the-milliseconds-since-the-capture-opened',
-      covers: ['capture.js:push', 'capture.js:open'],
+      covers: ['app/capture.js:push', 'app/capture.js:open'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -671,7 +671,7 @@ module.exports = {
     },
     {
       name: 'capture/an-empty-capture-sends-nothing',
-      covers: ['capture.js:cut', 'capture.js:holds', 'capture.js:flush'],
+      covers: ['app/capture.js:cut', 'app/capture.js:holds', 'app/capture.js:flush'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -691,7 +691,7 @@ module.exports = {
     },
     {
       name: 'capture/a-piece-that-cannot-go-out-stays-and-is-sent-again-unchanged',
-      covers: ['capture.js:drain', 'capture.js:failed', 'capture.js:scheduleRetry', 'capture.js:RETRY_MS'],
+      covers: ['app/capture.js:drain', 'app/capture.js:failed', 'app/capture.js:scheduleRetry', 'app/capture.js:RETRY_MS'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -723,7 +723,7 @@ module.exports = {
     },
     {
       name: 'capture/a-request-that-never-answers-is-given-up-on',
-      covers: ['capture.js:UPLOAD_TIMEOUT_MS', 'capture.js:failed', 'capture.js:drain'],
+      covers: ['app/capture.js:UPLOAD_TIMEOUT_MS', 'app/capture.js:failed', 'app/capture.js:drain'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -751,7 +751,7 @@ module.exports = {
     },
     {
       name: 'capture/a-piece-the-server-refuses-is-dropped-and-the-next-one-still-goes',
-      covers: ['capture.js:answered', 'capture.js:remove', 'pgsql/xesync_schema.sql:log_capture'],
+      covers: ['app/capture.js:answered', 'app/capture.js:remove', 'pgsql/xesync_schema.sql:log_capture'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -779,7 +779,7 @@ module.exports = {
     },
     {
       name: 'capture/a-session-that-has-expired-keeps-the-piece-for-the-next-login',
-      covers: ['capture.js:answered', 'capture.js:scheduleRetry', 'pgsql/xesync_schema.sql:log_capture'],
+      covers: ['app/capture.js:answered', 'app/capture.js:scheduleRetry', 'pgsql/xesync_schema.sql:log_capture'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -810,7 +810,7 @@ module.exports = {
     },
     {
       name: 'capture/having-no-session-is-not-the-server-being-down',
-      covers: ['controller.js:startCapture', 'capture.js:failed'],
+      covers: ['app/controller.js:startCapture', 'app/capture.js:failed'],
       async run(t) {
         const sim = await captureBuild(t);
         // Pas de login : la capture n'a personne a qui parler.
@@ -827,7 +827,7 @@ module.exports = {
     },
     {
       name: 'capture/the-queue-survives-the-app',
-      covers: ['capture.js:persist', 'capture.js:restore', 'capture.js:STORAGE_KEY'],
+      covers: ['app/capture.js:persist', 'app/capture.js:restore', 'app/capture.js:STORAGE_KEY'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -864,7 +864,7 @@ module.exports = {
     },
     {
       name: 'capture/the-queue-is-bounded-the-oldest-piece-goes',
-      covers: ['capture.js:MAX_QUEUE_CHARS', 'capture.js:cut', 'capture.js:queueChars'],
+      covers: ['app/capture.js:MAX_QUEUE_CHARS', 'app/capture.js:cut', 'app/capture.js:queueChars'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -889,7 +889,7 @@ module.exports = {
     },
     {
       name: 'capture/the-server-is-asked-before-the-first-frame',
-      covers: ['capture.js:check', 'capture.js:probe', 'api.js:ping'],
+      covers: ['app/capture.js:check', 'app/capture.js:probe', 'app/api.js:ping'],
       async run(t) {
         const sim = await captureBuild(t);
         await sim.advance(500);
@@ -902,7 +902,7 @@ module.exports = {
     },
     {
       name: 'capture/a-server-that-is-not-there-is-said-so-and-asked-again',
-      covers: ['capture.js:check', 'capture.js:probeTimer', 'capture.js:RETRY_MS', 'api.js:ping'],
+      covers: ['app/capture.js:check', 'app/capture.js:probeTimer', 'app/capture.js:RETRY_MS', 'app/api.js:ping'],
       async run(t) {
         const sim = await captureBuild(t, {
           setup: (w) => { w.server.fault(PING, { mode: 'network' }); }
@@ -930,7 +930,7 @@ module.exports = {
     },
     {
       name: 'capture/coming-back-to-the-app-asks-a-server-that-was-down-again',
-      covers: ['capture.js:flush', 'capture.js:check'],
+      covers: ['app/capture.js:flush', 'app/capture.js:check'],
       async run(t) {
         const sim = await captureBuild(t, {
           setup: (w) => { w.server.fault(PING, { mode: 'network' }); }
@@ -949,7 +949,7 @@ module.exports = {
     },
     {
       name: 'capture/the-status-counts-what-was-captured-and-what-the-server-has',
-      covers: ['capture.js:status', 'capture.js:stats'],
+      covers: ['app/capture.js:status', 'app/capture.js:stats'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -969,7 +969,7 @@ module.exports = {
     },
     {
       name: 'capture/the-capture-never-throws-into-the-session-it-watches',
-      covers: ['capture.js:frame', 'capture.js:mark'],
+      covers: ['app/capture.js:frame', 'app/capture.js:mark'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -1008,7 +1008,7 @@ module.exports = {
     // =================================================================
     {
       name: 'capture/the-mode-the-rower-chose-is-recorded',
-      covers: ['controller.js:chooseGameMode', 'capture.js:mark'],
+      covers: ['app/controller.js:chooseGameMode', 'app/capture.js:mark'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -1026,7 +1026,7 @@ module.exports = {
     },
     {
       name: 'capture/the-number-of-sessions-the-rower-has-done-is-recorded',
-      covers: ['controller.js:loadGhost', 'controller.js:setSessionCount', 'capture.js:mark'],
+      covers: ['app/controller.js:loadGhost', 'app/controller.js:setSessionCount', 'app/capture.js:mark'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -1045,7 +1045,7 @@ module.exports = {
     },
     {
       name: 'capture/the-rower-who-loses-the-connection-is-recorded',
-      covers: ['controller.js:onDisconnected', 'controller.js:onConnectResult', 'capture.js:mark'],
+      covers: ['app/controller.js:onDisconnected', 'app/controller.js:onConnectResult', 'app/capture.js:mark'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -1067,7 +1067,7 @@ module.exports = {
     },
     {
       name: 'capture/the-rower-who-rows-too-early-is-recorded',
-      covers: ['controller.js:onFtmsTooEarly', 'capture.js:mark'],
+      covers: ['app/controller.js:onFtmsTooEarly', 'app/capture.js:mark'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -1090,7 +1090,7 @@ module.exports = {
     },
     {
       name: 'capture/a-call-that-fails-is-recorded',
-      covers: ['controller.js:observeApp', 'api.js:saveWorkout'],
+      covers: ['app/controller.js:observeApp', 'app/api.js:saveWorkout'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -1111,7 +1111,7 @@ module.exports = {
     },
     {
       name: 'capture/a-promise-nobody-catches-is-left-in-the-capture',
-      covers: ['controller.js:startCapture', 'capture.js:mark'],
+      covers: ['app/controller.js:startCapture', 'app/capture.js:mark'],
       invariants: { skip: ['errors'] },
       async run(t) {
         const sim = await captureBuild(t);
@@ -1135,7 +1135,7 @@ module.exports = {
     },
     {
       name: 'capture/leaving-the-rower-in-a-normal-build-asks-the-bluetooth',
-      covers: ['controller.js:disconnectRower', 'debug.js:stopSim'],
+      covers: ['app/controller.js:disconnectRower', 'app/debug.js:stopSim'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -1150,7 +1150,7 @@ module.exports = {
     },
     {
       name: 'debug/the-debug-build-fakes-the-scan-and-the-connection',
-      covers: ['debug.js:fakeScan', 'debug.js:fakeConnect', 'controller.js:startScan', 'controller.js:doConnect'],
+      covers: ['app/debug.js:fakeScan', 'app/debug.js:fakeConnect', 'app/controller.js:startScan', 'app/controller.js:doConnect'],
       async run(t) {
         const sim = await t.boot({ search: '?debug=true' });
         await t.helpers.loggedIn(sim);
@@ -1175,7 +1175,7 @@ module.exports = {
     },
     {
       name: 'debug/the-debug-rower-sends-a-frame-every-half-second',
-      covers: ['debug_sim.js:tick', 'debug_sim.js:TICK_MS', 'debug_sim.js:start'],
+      covers: ['app/debug_sim.js:tick', 'app/debug_sim.js:TICK_MS', 'app/debug_sim.js:start'],
       async run(t) {
         const sim = await captureBuild(t, { search: '?debug=true' });
         // La porte par laquelle le simulateur parle : on note ses passages.
@@ -1215,7 +1215,7 @@ module.exports = {
     },
     {
       name: 'debug/the-debug-profile-warms-up-holds-and-cools-down',
-      covers: ['debug_sim.js:profile', 'debug_sim.js:smoothstep', 'debug_sim.js:encode'],
+      covers: ['app/debug_sim.js:profile', 'app/debug_sim.js:smoothstep', 'app/debug_sim.js:encode'],
       async run(t) {
         const sim = await captureBuild(t, { search: '?debug=true' });
         // La porte par laquelle le simulateur parle : on note ses paquets.
@@ -1262,7 +1262,7 @@ module.exports = {
     },
     {
       name: 'debug/the-debug-rower-stops-by-itself',
-      covers: ['debug_sim.js:tick', 'debug_sim.js:TAIL_IDLE_MS', 'debug_sim.js:stop'],
+      covers: ['app/debug_sim.js:tick', 'app/debug_sim.js:TAIL_IDLE_MS', 'app/debug_sim.js:stop'],
       async run(t) {
         const sim = await t.boot({ search: '?debug=true' });
         await t.helpers.loggedIn(sim);
@@ -1277,7 +1277,7 @@ module.exports = {
     },
     {
       name: 'debug/the-debug-counters-start-at-zero-again-after-a-reset',
-      covers: ['debug_sim.js:reset', 'debug_sim.js:start', 'ftms_integration.js:applyResetIfNeeded'],
+      covers: ['app/debug_sim.js:reset', 'app/debug_sim.js:start', 'app/ftms_integration.js:applyResetIfNeeded'],
       async run(t) {
         const sim = await captureBuild(t, { search: '?debug=true' });
         await t.helpers.loggedIn(sim);
@@ -1309,7 +1309,7 @@ module.exports = {
     },
     {
       name: 'debug/the-debug-button-connects-to-a-rower-that-is-not-there',
-      covers: ['controller.js:debugMode', 'controller.js:enterRowing', 'debug_sim.js:start'],
+      covers: ['app/controller.js:debugMode', 'app/controller.js:enterRowing', 'app/debug_sim.js:start'],
       async run(t) {
         const sim = await t.boot({ search: '?debug=true' });
         await t.helpers.loggedIn(sim);
@@ -1325,7 +1325,7 @@ module.exports = {
     },
     {
       name: 'debug/a-normal-build-has-no-debug-rower',
-      covers: ['debug.js:isOn', 'debug_sim.js:isActive', 'controller.js:startScan'],
+      covers: ['app/debug.js:isOn', 'app/debug_sim.js:isActive', 'app/controller.js:startScan'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -1343,7 +1343,7 @@ module.exports = {
     },
     {
       name: 'debug/the-capture-records-the-frames-of-the-debug-rower',
-      covers: ['capture.js:frame', 'debug_sim.js:tick', 'controller.js:onFtmsData'],
+      covers: ['app/capture.js:frame', 'app/debug_sim.js:tick', 'app/controller.js:onFtmsData'],
       async run(t) {
         const sim = await captureBuild(t, { search: '?debug=true' });
         await t.helpers.loggedIn(sim);
@@ -1363,7 +1363,7 @@ module.exports = {
     },
     {
       name: 'debug/logging-out-stops-the-debug-rower',
-      covers: ['controller.js:doLogoff', 'debug.js:stopSim', 'debug_sim.js:stop'],
+      covers: ['app/controller.js:doLogoff', 'app/debug.js:stopSim', 'app/debug_sim.js:stop'],
       async run(t) {
         const sim = await t.boot({ search: '?debug=true' });
         await t.helpers.loggedIn(sim);
@@ -1387,7 +1387,7 @@ module.exports = {
     // =================================================================
     {
       name: 'capture/a-phone-that-is-full-drops-the-oldest-pieces',
-      covers: ['capture.js:persist', 'capture.js:MAX_QUEUE_CHARS'],
+      covers: ['app/capture.js:persist', 'app/capture.js:MAX_QUEUE_CHARS'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -1417,7 +1417,7 @@ module.exports = {
     },
     {
       name: 'capture/an-unreadable-queue-on-the-phone-is-an-empty-one',
-      covers: ['capture.js:restore'],
+      covers: ['app/capture.js:restore'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -1434,7 +1434,7 @@ module.exports = {
     },
     {
       name: 'capture/a-probe-that-throws-does-not-break-the-capture',
-      covers: ['capture.js:check', 'capture.js:probeTimer'],
+      covers: ['app/capture.js:check', 'app/capture.js:probeTimer'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -1459,7 +1459,7 @@ module.exports = {
     },
     {
       name: 'capture/a-status-callback-that-throws-does-not-break-the-capture',
-      covers: ['capture.js:notify'],
+      covers: ['app/capture.js:notify'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -1475,7 +1475,7 @@ module.exports = {
     },
     {
       name: 'capture/a-meta-that-throws-leaves-the-capture-without-meta',
-      covers: ['capture.js:open', 'capture.js:meta'],
+      covers: ['app/capture.js:open', 'app/capture.js:meta'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -1493,7 +1493,7 @@ module.exports = {
     },
     {
       name: 'capture/the-capture-can-be-told-what-time-it-is',
-      covers: ['capture.js:now'],
+      covers: ['app/capture.js:now'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -1518,7 +1518,7 @@ module.exports = {
     },
     {
       name: 'capture/an-upload-that-throws-on-the-spot-does-not-break-the-session',
-      covers: ['capture.js:drain', 'capture.js:failed'],
+      covers: ['app/capture.js:drain', 'app/capture.js:failed'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -1546,7 +1546,7 @@ module.exports = {
     },
     {
       name: 'capture/a-piece-the-server-refuses-without-a-reason-is-dropped',
-      covers: ['capture.js:answered'],
+      covers: ['app/capture.js:answered'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -1564,7 +1564,7 @@ module.exports = {
     },
     {
       name: 'capture/a-late-answer-changes-nothing',
-      covers: ['capture.js:answered', 'capture.js:settle'],
+      covers: ['app/capture.js:answered', 'app/capture.js:settle'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -1588,7 +1588,7 @@ module.exports = {
 
     {
       name: 'capture/the-budget-never-drops-the-piece-that-is-on-its-way',
-      covers: ['capture.js:cut', 'capture.js:MAX_QUEUE_CHARS', 'capture.js:queueChars'],
+      covers: ['app/capture.js:cut', 'app/capture.js:MAX_QUEUE_CHARS', 'app/capture.js:queueChars'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -1618,7 +1618,7 @@ module.exports = {
     },
     {
       name: 'capture/a-full-phone-never-drops-the-piece-that-is-on-its-way',
-      covers: ['capture.js:persist'],
+      covers: ['app/capture.js:persist'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -1661,7 +1661,7 @@ module.exports = {
     },
     {
       name: 'capture/the-capture-is-off-until-it-is-initialised',
-      covers: ['capture.js:end', 'capture.js:frame', 'capture.js:mark'],
+      covers: ['app/capture.js:end', 'app/capture.js:frame', 'app/capture.js:mark'],
       async run(t) {
         const sim = await t.boot();
         t.eq(sim.ctx.Capture.status().on, false, 'the capture is off');
@@ -1680,7 +1680,7 @@ module.exports = {
     },
     {
       name: 'capture/a-clock-that-throws-does-not-break-the-capture',
-      covers: ['capture.js:frame', 'capture.js:mark'],
+      covers: ['app/capture.js:frame', 'app/capture.js:mark'],
       async run(t) {
         const sim = await captureBuild(t);
         await t.helpers.loggedIn(sim);
@@ -1720,7 +1720,7 @@ module.exports = {
     },
     {
       name: 'debug/the-debug-simulator-does-not-start-twice',
-      covers: ['debug_sim.js:start', 'debug_sim.js:tick'],
+      covers: ['app/debug_sim.js:start', 'app/debug_sim.js:tick'],
       async run(t) {
         const sim = await t.boot({ search: '?debug=true' });
         const ticks = [];
@@ -1748,7 +1748,7 @@ module.exports = {
     },
     {
       name: 'debug/leaving-the-session-stops-the-debug-rower',
-      covers: ['controller.js:disconnectRower', 'debug.js:stopSim'],
+      covers: ['app/controller.js:disconnectRower', 'app/debug.js:stopSim'],
       async run(t) {
         const sim = await t.boot({ search: '?debug=true' });
         await t.helpers.loggedIn(sim);
@@ -1763,7 +1763,7 @@ module.exports = {
     },
     {
       name: 'debug/the-debug-rower-sends-the-metres-it-really-rowed',
-      covers: ['debug_sim.js:encode'],
+      covers: ['app/debug_sim.js:encode'],
       async run(t) {
         const sim = await captureBuild(t, { search: '?debug=true' });
         const ticks = [];

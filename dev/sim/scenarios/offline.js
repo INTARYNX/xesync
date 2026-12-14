@@ -45,7 +45,7 @@ module.exports = {
   scenarios: [
     {
       name: 'offline/saves-to-the-account',
-      covers: ['controller.js:onWorkoutSave', 'api.js:saveWorkout', 'view.js:renderPostWorkout'],
+      covers: ['app/controller.js:onWorkoutSave', 'app/api.js:saveWorkout', 'app/view.js:renderPostWorkout'],
       async run(t) {
         const sim = await t.boot();
         await rowed(sim);
@@ -60,7 +60,7 @@ module.exports = {
     },
     {
       name: 'offline/saves-on-the-phone-without-an-account',
-      covers: ['controller.js:onWorkoutSave', 'capacitor/bridge.src.js:saveData', 'view.js:renderPostWorkout'],
+      covers: ['app/controller.js:onWorkoutSave', 'capacitor/bridge.src.js:saveData', 'app/view.js:renderPostWorkout'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.connected(sim);
@@ -78,7 +78,7 @@ module.exports = {
     },
     {
       name: 'offline/server-never-answers',
-      covers: ['controller.js:onWorkoutSave'],
+      covers: ['app/controller.js:onWorkoutSave'],
       async run(t) {
         const sim = await t.boot();
         await rowed(sim);
@@ -95,7 +95,7 @@ module.exports = {
     },
     {
       name: 'offline/slow-server-that-answers-too-late',
-      covers: ['controller.js:onWorkoutSave', 'capacitor/bridge.src.js:uploadAck'],
+      covers: ['app/controller.js:onWorkoutSave', 'capacitor/bridge.src.js:uploadAck'],
       async run(t) {
         const sim = await t.boot();
         await rowed(sim);
@@ -111,7 +111,7 @@ module.exports = {
     },
     {
       name: 'offline/no-duplicate-at-the-next-login',
-      covers: ['controller.js:onUploadWorkout', 'capacitor/bridge.src.js:reuploadStoredWorkouts'],
+      covers: ['app/controller.js:onUploadWorkout', 'capacitor/bridge.src.js:reuploadStoredWorkouts'],
       async run(t) {
         const sim = await t.boot();
         await rowed(sim);
@@ -128,7 +128,7 @@ module.exports = {
     },
     {
       name: 'offline/server-refuses-the-workout',
-      covers: ['controller.js:onWorkoutSave'],
+      covers: ['app/controller.js:onWorkoutSave'],
       async run(t) {
         const sim = await t.boot();
         await rowed(sim);
@@ -140,7 +140,7 @@ module.exports = {
     },
     {
       name: 'offline/network-error-while-saving',
-      covers: ['controller.js:onWorkoutSave'],
+      covers: ['app/controller.js:onWorkoutSave'],
       async run(t) {
         const sim = await t.boot();
         await rowed(sim);
@@ -152,7 +152,7 @@ module.exports = {
     },
     {
       name: 'offline/phone-storage-full',
-      covers: ['controller.js:onWorkoutSave', 'view.js:renderPostWorkout'],
+      covers: ['app/controller.js:onWorkoutSave', 'app/view.js:renderPostWorkout'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.connected(sim);
@@ -166,7 +166,7 @@ module.exports = {
     },
     {
       name: 'offline/leaving-without-saving',
-      covers: ['ftms_integration.js:exitSession', 'controller.js:onWorkoutComplete', 'view.js:renderPostWorkout'],
+      covers: ['app/ftms_integration.js:exitSession', 'app/controller.js:onWorkoutComplete', 'app/view.js:renderPostWorkout'],
       async run(t) {
         const sim = await t.boot();
         await rowed(sim);
@@ -180,7 +180,7 @@ module.exports = {
     },
     {
       name: 'offline/stored-workout-is-sent-at-the-next-login',
-      covers: ['capacitor/bridge.src.js:reuploadStoredWorkouts', 'controller.js:onUploadWorkout'],
+      covers: ['capacitor/bridge.src.js:reuploadStoredWorkouts', 'app/controller.js:onUploadWorkout'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.connected(sim);
@@ -197,7 +197,7 @@ module.exports = {
     },
     {
       name: 'offline/unreadable-stored-workout-is-kept',
-      covers: ['controller.js:onUploadWorkout'],
+      covers: ['app/controller.js:onUploadWorkout'],
       async run(t) {
         const sim = await t.boot({
           setup(w) {
@@ -213,7 +213,7 @@ module.exports = {
     },
     {
       name: 'offline/stored-workout-the-server-refuses-is-kept',
-      covers: ['controller.js:onUploadWorkout'],
+      covers: ['app/controller.js:onUploadWorkout'],
       async run(t) {
         const sim = await t.boot({
           setup(w) {
@@ -228,7 +228,7 @@ module.exports = {
     },
     {
       name: 'offline/stored-workout-with-a-dead-token-is-kept',
-      covers: ['controller.js:onUploadWorkout'],
+      covers: ['app/controller.js:onUploadWorkout'],
       async run(t) {
         const sim = await t.boot({
           setup(w) {
@@ -252,7 +252,7 @@ module.exports = {
     },
     {
       name: 'offline/boots-without-a-network',
-      covers: ['controller.js:init'],
+      covers: ['app/controller.js:init'],
       async run(t) {
         const sim = await t.boot({ online: false });
         t.eq(sim.ui().offline, true, 'the app knows it is alone from the start');
@@ -261,7 +261,7 @@ module.exports = {
     },
     {
       name: 'offline/another-account-does-not-race-the-first-ones-ghost',
-      covers: ['controller.js:cacheScopeOf', 'controller.js:loadCachedGhost', 'controller.js:onFtmsSessionStart'],
+      covers: ['app/controller.js:cacheScopeOf', 'app/controller.js:loadCachedGhost', 'app/controller.js:onFtmsSessionStart'],
       async run(t) {
         const sim = await t.boot();
         const scope = USER + '@' + sim.ctx.XESYNC_CONFIG.apiBaseUrl;
@@ -296,7 +296,7 @@ module.exports = {
     },
     {
       name: 'offline/old-phone-wide-caches-are-dropped',
-      covers: ['controller.js:dropLegacyCaches'],
+      covers: ['app/controller.js:dropLegacyCaches'],
       async run(t) {
         const sim = await t.boot({
           setup(w) {
@@ -314,7 +314,7 @@ module.exports = {
     },
     {
       name: 'offline/storage-that-refuses-everything',
-      covers: ['controller.js:rememberDevice', 'controller.js:loadCachedGhost', 'controller.js:loadGameMode'],
+      covers: ['app/controller.js:rememberDevice', 'app/controller.js:loadCachedGhost', 'app/controller.js:loadGameMode'],
       async run(t) {
         const sim = await t.boot();
         // A browser that answers "denied" to every storage access.

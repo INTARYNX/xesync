@@ -80,7 +80,7 @@ async function boot({
     XESYNC_CONFIG: { apexHomeUrl: 'https://example.test/' }
   };
   vm.createContext(context);
-  for (const file of ['state.js', 'view.js', 'capacitor/bridge.src.js', 'controller.js']) {
+  for (const file of ['app/state.js', 'app/view.js', 'capacitor/bridge.src.js', 'app/controller.js']) {
     const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
       .replace(/^import .*;\r?\n/gm, '');
     vm.runInContext(source, context, { filename: file });

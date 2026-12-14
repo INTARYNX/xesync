@@ -21,7 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const SRC = path.join(__dirname, '..', 'ftms_integration.js');
+const SRC = path.join(__dirname, '..', 'app', 'ftms_integration.js');
 
 // -- fake clock --------------------------------------------------------
 function makeClock(startMs) {

@@ -26,7 +26,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const Ghost = require('../ghost.js');
+const Ghost = require('../app/ghost.js');
 
 function loadScene() {
   const clock = { ms: 0 };
@@ -41,7 +41,7 @@ function loadScene() {
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  const file = path.join(__dirname, '..', 'rowing_display.js');
+  const file = path.join(__dirname, '..', 'app', 'rowing_display.js');
   vm.runInContext(fs.readFileSync(file, 'utf8'), sandbox, { filename: file });
   return { scene: sandbox.RowingAnimation, internals: sandbox.RowingAnimation._internals, clock };
 }

@@ -60,7 +60,7 @@ async function boot({ username = 'bob', store = {}, list = async () => [], best 
     XESYNC_CONFIG: { apexHomeUrl: 'about:blank', apiBaseUrl: SERVER, appVersion: 't', renderMode: 'phases' }
   };
   vm.createContext(context);
-  for (const file of ['state.js', 'view.js', 'controller.js']) {
+  for (const file of ['app/state.js', 'app/view.js', 'app/controller.js']) {
     const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
     vm.runInContext(source, context, { filename: file });
   }

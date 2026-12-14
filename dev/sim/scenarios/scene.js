@@ -65,7 +65,7 @@ module.exports = {
   scenarios: [
     {
       name: 'scene/the-scene-waits-for-the-rower',
-      covers: ['rowing_display.js:initRowing'],
+      covers: ['app/rowing_display.js:initRowing'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -83,7 +83,7 @@ module.exports = {
     },
     {
       name: 'scene/the-scene-builds-its-program-and-its-geometry',
-      covers: ['rowing_display.js:initRowing', 'rowing_display.js:compile'],
+      covers: ['app/rowing_display.js:initRowing', 'app/rowing_display.js:compile'],
       async run(t) {
         const sim = await sceneUp(t);
         const st = sim.gl._state;
@@ -100,7 +100,7 @@ module.exports = {
     },
     {
       name: 'scene/the-picture-is-the-size-of-the-phone-screen',
-      covers: ['rowing_display.js:resize', 'rowing_display.js:resizeCanvasToDisplaySize'],
+      covers: ['app/rowing_display.js:resize', 'app/rowing_display.js:resizeCanvasToDisplaySize'],
       async run(t) {
         const sim = await sceneUp(t);
         const c = canvas(sim);
@@ -112,7 +112,7 @@ module.exports = {
     },
     {
       name: 'scene/a-phone-with-more-pixels-draws-a-bigger-picture',
-      covers: ['rowing_display.js:resize'],
+      covers: ['app/rowing_display.js:resize'],
       async run(t) {
         const sim = await sceneUp(t, { devicePixelRatio: 3 });
         const c = canvas(sim);
@@ -124,7 +124,7 @@ module.exports = {
     },
     {
       name: 'scene/the-picture-is-sized-again-when-the-screen-turns',
-      covers: ['rowing_display.js:resize', 'rowing_display.js:resizeCanvasToDisplaySize'],
+      covers: ['app/rowing_display.js:resize', 'app/rowing_display.js:resizeCanvasToDisplaySize'],
       async run(t) {
         const sim = await sceneUp(t);
         const c = canvas(sim);
@@ -140,7 +140,7 @@ module.exports = {
     },
     {
       name: 'scene/the-scene-tells-the-app-that-the-shader-is-ready',
-      covers: ['rowing_display.js:frame', 'controller.js:hideLoadingOverlay'],
+      covers: ['app/rowing_display.js:frame', 'app/controller.js:hideLoadingOverlay'],
       async run(t) {
         const sim = await t.boot();
         const seen = [];
@@ -170,7 +170,7 @@ module.exports = {
     },
     {
       name: 'scene/a-shader-ready-from-another-window-is-ignored',
-      covers: ['controller.js:init'],
+      covers: ['app/controller.js:init'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -187,7 +187,7 @@ module.exports = {
     },
     {
       name: 'scene/the-loading-marker-goes-away-after-the-first-picture',
-      covers: ['rowing_display.js:frame'],
+      covers: ['app/rowing_display.js:frame'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -200,7 +200,7 @@ module.exports = {
     },
     {
       name: 'scene/the-scene-is-dressed-before-the-first-picture',
-      covers: ['rowing_display.js:dressScene', 'rowing_display.js:defaultCostume'],
+      covers: ['app/rowing_display.js:dressScene', 'app/rowing_display.js:defaultCostume'],
       async run(t) {
         const sim = await sceneUp(t);
         const hullA = sim.gl.uniforms.u_hullA;
@@ -220,7 +220,7 @@ module.exports = {
     },
     {
       name: 'scene/a-shader-that-does-not-compile-is-reported-and-the-scene-goes-on',
-      covers: ['rowing_display.js:compile'],
+      covers: ['app/rowing_display.js:compile'],
       async run(t) {
         const sim = await t.boot();
         sim.gl.getShaderParameter = () => false;
@@ -236,7 +236,7 @@ module.exports = {
     },
     {
       name: 'scene/a-phone-without-webgl-is-told-so',
-      covers: ['rowing_display.js:initRowing'],
+      covers: ['app/rowing_display.js:initRowing'],
       async run(t) {
         const sim = await t.boot();
         canvas(sim).getContext = () => null;
@@ -253,7 +253,7 @@ module.exports = {
     },
     {
       name: 'scene/a-canvas-that-is-not-there-breaks-the-connection',
-      covers: ['rowing_display.js:initRowing', 'controller.js:onConnectResult'],
+      covers: ['app/rowing_display.js:initRowing', 'app/controller.js:onConnectResult'],
       async run(t) {
         const sim = await t.boot();
         canvas(sim).remove();
@@ -272,7 +272,7 @@ module.exports = {
     },
     {
       name: 'scene/a-canvas-with-no-size-sends-a-nonsense-aspect',
-      covers: ['rowing_display.js:frame', 'rowing_display.js:resize'],
+      covers: ['app/rowing_display.js:frame', 'app/rowing_display.js:resize'],
       async run(t) {
         const sim = await t.boot();
         const c = canvas(sim);
@@ -292,7 +292,7 @@ module.exports = {
     },
     {
       name: 'scene/the-scene-does-not-notice-a-lost-context',
-      covers: ['rowing_display.js:frame'],
+      covers: ['app/rowing_display.js:frame'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -309,7 +309,7 @@ module.exports = {
     },
     {
       name: 'scene/the-scene-can-be-stopped-and-started-again',
-      covers: ['rowing_display.js:stopAllAnimations', 'rowing_display.js:initRowing'],
+      covers: ['app/rowing_display.js:stopAllAnimations', 'app/rowing_display.js:initRowing'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -327,7 +327,7 @@ module.exports = {
     },
     {
       name: 'scene/the-scene-stops-when-the-workout-is-saved',
-      covers: ['controller.js:stopRowingScene', 'controller.js:onLeaveRowing'],
+      covers: ['app/controller.js:stopRowingScene', 'app/controller.js:onLeaveRowing'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -342,7 +342,7 @@ module.exports = {
     },
     {
       name: 'scene/the-scene-waits-with-everything-at-zero',
-      covers: ['rowing_display.js:frame', 'rowing_display.js:initRowing'],
+      covers: ['app/rowing_display.js:frame', 'app/rowing_display.js:initRowing'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(200);
@@ -360,7 +360,7 @@ module.exports = {
     },
     {
       name: 'scene/the-scene-shows-the-rower-rowing',
-      covers: ['rowing_display.js:frame', 'ftms_integration.js:render'],
+      covers: ['app/rowing_display.js:frame', 'app/ftms_integration.js:render'],
       async run(t) {
         const sim = await sceneUp(t);
         const frames = erg.ergSession({ seconds: 8, intervalMs: 1000 });
@@ -377,7 +377,7 @@ module.exports = {
     },
     {
       name: 'scene/the-water-stops-when-the-rower-stops',
-      covers: ['rowing_display.js:frame', 'ftms_integration.js:tickInactivity'],
+      covers: ['app/rowing_display.js:frame', 'app/ftms_integration.js:tickInactivity'],
       async run(t) {
         const sim = await sceneUp(t);
         const frames = erg.ergSession({ seconds: 5, intervalMs: 1000 });
@@ -399,7 +399,7 @@ module.exports = {
     },
     {
       name: 'scene/the-scene-keeps-the-distance-and-the-clock-of-the-session',
-      covers: ['rowing_display.js:setConsoleSpeedAndSpm'],
+      covers: ['app/rowing_display.js:setConsoleSpeedAndSpm'],
       async run(t) {
         const sim = await sceneUp(t);
         const frames = erg.ergSession({ seconds: 8, intervalMs: 1000 });
@@ -415,7 +415,7 @@ module.exports = {
     },
     {
       name: 'scene/a-session-that-starts-again-starts-the-clock-again',
-      covers: ['rowing_display.js:setConsoleSpeedAndSpm'],
+      covers: ['app/rowing_display.js:setConsoleSpeedAndSpm'],
       async run(t) {
         const sim = await sceneUp(t);
         const frames = erg.ergSession({ seconds: 6, intervalMs: 1000 });
@@ -430,7 +430,7 @@ module.exports = {
     },
     {
       name: 'scene/the-scene-ignores-a-measurement-that-is-not-a-number',
-      covers: ['rowing_display.js:setConsoleSpeedAndSpm'],
+      covers: ['app/rowing_display.js:setConsoleSpeedAndSpm'],
       async run(t) {
         const sim = await sceneUp(t);
         const frames = erg.ergSession({ seconds: 5, intervalMs: 1000 });
@@ -449,7 +449,7 @@ module.exports = {
     },
     {
       name: 'scene/the-scene-never-runs-faster-than-the-water-can-carry',
-      covers: ['rowing_display.js:setConsoleSpeedAndSpm'],
+      covers: ['app/rowing_display.js:setConsoleSpeedAndSpm'],
       async run(t) {
         const sim = await sceneUp(t);
 
@@ -465,7 +465,7 @@ module.exports = {
     },
     {
       name: 'scene/the-console-shows-what-the-session-measured',
-      covers: ['rowing_display.js:setConsoleValues'],
+      covers: ['app/rowing_display.js:setConsoleValues'],
       async run(t) {
         const sim = await sceneUp(t);
 
@@ -483,7 +483,7 @@ module.exports = {
     },
     {
       name: 'scene/the-scene-is-not-told-the-heart-rate-nor-the-power',
-      covers: ['rowing_display.js:frame'],
+      covers: ['app/rowing_display.js:frame'],
       async run(t) {
         const sim = await sceneUp(t);
         const frames = erg.ergSession({ seconds: 6, intervalMs: 1000, hr: 140 });
@@ -498,7 +498,7 @@ module.exports = {
     },
     {
       name: 'scene/the-water-scrolls-with-the-boat-and-stops-with-it',
-      covers: ['rowing_display.js:frame'],
+      covers: ['app/rowing_display.js:frame'],
       async run(t) {
         const sim = await sceneUp(t);
         const frames = erg.ergSession({ seconds: 6, intervalMs: 1000 });
@@ -517,7 +517,7 @@ module.exports = {
     },
     {
       name: 'scene/the-water-never-runs-away',
-      covers: ['rowing_display.js:frame'],
+      covers: ['app/rowing_display.js:frame'],
       async run(t) {
         const sim = await sceneUp(t);
         sim.call('setChainLevel', 1);
@@ -542,7 +542,7 @@ module.exports = {
     },
     {
       name: 'scene/the-boat-swells-when-the-chain-lifts',
-      covers: ['rowing_display.js:pulseChain', 'rowing_display.js:frame'],
+      covers: ['app/rowing_display.js:pulseChain', 'app/rowing_display.js:frame'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -563,7 +563,7 @@ module.exports = {
     },
     {
       name: 'scene/the-chain-makes-the-land-take-angles-slowly',
-      covers: ['rowing_display.js:setChainLevel', 'rowing_display.js:frame'],
+      covers: ['app/rowing_display.js:setChainLevel', 'app/rowing_display.js:frame'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -583,7 +583,7 @@ module.exports = {
     },
     {
       name: 'scene/the-chain-makes-the-world-go-faster',
-      covers: ['rowing_display.js:setChainLevel', 'rowing_display.js:frame'],
+      covers: ['app/rowing_display.js:setChainLevel', 'app/rowing_display.js:frame'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -605,7 +605,7 @@ module.exports = {
     },
     {
       name: 'scene/the-chain-makes-the-water-go-faster',
-      covers: ['rowing_display.js:setChainLevel', 'rowing_display.js:frame'],
+      covers: ['app/rowing_display.js:setChainLevel', 'app/rowing_display.js:frame'],
       async run(t) {
         const sim = await sceneUp(t);
         sim.call('setConsoleSpeedAndSpm', 3, 24);
@@ -626,7 +626,7 @@ module.exports = {
     },
     {
       name: 'scene/the-day-turns-every-five-minutes',
-      covers: ['rowing_display.js:setSceneDay', 'rowing_display.js:frame'],
+      covers: ['app/rowing_display.js:setSceneDay', 'app/rowing_display.js:frame'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -648,7 +648,7 @@ module.exports = {
     },
     {
       name: 'scene/the-camera-is-the-shape-of-the-screen',
-      covers: ['rowing_display.js:frame', 'rowing_display.js:resize'],
+      covers: ['app/rowing_display.js:frame', 'app/rowing_display.js:resize'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -665,7 +665,7 @@ module.exports = {
     },
     {
       name: 'scene/a-new-livery-sweeps-the-light-along-the-hull',
-      covers: ['rowing_display.js:setCostume', 'rowing_display.js:frame'],
+      covers: ['app/rowing_display.js:setCostume', 'app/rowing_display.js:frame'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -686,7 +686,7 @@ module.exports = {
     },
     {
       name: 'scene/the-same-livery-does-not-sweep',
-      covers: ['rowing_display.js:setCostume'],
+      covers: ['app/rowing_display.js:setCostume'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -701,7 +701,7 @@ module.exports = {
     },
     {
       name: 'scene/an-outfit-without-a-livery-is-ignored',
-      covers: ['rowing_display.js:setCostume'],
+      covers: ['app/rowing_display.js:setCostume'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -719,7 +719,7 @@ module.exports = {
     },
     {
       name: 'scene/the-grade-of-the-hour-is-over-the-whole-picture',
-      covers: ['rowing_display.js:setCostume', 'rowing_display.js:dressScene'],
+      covers: ['app/rowing_display.js:setCostume', 'app/rowing_display.js:dressScene'],
       async run(t) {
         const sim = await sceneUp(t);
         const tint = sim.ctx.Costume.theme({ dayIndex: 1 }).tint;
@@ -734,7 +734,7 @@ module.exports = {
     },
     {
       name: 'scene/the-land-follows-the-livery-of-the-boat',
-      covers: ['rowing_display.js:setCostume', 'rowing_display.js:dressScene'],
+      covers: ['app/rowing_display.js:setCostume', 'app/rowing_display.js:dressScene'],
       async run(t) {
         const sim = await sceneUp(t);
         const biome = sim.ctx.Costume.biome(100);
@@ -750,7 +750,7 @@ module.exports = {
     },
     {
       name: 'scene/the-phase-strip-is-built-without-a-gpu',
-      covers: ['rowing_display.js:initPhases', 'rowing_display.js:buildPhaseStrip'],
+      covers: ['app/rowing_display.js:initPhases', 'app/rowing_display.js:buildPhaseStrip'],
       async run(t) {
         const sim = await sceneUp(t, { config: { renderMode: 'phases' } });
         await sim.advance(200);
@@ -765,7 +765,7 @@ module.exports = {
     },
     {
       name: 'scene/the-strip-names-the-four-phases-of-the-stroke',
-      covers: ['rowing_display.js:buildPhaseStrip', 'rowing_display.js:PHASES'],
+      covers: ['app/rowing_display.js:buildPhaseStrip', 'app/rowing_display.js:PHASES'],
       async run(t) {
         const sim = await sceneUp(t, { config: { renderMode: 'phases' } });
         const PHASES = sim.scene().PHASES;
@@ -784,7 +784,7 @@ module.exports = {
     },
     {
       name: 'scene/the-strip-follows-the-stroke',
-      covers: ['rowing_display.js:framePhases', 'rowing_display.js:renderPhaseStrip'],
+      covers: ['app/rowing_display.js:framePhases', 'app/rowing_display.js:renderPhaseStrip'],
       async run(t) {
         const sim = await sceneUp(t, { config: { renderMode: 'phases' } });
         const frames = erg.ergSession({ seconds: 10, intervalMs: 1000 });
@@ -810,7 +810,7 @@ module.exports = {
     },
     {
       name: 'scene/the-strip-explains-the-phase-it-shows',
-      covers: ['rowing_display.js:renderPhaseStrip'],
+      covers: ['app/rowing_display.js:renderPhaseStrip'],
       async run(t) {
         const sim = await sceneUp(t, { config: { renderMode: 'phases' } });
         await sim.advance(200);
@@ -826,7 +826,7 @@ module.exports = {
     },
     {
       name: 'scene/the-strip-is-built-again-when-the-scene-starts-again',
-      covers: ['rowing_display.js:initPhases', 'rowing_display.js:buildPhaseStrip'],
+      covers: ['app/rowing_display.js:initPhases', 'app/rowing_display.js:buildPhaseStrip'],
       async run(t) {
         const sim = await sceneUp(t, { config: { renderMode: 'phases' } });
         await sim.advance(200);
@@ -846,7 +846,7 @@ module.exports = {
     },
     {
       name: 'scene/a-koi-that-is-not-there-is-not-drawn',
-      covers: ['rowing_display.js:setFish', 'rowing_display.js:sendKoi'],
+      covers: ['app/rowing_display.js:setFish', 'app/rowing_display.js:sendKoi'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -863,7 +863,7 @@ module.exports = {
     },
     {
       name: 'scene/a-koi-that-surfaces-swims-in-from-the-edge',
-      covers: ['rowing_display.js:setFish', 'rowing_display.js:frame'],
+      covers: ['app/rowing_display.js:setFish', 'app/rowing_display.js:frame'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -884,7 +884,7 @@ module.exports = {
     },
     {
       name: 'scene/a-koi-that-is-caught-goes-transparent',
-      covers: ['rowing_display.js:setFish', 'rowing_display.js:sendKoi'],
+      covers: ['app/rowing_display.js:setFish', 'app/rowing_display.js:sendKoi'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -908,7 +908,7 @@ module.exports = {
     },
     {
       name: 'scene/a-koi-that-is-missed-flees-to-the-right',
-      covers: ['rowing_display.js:setFish', 'rowing_display.js:frame'],
+      covers: ['app/rowing_display.js:setFish', 'app/rowing_display.js:frame'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -932,7 +932,7 @@ module.exports = {
     },
     {
       name: 'scene/the-koi-swims-under-the-boat',
-      covers: ['rowing_display.js:sendKoi'],
+      covers: ['app/rowing_display.js:sendKoi'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -951,7 +951,7 @@ module.exports = {
     },
     {
       name: 'scene/the-koi-is-not-placed-before-the-screen-has-a-size',
-      covers: ['rowing_display.js:hasCanvasSize', 'rowing_display.js:frame'],
+      covers: ['app/rowing_display.js:hasCanvasSize', 'app/rowing_display.js:frame'],
       async run(t) {
         const sim = await t.boot();
         canvas(sim).clientWidth = 0;
@@ -971,7 +971,7 @@ module.exports = {
     },
     {
       name: 'scene/the-koi-never-swims-faster-than-she-can',
-      covers: ['rowing_display.js:fishStep'],
+      covers: ['app/rowing_display.js:fishStep'],
       async run(t) {
         const sim = await sceneUp(t);
         const it = sim.internals();
@@ -986,7 +986,7 @@ module.exports = {
     },
     {
       name: 'scene/the-koi-keeps-her-station-inside-the-picture',
-      covers: ['rowing_display.js:stationFor', 'rowing_display.js:outOfSightX'],
+      covers: ['app/rowing_display.js:stationFor', 'app/rowing_display.js:outOfSightX'],
       async run(t) {
         const sim = await sceneUp(t);
         const it = sim.internals();
@@ -1002,7 +1002,7 @@ module.exports = {
     },
     {
       name: 'scene/the-ghost-is-not-on-the-water-without-a-profile',
-      covers: ['rowing_display.js:setGhostProfile', 'rowing_display.js:updateGhost'],
+      covers: ['app/rowing_display.js:setGhostProfile', 'app/rowing_display.js:updateGhost'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(200);
@@ -1018,7 +1018,7 @@ module.exports = {
     },
     {
       name: 'scene/the-ghost-appears-where-the-gap-says',
-      covers: ['rowing_display.js:setGhostProfile', 'rowing_display.js:updateGhost'],
+      covers: ['app/rowing_display.js:setGhostProfile', 'app/rowing_display.js:updateGhost'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -1036,7 +1036,7 @@ module.exports = {
     },
     {
       name: 'scene/the-ghost-never-leaps',
-      covers: ['rowing_display.js:updateGhost'],
+      covers: ['app/rowing_display.js:updateGhost'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -1058,7 +1058,7 @@ module.exports = {
     },
     {
       name: 'scene/the-stroke-tracker-measures-the-period-of-the-rower',
-      covers: ['rowing_display.js:createPhaseTracker'],
+      covers: ['app/rowing_display.js:createPhaseTracker'],
       async run(t) {
         const sim = await sceneUp(t);
         const tracker = sim.scene().createPhaseTracker();
@@ -1078,7 +1078,7 @@ module.exports = {
     },
     {
       name: 'scene/the-tracker-forgets-a-rower-who-stopped',
-      covers: ['rowing_display.js:createPhaseTracker'],
+      covers: ['app/rowing_display.js:createPhaseTracker'],
       async run(t) {
         const sim = await sceneUp(t);
         const tracker = sim.scene().createPhaseTracker();
@@ -1096,7 +1096,7 @@ module.exports = {
     },
     {
       name: 'scene/the-pose-track-tells-the-phase-from-the-position',
-      covers: ['rowing_display.js:phaseAt', 'rowing_display.js:PHASES'],
+      covers: ['app/rowing_display.js:phaseAt', 'app/rowing_display.js:PHASES'],
       async run(t) {
         const sim = await sceneUp(t);
         const s = sim.scene();
@@ -1112,7 +1112,7 @@ module.exports = {
     },
     {
       name: 'scene/the-drive-takes-more-of-the-stroke-as-the-rower-goes-faster',
-      covers: ['rowing_display.js:driveFractionForSpm'],
+      covers: ['app/rowing_display.js:driveFractionForSpm'],
       async run(t) {
         const sim = await sceneUp(t);
         const s = sim.scene();
@@ -1131,7 +1131,7 @@ module.exports = {
     },
     {
       name: 'scene/the-boat-surges-around-the-finish',
-      covers: ['rowing_display.js:surgeFactor'],
+      covers: ['app/rowing_display.js:surgeFactor'],
       async run(t) {
         const sim = await sceneUp(t);
         const s = sim.scene();
@@ -1144,7 +1144,7 @@ module.exports = {
     },
     {
       name: 'scene/the-pose-track-maps-the-cycle-onto-the-track',
-      covers: ['rowing_display.js:toRenderPhase'],
+      covers: ['app/rowing_display.js:toRenderPhase'],
       async run(t) {
         const sim = await sceneUp(t);
         const s = sim.scene();
@@ -1160,7 +1160,7 @@ module.exports = {
     },
     {
       name: 'scene/every-picture-sends-the-same-uniforms',
-      covers: ['rowing_display.js:frame'],
+      covers: ['app/rowing_display.js:frame'],
       async run(t) {
         const sim = await sceneUp(t);
         const frames = erg.ergSession({ seconds: 8, intervalMs: 1000 });
@@ -1178,7 +1178,7 @@ module.exports = {
     },
     {
       name: 'scene/the-picture-is-drawn-sixty-times-a-second',
-      covers: ['rowing_display.js:frame'],
+      covers: ['app/rowing_display.js:frame'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -1192,7 +1192,7 @@ module.exports = {
     },
     {
       name: 'scene/the-scene-draws-while-the-rower-is-on-the-menu',
-      covers: ['rowing_display.js:frame'],
+      covers: ['app/rowing_display.js:frame'],
       async run(t) {
         const sim = await sceneUp(t);
         const before = drawCount(sim);
@@ -1206,7 +1206,7 @@ module.exports = {
     },
     {
       name: 'scene/the-chain-is-clamped-to-what-the-game-can-do',
-      covers: ['rowing_display.js:setChainLevel'],
+      covers: ['app/rowing_display.js:setChainLevel'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -1230,7 +1230,7 @@ module.exports = {
     },
     {
       name: 'scene/the-land-has-its-own-trees-even-without-a-number',
-      covers: ['rowing_display.js:dressScene', 'rowing_display.js:setCostume'],
+      covers: ['app/rowing_display.js:dressScene', 'app/rowing_display.js:setCostume'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -1252,7 +1252,7 @@ module.exports = {
     },
     {
       name: 'scene/the-tracker-measures-a-rower-who-has-no-cadence',
-      covers: ['rowing_display.js:createPhaseTracker'],
+      covers: ['app/rowing_display.js:createPhaseTracker'],
       async run(t) {
         const sim = await sceneUp(t);
         const tracker = sim.scene().createPhaseTracker();
@@ -1268,7 +1268,7 @@ module.exports = {
     },
     {
       name: 'scene/the-tracker-jumps-after-a-long-gap',
-      covers: ['rowing_display.js:createPhaseTracker'],
+      covers: ['app/rowing_display.js:createPhaseTracker'],
       async run(t) {
         const sim = await sceneUp(t);
         const tracker = sim.scene().createPhaseTracker();
@@ -1286,7 +1286,7 @@ module.exports = {
     },
     {
       name: 'scene/the-tracker-has-nothing-to-say-before-the-first-stroke',
-      covers: ['rowing_display.js:createPhaseTracker'],
+      covers: ['app/rowing_display.js:createPhaseTracker'],
       async run(t) {
         const sim = await sceneUp(t);
         const tracker = sim.scene().createPhaseTracker();
@@ -1298,7 +1298,7 @@ module.exports = {
     },
     {
       name: 'scene/a-phone-without-a-pixel-ratio-draws-a-normal-picture',
-      covers: ['rowing_display.js:resize'],
+      covers: ['app/rowing_display.js:resize'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -1314,7 +1314,7 @@ module.exports = {
     },
     {
       name: 'scene/the-ghost-slides-towards-the-gap',
-      covers: ['rowing_display.js:updateGhost'],
+      covers: ['app/rowing_display.js:updateGhost'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -1338,7 +1338,7 @@ module.exports = {
     },
     {
       name: 'scene/the-koi-that-was-waiting-stays-off-the-screen-when-it-turns',
-      covers: ['rowing_display.js:frame'],
+      covers: ['app/rowing_display.js:frame'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -1362,7 +1362,7 @@ module.exports = {
     },
     {
       name: 'scene/the-loading-marker-goes-away-when-the-transition-ends',
-      covers: ['rowing_display.js:frame'],
+      covers: ['app/rowing_display.js:frame'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -1378,7 +1378,7 @@ module.exports = {
     },
     {
       name: 'scene/the-strip-without-a-place-to-live',
-      covers: ['rowing_display.js:buildPhaseStrip', 'rowing_display.js:renderPhaseStrip'],
+      covers: ['app/rowing_display.js:buildPhaseStrip', 'app/rowing_display.js:renderPhaseStrip'],
       async run(t) {
         const sim = await t.boot({ config: { renderMode: 'phases' } });
         sim.document.getElementById('phase-strip').remove();
@@ -1394,7 +1394,7 @@ module.exports = {
     },
     {
       name: 'scene/the-scene-draws-the-webgl-picture-when-the-config-says-nothing',
-      covers: ['rowing_display.js:renderMode'],
+      covers: ['app/rowing_display.js:renderMode'],
       async run(t) {
         const sim = await t.boot();
         sim.ctx.XESYNC_CONFIG.renderMode = undefined;
@@ -1410,7 +1410,7 @@ module.exports = {
     },
     {
       name: 'scene/a-fish-that-is-not-a-number-is-no-fish',
-      covers: ['rowing_display.js:setFish'],
+      covers: ['app/rowing_display.js:setFish'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -1426,7 +1426,7 @@ module.exports = {
     },
     {
       name: 'scene/the-scene-can-be-emptied-of-its-koi',
-      covers: ['rowing_display.js:forceFishGone'],
+      covers: ['app/rowing_display.js:forceFishGone'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -1449,7 +1449,7 @@ module.exports = {
     },
     {
       name: 'scene/the-scene-says-what-it-wears',
-      covers: ['rowing_display.js:defaultCostume'],
+      covers: ['app/rowing_display.js:defaultCostume'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -1469,7 +1469,7 @@ module.exports = {
     },
     {
       name: 'scene/the-water-comes-back-round-the-other-way',
-      covers: ['rowing_display.js:frame'],
+      covers: ['app/rowing_display.js:frame'],
       async run(t) {
         const sim = await sceneUp(t);
         // A speed that is not a speed: the water is pushed the wrong way.
@@ -1493,7 +1493,7 @@ module.exports = {
     },
     {
       name: 'scene/the-strip-survives-a-long-session',
-      covers: ['rowing_display.js:framePhases'],
+      covers: ['app/rowing_display.js:framePhases'],
       async run(t) {
         const sim = await sceneUp(t, { config: { renderMode: 'phases' } });
         await sim.advance(100);
@@ -1509,7 +1509,7 @@ module.exports = {
     },
     {
       name: 'scene/the-loading-marker-goes-away-when-the-transition-ends-in-the-strip',
-      covers: ['rowing_display.js:framePhases'],
+      covers: ['app/rowing_display.js:framePhases'],
       async run(t) {
         const sim = await sceneUp(t, { config: { renderMode: 'phases' } });
         await sim.advance(100);
@@ -1525,7 +1525,7 @@ module.exports = {
     },
     {
       name: 'scene/the-ghost-falls-behind-when-the-rower-pulls-away',
-      covers: ['rowing_display.js:updateGhost'],
+      covers: ['app/rowing_display.js:updateGhost'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -1556,7 +1556,7 @@ module.exports = {
     },
     {
       name: 'scene/the-ghost-goes-off-the-water-when-its-run-is-over',
-      covers: ['rowing_display.js:updateGhost'],
+      covers: ['app/rowing_display.js:updateGhost'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -1576,7 +1576,7 @@ module.exports = {
     },
     {
       name: 'scene/the-ghost-catches-up-when-the-rower-falls-back',
-      covers: ['rowing_display.js:updateGhost'],
+      covers: ['app/rowing_display.js:updateGhost'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -1606,7 +1606,7 @@ module.exports = {
     },
     {
       name: 'scene/the-ghost-does-not-move-without-time-passing',
-      covers: ['rowing_display.js:updateGhost'],
+      covers: ['app/rowing_display.js:updateGhost'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -1626,7 +1626,7 @@ module.exports = {
     },
     {
       name: 'scene/the-screen-with-no-height-has-a-shape-of-its-own',
-      covers: ['rowing_display.js:sceneAspect'],
+      covers: ['app/rowing_display.js:sceneAspect'],
       async run(t) {
         const sim = await t.boot();
         const c = canvas(sim);
@@ -1649,7 +1649,7 @@ module.exports = {
     },
     {
       name: 'scene/the-ghost-is-drawn-at-the-scale-of-the-water',
-      covers: ['rowing_display.js:updateGhost', 'rowing_display.js:ghostOffsetFor'],
+      covers: ['app/rowing_display.js:updateGhost', 'app/rowing_display.js:ghostOffsetFor'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -1670,7 +1670,7 @@ module.exports = {
     },
     {
       name: 'scene/the-ghost-keeps-up-with-a-gap-that-moves',
-      covers: ['rowing_display.js:updateGhost'],
+      covers: ['app/rowing_display.js:updateGhost'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -1691,7 +1691,7 @@ module.exports = {
     },
     {
       name: 'scene/the-ghost-makes-up-a-jump-in-a-stroke',
-      covers: ['rowing_display.js:updateGhost'],
+      covers: ['app/rowing_display.js:updateGhost'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -1715,7 +1715,7 @@ module.exports = {
     },
     {
       name: 'scene/the-ghost-pulls-away-when-the-rower-stops',
-      covers: ['rowing_display.js:setConsoleSpeedAndSpm', 'rowing_display.js:updateGhost'],
+      covers: ['app/rowing_display.js:setConsoleSpeedAndSpm', 'app/rowing_display.js:updateGhost'],
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
@@ -1743,7 +1743,7 @@ module.exports = {
     },
     {
       name: 'scene/the-water-moves-at-the-pace-of-the-boat',
-      covers: ['rowing_display.js:frame'],
+      covers: ['app/rowing_display.js:frame'],
       async run(t) {
         const sim = await sceneUp(t);
         sim.call('setConsoleSpeedAndSpm', 5, 24);

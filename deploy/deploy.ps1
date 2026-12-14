@@ -43,14 +43,15 @@ New-Item -ItemType Directory -Force $dist | Out-Null
 # Site pages and assets (including subdirectories like favicon/)
 Get-ChildItem (Join-Path $base 'site') | Copy-Item -Destination $dist -Recurse -Force
 
-# Root-level assets: home.html is loaded in an iframe by the app (both the
-# Capacitor-bundled copy and, historically, AI2's) for the workout-history
-# view; analytics.html is its own standalone page; the rest are what those
-# two need (config.js for apexHomeUrl-adjacent endpoints, home.css, the font
-# it declares via @font-face). test_app.html is a leftover AI2 bridge-test
-# page, harmless to keep around.
+# The app's own pages and assets (app/): home.html is loaded in an iframe by
+# the app (both the Capacitor-bundled copy and, historically, AI2's) for the
+# workout-history view; analytics.html is its own standalone page; the rest
+# are what those two need (config.js for apexHomeUrl-adjacent endpoints,
+# home.css, the font it declares via @font-face). test_app.html is a leftover
+# AI2 bridge-test page, harmless to keep around. The deployment is flat:
+# every page and its config.js sit in one directory.
 foreach ($asset in @('SpaceGrotesk-Regular.ttf', 'test_app.html', 'home.html', 'home.css', 'analytics.html', 'config.js')) {
-    $src = Join-Path $base $asset
+    $src = Join-Path (Join-Path $base 'app') $asset
     if (Test-Path $src) { Copy-Item $src $dist }
 }
 

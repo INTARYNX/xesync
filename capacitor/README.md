@@ -129,7 +129,7 @@ building again.
 ```
 
 This assembles `www/` from the repo root (same `ROWING_DISPLAY` marker
-substitution `../deploy.ps1` does, minus the full inlining AI2 needed —
+substitution `../deploy/deploy.ps1` does, minus the full inlining AI2 needed —
 Capacitor is fine with a normal multi-file `www/`; `app.html` is written
 out as `www/index.html`, Capacitor's required entry point name), then
 runs `cap sync android && gradlew ...` inside the container from

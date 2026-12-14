@@ -25,7 +25,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const Ghost = require('../ghost.js');
+const Ghost = require('../app/ghost.js');
 const { makeDocument } = require('./harness');
 
 const ROOT = path.join(__dirname, '..');
@@ -58,7 +58,7 @@ function makeApp() {
   };
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  for (const f of ['rowing_display.js', 'ftms_integration.js']) {
+  for (const f of ['app/rowing_display.js', 'app/ftms_integration.js']) {
     const p = path.join(ROOT, f);
     vm.runInContext(fs.readFileSync(p, 'utf8'), sandbox, { filename: p });
   }

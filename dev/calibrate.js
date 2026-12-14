@@ -32,7 +32,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
-const RunScore = require(path.join(ROOT, 'run_score.js'));
+const RunScore = require(path.join(ROOT, 'app', 'run_score.js'));
 
 const TUNING = RunScore._internals;
 
@@ -319,7 +319,7 @@ function report(session, opts) {
   const luck = luckStats(a, session.windows || []);
   const suggestion = suggest(luck, opts.tuning && opts.tuning.liftPerTierSpm !== undefined
     ? opts.tuning.liftPerTierSpm
-    : require(path.join(ROOT, 'run_score.js'))._internals.LIFT_PER_TIER_SPM);
+    : require(path.join(ROOT, 'app', 'run_score.js'))._internals.LIFT_PER_TIER_SPM);
   const curLift = opts.tuning.liftPerTierSpm !== undefined ? opts.tuning.liftPerTierSpm : TUNING.LIFT_PER_TIER_SPM;
   const curPush = opts.tuning.pushExcessSpm !== undefined ? opts.tuning.pushExcessSpm : TUNING.PUSH_EXCESS_SPM;
   if (!opts.json) {

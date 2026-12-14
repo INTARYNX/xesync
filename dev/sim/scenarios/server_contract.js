@@ -257,7 +257,7 @@ module.exports = {
     },
     {
       name: 'server/save-workout-writes-the-session',
-      covers: ['pgsql/xesync_schema.sql:save_workout', 'api.js:saveWorkout'],
+      covers: ['pgsql/xesync_schema.sql:save_workout', 'app/api.js:saveWorkout'],
       async run(t) {
         const sim = await t.boot();
         const token = account(sim);

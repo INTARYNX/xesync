@@ -29,7 +29,7 @@ const W = 520, H = 330;
 // The shaders live in rowing_display.html, in <script id="vs"> and
 // <script id="fs"> blocks - the same source initRowing() compiles.
 function readShaders() {
-  const html = fs.readFileSync(path.join(ROOT, 'rowing_display.html'), 'utf8');
+  const html = fs.readFileSync(path.join(ROOT, 'app', 'rowing_display.html'), 'utf8');
   const vs = html.match(/<script id="vs"[^>]*>([\s\S]*?)<\/script>/);
   const fs_ = html.match(/<script id="fs"[^>]*>([\s\S]*?)<\/script>/);
   if (!vs || !fs_) throw new Error('could not find the vs/fs shader blocks');
@@ -265,7 +265,7 @@ test('the koi\'s markings go from red to gold with the hold', async () => {
   // from a cold red to a gold as the chain is held and she is landed.
   // The pixel test above proves the hold changes her; this one says
   // what it changes her into.
-  const html = fs.readFileSync(path.join(ROOT, 'rowing_display.html'), 'utf8');
+  const html = fs.readFileSync(path.join(ROOT, 'app', 'rowing_display.html'), 'utf8');
   const fs_ = html.match(/<script id="fs"[^>]*>([\s\S]*?)<\/script>/)[1];
   const koi = fs_.slice(fs_.indexOf('// ============ THE KOI ============'),
                         fs_.indexOf('// ============ THE GHOST ============'));
@@ -334,7 +334,7 @@ test('the boat and its oar are in front of the koi', async ({ page }) => {
 test('the koi is drawn before the boat and its oar in the shader', async () => {
   // The depth, in the source: the koi's block comes before the boat's
   // hull and the player's oar, so both are painted over her.
-  const html = fs.readFileSync(path.join(ROOT, 'rowing_display.html'), 'utf8');
+  const html = fs.readFileSync(path.join(ROOT, 'app', 'rowing_display.html'), 'utf8');
   const fs_ = html.match(/<script id="fs"[^>]*>([\s\S]*?)<\/script>/)[1];
   const koi = fs_.indexOf('// ============ THE KOI ============');
   const hull = fs_.indexOf('float hullShape =');
@@ -349,9 +349,9 @@ test('the shader and the scene agree on where the boat is', async () => {
   // two numbers the shader places the boat with: the water's line and
   // the boat's own lift on it. If they ever drift apart, she swims
   // away from the boat - so they are pinned here, side by side.
-  const html = fs.readFileSync(path.join(ROOT, 'rowing_display.html'), 'utf8');
+  const html = fs.readFileSync(path.join(ROOT, 'app', 'rowing_display.html'), 'utf8');
   const fs_ = html.match(/<script id="fs"[^>]*>([\s\S]*?)<\/script>/)[1];
-  const js = fs.readFileSync(path.join(ROOT, 'rowing_display.js'), 'utf8');
+  const js = fs.readFileSync(path.join(ROOT, 'app', 'rowing_display.js'), 'utf8');
 
   const shaderHorizon = parseFloat(fs_.match(/float horizon\s*=\s*([\d.]+)\s*;/)[1]);
   const shaderLift = parseFloat(fs_.match(/horizon \* 0\.5 \+ ([\d.]+) \+ bob/)[1]);
@@ -371,7 +371,7 @@ test('the koi swims clear of the score HUD, on a phone held sideways', async ({ 
   // the chip hid the very thing the mode is about. 844x390 is a real
   // phone's landscape size.
   await page.setViewportSize({ width: 844, height: 390 });
-  await page.goto('file://' + path.join(ROOT, 'rowing_display.html').replace(/\\/g, '/'));
+  await page.goto('file://' + path.join(ROOT, 'app', 'rowing_display.html').replace(/\\/g, '/'));
   // The scene page on its own has no ancestor with a resolvable height
   // (it is normally inlined into app.html), so give it one.
   await page.addStyleTag({ content: 'html,body{height:100%;margin:0;}' });

@@ -6,7 +6,7 @@
 // =====================================================================
 
 const fs = require('node:fs');
-const Ghost = require('../ghost.js');
+const Ghost = require('../app/ghost.js');
 
 const file = process.argv[2];
 if (!file) { console.error('usage : node dev/capture_inspect.js captures/<id>.json'); process.exit(1); }

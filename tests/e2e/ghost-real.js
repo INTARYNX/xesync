@@ -19,7 +19,7 @@ const path = require('node:path');
 const Ghost = require('../../ghost.js');
 
 const ROOT = path.join(__dirname, '..', '..');
-const FILE = 'file://' + path.join(ROOT, 'rowing_display.html').replace(/\\/g, '/');
+const FILE = 'file://' + path.join(ROOT, 'app', 'rowing_display.html').replace(/\\/g, '/');
 const W = 904, H = 406;
 const CAPTURE = process.argv[2] || path.join(ROOT, 'captures', 'cap_20261211182439_agfq.json');
 
@@ -69,7 +69,7 @@ const moments = [big, small];
     await page.goto(FILE);
     // La page scene seule ne charge pas ghost.js : c'est l'app qui le charge
     // a cote (voir le commentaire du panneau de demo de rowing_display.html).
-    await page.addScriptTag({ path: path.join(ROOT, 'ghost.js') });
+    await page.addScriptTag({ path: path.join(ROOT, 'app', 'ghost.js') });
     await page.addStyleTag({ content: 'html,body{height:100%;margin:0;}' });
     await page.evaluate(() => { initRowing(); });
     await page.waitForFunction(() => RowingAnimation._internals.sceneClock() > 0.2, null, { timeout: 180000 });

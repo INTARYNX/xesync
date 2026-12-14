@@ -13,7 +13,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const DailyCourse = require('../daily_course.js');
+const DailyCourse = require('../app/daily_course.js');
 
 function at(y, m, d, h) {
   return new Date(y, m - 1, d, h || 12, 0, 0, 0);

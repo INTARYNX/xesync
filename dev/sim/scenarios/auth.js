@@ -41,7 +41,7 @@ module.exports = {
   scenarios: [
     {
       name: 'auth/login-ok',
-      covers: ['controller.js:doLogin', 'controller.js:setSession', 'controller.js:showHome', 'api.js:login', 'view.js:render', 'view.js:setUserBadge', 'state.js'],
+      covers: ['app/controller.js:doLogin', 'app/controller.js:setSession', 'app/controller.js:showHome', 'app/api.js:login', 'app/view.js:render', 'app/view.js:setUserBadge', 'app/state.js'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser(USER, PASSWORD);
@@ -59,7 +59,7 @@ module.exports = {
     },
     {
       name: 'auth/login-wrong-password',
-      covers: ['controller.js:doLogin', 'controller.js:badPassword', 'view.js:setLoginStatus'],
+      covers: ['app/controller.js:doLogin', 'app/controller.js:badPassword', 'app/view.js:setLoginStatus'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser(USER, PASSWORD);
@@ -74,7 +74,7 @@ module.exports = {
     },
     {
       name: 'auth/login-other-refusal-keeps-the-password',
-      covers: ['controller.js:doLogin'],
+      covers: ['app/controller.js:doLogin'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser(USER, PASSWORD);
@@ -88,7 +88,7 @@ module.exports = {
     },
     {
       name: 'auth/login-unknown-user',
-      covers: ['controller.js:doLogin'],
+      covers: ['app/controller.js:doLogin'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser(USER, PASSWORD);
@@ -100,7 +100,7 @@ module.exports = {
     },
     {
       name: 'auth/login-empty-fields',
-      covers: ['controller.js:doLogin'],
+      covers: ['app/controller.js:doLogin'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser(USER, PASSWORD);
@@ -115,7 +115,7 @@ module.exports = {
     },
     {
       name: 'auth/login-password-with-trailing-space',
-      covers: ['controller.js:doLogin'],
+      covers: ['app/controller.js:doLogin'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser(USER, PASSWORD + ' ');
@@ -128,7 +128,7 @@ module.exports = {
     },
     {
       name: 'auth/login-wrong-password-with-space',
-      covers: ['controller.js:doLogin'],
+      covers: ['app/controller.js:doLogin'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser(USER, PASSWORD);
@@ -140,7 +140,7 @@ module.exports = {
     },
     {
       name: 'auth/login-button-waits',
-      covers: ['controller.js:doLogin', 'view.js:render'],
+      covers: ['app/controller.js:doLogin', 'app/view.js:render'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser(USER, PASSWORD);
@@ -159,7 +159,7 @@ module.exports = {
     },
     {
       name: 'auth/login-server-says-nothing',
-      covers: ['api.js:request', 'controller.js:doLogin', 'controller.js:goOffline'],
+      covers: ['app/api.js:request', 'app/controller.js:doLogin', 'app/controller.js:goOffline'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser(USER, PASSWORD);
@@ -175,7 +175,7 @@ module.exports = {
     },
     {
       name: 'auth/login-network-error',
-      covers: ['api.js:request', 'controller.js:goOffline'],
+      covers: ['app/api.js:request', 'app/controller.js:goOffline'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser(USER, PASSWORD);
@@ -188,7 +188,7 @@ module.exports = {
     },
     {
       name: 'auth/login-http-500',
-      covers: ['api.js:request', 'controller.js:goOffline'],
+      covers: ['app/api.js:request', 'app/controller.js:goOffline'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser(USER, PASSWORD);
@@ -200,7 +200,7 @@ module.exports = {
     },
     {
       name: 'auth/login-answer-is-not-json',
-      covers: ['api.js:request'],
+      covers: ['app/api.js:request'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser(USER, PASSWORD);
@@ -212,7 +212,7 @@ module.exports = {
     },
     {
       name: 'auth/login-empty-answer',
-      covers: ['api.js:post', 'controller.js:doLogin'],
+      covers: ['app/api.js:post', 'app/controller.js:doLogin'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser(USER, PASSWORD);
@@ -225,7 +225,7 @@ module.exports = {
     },
     {
       name: 'auth/login-twice-invalidates-the-first-token',
-      covers: ['controller.js:doLogin', 'controller.js:setSession'],
+      covers: ['app/controller.js:doLogin', 'app/controller.js:setSession'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser(USER, PASSWORD);
@@ -244,7 +244,7 @@ module.exports = {
     },
     {
       name: 'auth/auto-login-with-the-stored-token',
-      covers: ['controller.js:onAutoLogin', 'api.js:validateToken', 'capacitor/bridge.src.js:init'],
+      covers: ['app/controller.js:onAutoLogin', 'app/api.js:validateToken', 'capacitor/bridge.src.js:init'],
       async run(t) {
         const sim = await t.boot({
           setup(w) {
@@ -259,7 +259,7 @@ module.exports = {
     },
     {
       name: 'auth/auto-login-without-a-token',
-      covers: ['controller.js:onAutoLogin'],
+      covers: ['app/controller.js:onAutoLogin'],
       async run(t) {
         const sim = await t.boot();
         t.eq(sim.ui().screen, 'login', 'no token: the login screen');
@@ -268,7 +268,7 @@ module.exports = {
     },
     {
       name: 'auth/auto-login-expired-token',
-      covers: ['controller.js:onAutoLogin', 'controller.js:clearSession'],
+      covers: ['app/controller.js:onAutoLogin', 'app/controller.js:clearSession'],
       async run(t) {
         const sim = await t.boot({
           setup(w) {
@@ -286,7 +286,7 @@ module.exports = {
     },
     {
       name: 'auth/auto-login-answer-comes-too-late',
-      covers: ['controller.js:onAutoLogin'],
+      covers: ['app/controller.js:onAutoLogin'],
       async run(t) {
         const sim = await t.boot({
           setup(w) {
@@ -305,7 +305,7 @@ module.exports = {
     },
     {
       name: 'auth/auto-login-network-error',
-      covers: ['controller.js:onAutoLogin', 'controller.js:goOffline'],
+      covers: ['app/controller.js:onAutoLogin', 'app/controller.js:goOffline'],
       async run(t) {
         const sim = await t.boot({
           setup(w) {
@@ -322,7 +322,7 @@ module.exports = {
     },
     {
       name: 'auth/auto-login-fails-in-the-middle-of-a-session',
-      covers: ['controller.js:onAutoLogin', 'controller.js:sessionInProgress'],
+      covers: ['app/controller.js:onAutoLogin', 'app/controller.js:sessionInProgress'],
       async run(t) {
         const sim = await t.boot({
           setup(w) {
@@ -339,7 +339,7 @@ module.exports = {
     },
     {
       name: 'auth/register-ok',
-      covers: ['controller.js:doRegister', 'api.js:register', 'view.js:openOverlay'],
+      covers: ['app/controller.js:doRegister', 'app/api.js:register', 'app/view.js:openOverlay'],
       async run(t) {
         const sim = await t.boot();
         sim.call('goScreen', 'register');
@@ -360,7 +360,7 @@ module.exports = {
     },
     {
       name: 'auth/register-refused-locally',
-      covers: ['controller.js:doRegister'],
+      covers: ['app/controller.js:doRegister'],
       async run(t) {
         const sim = await t.boot();
         sim.call('goScreen', 'register');
@@ -378,7 +378,7 @@ module.exports = {
     },
     {
       name: 'auth/register-refused-by-the-server',
-      covers: ['controller.js:doRegister', 'api.js:register'],
+      covers: ['app/controller.js:doRegister', 'app/api.js:register'],
       async run(t) {
         const sim = await t.boot();
         sim.call('goScreen', 'register');
@@ -396,7 +396,7 @@ module.exports = {
     },
     {
       name: 'auth/register-network-error',
-      covers: ['controller.js:doRegister'],
+      covers: ['app/controller.js:doRegister'],
       async run(t) {
         const sim = await t.boot();
         sim.server.fault(REGISTER, { mode: 'network' });
@@ -412,7 +412,7 @@ module.exports = {
     },
     {
       name: 'auth/token-expires-outside-a-session',
-      covers: ['controller.js:init', 'view.js:setLoginStatus'],
+      covers: ['app/controller.js:init', 'app/view.js:setLoginStatus'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser(USER, PASSWORD);
@@ -427,7 +427,7 @@ module.exports = {
     },
     {
       name: 'auth/token-expired-from-another-window-is-ignored',
-      covers: ['controller.js:init'],
+      covers: ['app/controller.js:init'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser(USER, PASSWORD);
@@ -448,7 +448,7 @@ module.exports = {
     },
     {
       name: 'auth/a-name-in-another-case-is-the-same-account',
-      covers: ['controller.js:accountKey', 'controller.js:gameModeKey', 'controller.js:saveGameMode'],
+      covers: ['app/controller.js:accountKey', 'app/controller.js:gameModeKey', 'app/controller.js:saveGameMode'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser('alice', PASSWORD);
@@ -461,7 +461,7 @@ module.exports = {
     },
     {
       name: 'auth/the-settings-of-an-account-written-with-capitals-are-kept',
-      covers: ['controller.js:accountKey', 'controller.js:readAccountKey', 'controller.js:loadGameMode'],
+      covers: ['app/controller.js:accountKey', 'app/controller.js:readAccountKey', 'app/controller.js:loadGameMode'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser('Alice', PASSWORD);
@@ -483,7 +483,7 @@ module.exports = {
     },
     {
       name: 'auth/a-dead-token-during-a-failed-connect-does-not-pull-the-app-to-the-scan-list',
-      covers: ['controller.js:message', 'controller.js:onConnectResult', 'controller.js:clearConnectFailTimer'],
+      covers: ['app/controller.js:message', 'app/controller.js:onConnectResult', 'app/controller.js:clearConnectFailTimer'],
       async run(t) {
         const sim = await t.boot({ native: { connectError: 'GATT error 133' } });
         sim.server.addUser(USER, PASSWORD);
@@ -504,7 +504,7 @@ module.exports = {
     },
     {
       name: 'auth/token-expires-during-a-session',
-      covers: ['controller.js:init', 'controller.js:sessionInProgress'],
+      covers: ['app/controller.js:init', 'app/controller.js:sessionInProgress'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.session(sim, { seconds: 6 });
@@ -520,7 +520,7 @@ module.exports = {
     },
     {
       name: 'auth/log-off',
-      covers: ['controller.js:doExit', 'controller.js:doLogoff', 'view.js:openOverlay', 'view.js:closeOverlay'],
+      covers: ['app/controller.js:doExit', 'app/controller.js:doLogoff', 'app/view.js:openOverlay', 'app/view.js:closeOverlay'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser(USER, PASSWORD);
@@ -541,7 +541,7 @@ module.exports = {
     },
     {
       name: 'auth/quit-the-app',
-      covers: ['controller.js:doQuit', 'capacitor/bridge.src.js:send'],
+      covers: ['app/controller.js:doQuit', 'capacitor/bridge.src.js:send'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser(USER, PASSWORD);
@@ -554,7 +554,7 @@ module.exports = {
     },
     {
       name: 'auth/exit-from-the-login-screen',
-      covers: ['controller.js:doExit'],
+      covers: ['app/controller.js:doExit'],
       async run(t) {
         const sim = await t.boot();
         sim.call('doExit');
@@ -565,7 +565,7 @@ module.exports = {
     },
     {
       name: 'auth/show-and-hide-the-password',
-      covers: ['controller.js:togglePassword'],
+      covers: ['app/controller.js:togglePassword'],
       async run(t) {
         const sim = await t.boot();
         const pw = sim.document.getElementById('password');
@@ -580,7 +580,7 @@ module.exports = {
     },
     {
       name: 'auth/enter-key-logs-in',
-      covers: ['controller.js:init', 'controller.js:doLogin'],
+      covers: ['app/controller.js:init', 'app/controller.js:doLogin'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser(USER, PASSWORD);
@@ -592,7 +592,7 @@ module.exports = {
     },
     {
       name: 'auth/enter-key-on-another-screen-does-nothing',
-      covers: ['controller.js:init'],
+      covers: ['app/controller.js:init'],
       async run(t) {
         const sim = await t.boot();
         sim.server.addUser(USER, PASSWORD);
@@ -606,7 +606,7 @@ module.exports = {
     },
     {
       name: 'auth/username-is-trimmed-on-blur',
-      covers: ['controller.js:init'],
+      covers: ['app/controller.js:init'],
       async run(t) {
         const sim = await t.boot();
         const el = sim.document.getElementById('username');
@@ -617,7 +617,7 @@ module.exports = {
     },
     {
       name: 'auth/offline-parameter',
-      covers: ['controller.js:init', 'controller.js:goOffline', 'view.js:render'],
+      covers: ['app/controller.js:init', 'app/controller.js:goOffline', 'app/view.js:render'],
       async run(t) {
         const sim = await t.boot({ search: '?offline=true' });
         t.eq(sim.ui().offline, true, 'the app starts offline');
@@ -629,7 +629,7 @@ module.exports = {
     },
     {
       name: 'auth/debug-parameter',
-      covers: ['controller.js:init', 'ftms_integration.js', 'view.js:render'],
+      covers: ['app/controller.js:init', 'app/ftms_integration.js', 'app/view.js:render'],
       async run(t) {
         const sim = await t.boot({ search: '?debug=true' });
         t.eq(sim.ui().debug, true, 'the debug build knows it is one');
@@ -639,7 +639,7 @@ module.exports = {
     },
     {
       name: 'auth/network-comes-and-goes',
-      covers: ['controller.js:init', 'view.js:render'],
+      covers: ['app/controller.js:init', 'app/view.js:render'],
       async run(t) {
         const sim = await t.boot();
         sim.ctx.dispatchEvent({ type: 'offline' });

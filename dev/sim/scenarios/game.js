@@ -108,7 +108,7 @@ module.exports = {
   scenarios: [
     {
       name: 'game/the-chain-builds-when-the-rower-pushes',
-      covers: ['run_score.js:tick', 'run_score.js:createRun', 'controller.js:onFtmsTick', 'run_view.js:render'],
+      covers: ['app/run_score.js:tick', 'app/run_score.js:createRun', 'app/controller.js:onFtmsTick', 'app/run_view.js:render'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -143,7 +143,7 @@ module.exports = {
     },
     {
       name: 'game/the-chain-bleeds-a-tier-at-a-time',
-      covers: ['run_score.js:tick', 'run_score.js:chainLevel'],
+      covers: ['app/run_score.js:tick', 'app/run_score.js:chainLevel'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -168,7 +168,7 @@ module.exports = {
     },
     {
       name: 'game/a-stroke-rate-of-zero-is-not-a-measurement',
-      covers: ['run_score.js:tick', 'run_score.js:computeBar'],
+      covers: ['app/run_score.js:tick', 'app/run_score.js:computeBar'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -192,7 +192,7 @@ module.exports = {
     },
     {
       name: 'game/the-speed-the-rower-is-known-to-hold-comes-from-his-runs',
-      covers: ['controller.js:knownSpeedFrom', 'controller.js:loadGhost', 'run_score.js:setKnownSpeed'],
+      covers: ['app/controller.js:knownSpeedFrom', 'app/controller.js:loadGhost', 'app/run_score.js:setKnownSpeed'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -217,7 +217,7 @@ module.exports = {
     },
     {
       name: 'game/the-koi-appears-and-is-caught',
-      covers: ['run_score.js:updateFish', 'run_score.js:fishState', 'run_score.js:summarize'],
+      covers: ['app/run_score.js:updateFish', 'app/run_score.js:fishState', 'app/run_score.js:summarize'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -266,7 +266,7 @@ module.exports = {
     },
     {
       name: 'game/no-koi-without-a-known-speed',
-      covers: ['run_score.js:knownSpeed', 'run_score.js:fishState', 'run_view.js:setFish'],
+      covers: ['app/run_score.js:knownSpeed', 'app/run_score.js:fishState', 'app/run_view.js:setFish'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -293,7 +293,7 @@ module.exports = {
     },
     {
       name: 'game/the-koi-slows-down-when-the-rower-is-tired',
-      covers: ['run_score.js:updateFish', 'run_score.js:recentSpeed'],
+      covers: ['app/run_score.js:updateFish', 'app/run_score.js:recentSpeed'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -324,7 +324,7 @@ module.exports = {
     },
     {
       name: 'game/a-rower-who-stops-lets-the-koi-swim-away',
-      covers: ['run_score.js:idle', 'controller.js:onFtmsIdle'],
+      covers: ['app/run_score.js:idle', 'app/controller.js:onFtmsIdle'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -348,7 +348,7 @@ module.exports = {
     },
     {
       name: 'game/a-paused-session-lets-the-koi-go',
-      covers: ['run_score.js:release', 'controller.js:onFtmsPause'],
+      covers: ['app/run_score.js:release', 'app/controller.js:onFtmsPause'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -372,7 +372,7 @@ module.exports = {
     },
     {
       name: 'game/the-hud-shows-the-score-and-the-ring',
-      covers: ['run_view.js:mount', 'run_view.js:render', 'run_view.js:setFish', 'run_view.js:setVisible'],
+      covers: ['app/run_view.js:mount', 'app/run_view.js:render', 'app/run_view.js:setFish', 'app/run_view.js:setVisible'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -414,7 +414,7 @@ module.exports = {
     },
     {
       name: 'game/the-three-ways-to-row-are-whole',
-      covers: ['game_modes.js:features', 'game_modes.js:parse', 'game_modes.js:defaultMode', 'game_modes.js:serialize'],
+      covers: ['app/game_modes.js:features', 'app/game_modes.js:parse', 'app/game_modes.js:defaultMode', 'app/game_modes.js:serialize'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         const G = sim.ctx.GameModes;
@@ -461,7 +461,7 @@ module.exports = {
     },
     {
       name: 'game/the-way-to-row-is-kept-per-account',
-      covers: ['controller.js:loadGameMode', 'controller.js:saveGameMode', 'game_modes.js:parse'],
+      covers: ['app/controller.js:loadGameMode', 'app/controller.js:saveGameMode', 'app/game_modes.js:parse'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -497,7 +497,7 @@ module.exports = {
     },
     {
       name: 'game/the-menu-offers-the-three-ways',
-      covers: ['game_modes_view.js:buildRows', 'game_modes_view.js:render', 'game_modes_view.js:makeRow'],
+      covers: ['app/game_modes_view.js:buildRows', 'app/game_modes_view.js:render', 'app/game_modes_view.js:makeRow'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -533,7 +533,7 @@ module.exports = {
     },
     {
       name: 'game/the-rower-who-rows-before-choosing-is-told-to-stop',
-      covers: ['game_modes_view.js:showTooEarly', 'controller.js:onFtmsTooEarly', 'ftms_integration.js:canStartSession'],
+      covers: ['app/game_modes_view.js:showTooEarly', 'app/controller.js:onFtmsTooEarly', 'app/ftms_integration.js:canStartSession'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -565,7 +565,7 @@ module.exports = {
     },
     {
       name: 'game/the-livery-follows-the-number-of-sessions',
-      covers: ['costume.js:livery', 'costume.js:biome', 'costume.js:outfit', 'daily_course.js:forDate'],
+      covers: ['app/costume.js:livery', 'app/costume.js:biome', 'app/costume.js:outfit', 'app/daily_course.js:forDate'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         const C = sim.ctx.Costume;
@@ -617,7 +617,7 @@ module.exports = {
     },
     {
       name: 'game/the-scene-is-plain-when-the-dressing-is-off',
-      covers: ['controller.js:applyCostume', 'costume.js:plain', 'rowing_display.js:setCostume'],
+      covers: ['app/controller.js:applyCostume', 'app/costume.js:plain', 'app/rowing_display.js:setCostume'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -640,7 +640,7 @@ module.exports = {
     },
     {
       name: 'game/the-livery-changes-with-the-history-and-sweeps-the-light',
-      covers: ['controller.js:setSessionCount', 'controller.js:applyCostume', 'costume.js:changed', 'rowing_display.js:setCostume'],
+      covers: ['app/controller.js:setSessionCount', 'app/controller.js:applyCostume', 'app/costume.js:changed', 'app/rowing_display.js:setCostume'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -674,7 +674,7 @@ module.exports = {
     },
     {
       name: 'game/the-count-of-sessions-is-kept-on-the-phone',
-      covers: ['controller.js:loadCachedSessionCount', 'controller.js:saveCachedSessionCount'],
+      covers: ['app/controller.js:loadCachedSessionCount', 'app/controller.js:saveCachedSessionCount'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -700,7 +700,7 @@ module.exports = {
     },
     {
       name: 'game/the-tuning-of-the-run-can-be-tried-without-editing-the-file',
-      covers: ['run_score.js:createRun', 'run_score.js:setKnownSpeed', 'run_score.js:setLivery', 'run_score.js:reset'],
+      covers: ['app/run_score.js:createRun', 'app/run_score.js:setKnownSpeed', 'app/run_score.js:setLivery', 'app/run_score.js:reset'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         const R = sim.ctx.RunScore;
@@ -783,7 +783,7 @@ module.exports = {
     },
     {
       name: 'game/the-bar-waits-for-something-to-measure',
-      covers: ['run_score.js:computeBar', 'run_score.js:tick', 'run_score.js:summarize'],
+      covers: ['app/run_score.js:computeBar', 'app/run_score.js:tick', 'app/run_score.js:summarize'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -816,7 +816,7 @@ module.exports = {
     },
     {
       name: 'game/a-small-lift-keeps-the-flow-but-is-not-a-push',
-      covers: ['run_score.js:tick', 'run_score.js:excessFactor'],
+      covers: ['app/run_score.js:tick', 'app/run_score.js:excessFactor'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -843,7 +843,7 @@ module.exports = {
     },
     {
       name: 'game/a-pause-before-the-koi-says-nothing',
-      covers: ['run_score.js:release', 'controller.js:onFtmsPause'],
+      covers: ['app/run_score.js:release', 'app/controller.js:onFtmsPause'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -865,7 +865,7 @@ module.exports = {
     },
     {
       name: 'game/the-day-of-the-course-is-written-with-two-digits',
-      covers: ['daily_course.js:forDate', 'daily_course.js:dateKey', 'daily_course.js:hashString'],
+      covers: ['app/daily_course.js:forDate', 'app/daily_course.js:dateKey', 'app/daily_course.js:hashString'],
       async run(t) {
         // A morning of the third: the day and the hour are one digit
         // long, and are written with a zero in front of them.
@@ -893,7 +893,7 @@ module.exports = {
     },
     {
       name: 'game/the-koi-dives-when-it-gets-too-far',
-      covers: ['run_score.js:updateFish', 'run_score.js:idle'],
+      covers: ['app/run_score.js:updateFish', 'app/run_score.js:idle'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -929,7 +929,7 @@ module.exports = {
     },
     {
       name: 'game/the-summary-of-the-run',
-      covers: ['controller.js:onBeforeSave', 'run_score.js:summarize', 'view.js:renderRunScore'],
+      covers: ['app/controller.js:onBeforeSave', 'app/run_score.js:summarize', 'app/view.js:renderRunScore'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -959,7 +959,7 @@ module.exports = {
     },
     {
       name: 'game/the-ring-of-the-hud-follows-the-koi',
-      covers: ['run_view.js:setFish', 'run_view.js:reset'],
+      covers: ['app/run_view.js:setFish', 'app/run_view.js:reset'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -998,7 +998,7 @@ module.exports = {
     },
     {
       name: 'game/a-row-that-is-not-chosen-says-so',
-      covers: ['game_modes_view.js:makeRow'],
+      covers: ['app/game_modes_view.js:makeRow'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
@@ -1016,7 +1016,7 @@ module.exports = {
     },
     {
       name: 'game/a-metre-in-flow-pays-at-most-twice',
-      covers: ['run_score.js:tick', 'run_score.js:excessFactor'],
+      covers: ['app/run_score.js:tick', 'app/run_score.js:excessFactor'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         const R = sim.ctx.RunScore;
@@ -1057,7 +1057,7 @@ module.exports = {
     },
     {
       name: 'game/the-chain-holds-through-the-grace',
-      covers: ['run_score.js:tick'],
+      covers: ['app/run_score.js:tick'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         const R = sim.ctx.RunScore;
@@ -1098,7 +1098,7 @@ module.exports = {
     },
     {
       name: 'game/the-sweep-of-light-only-when-the-livery-changed',
-      covers: ['costume.js:changed'],
+      covers: ['app/costume.js:changed'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         const C = sim.ctx.Costume;
@@ -1109,7 +1109,7 @@ module.exports = {
     },
     {
       name: 'game/the-course-is-the-rowers-own-day-and-hour',
-      covers: ['daily_course.js:dateKey', 'daily_course.js:hourKey'],
+      covers: ['app/daily_course.js:dateKey', 'app/daily_course.js:hourKey'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         const D = sim.ctx.DailyCourse;

@@ -13,7 +13,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const Ghost = require('../ghost.js');
+const Ghost = require('../app/ghost.js');
 
 const file = process.argv[2];
 if (!file) { console.error('usage : node dev/ghost_measure.js captures/<id>.json'); process.exit(1); }
@@ -81,7 +81,7 @@ const sandbox = {
 };
 sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
-const jsFile = path.join(__dirname, '..', 'rowing_display.js');
+const jsFile = path.join(__dirname, '..', 'app', 'rowing_display.js');
 vm.runInContext(fs.readFileSync(jsFile, 'utf8'), sandbox, { filename: jsFile });
 const scene = sandbox.RowingAnimation;
 const I = scene._internals;

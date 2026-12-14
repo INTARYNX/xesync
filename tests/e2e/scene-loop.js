@@ -36,7 +36,7 @@ const { decodePng, writeGif } = require('./gif-encoder.js');
 const ROOT = path.join(__dirname, '..', '..');
 const OUT = path.join(ROOT, 'docs', 'images');
 const FRAMES = path.join(__dirname, '.frames');
-const FILE = 'file://' + path.join(ROOT, 'rowing_display.html').replace(/\\/g, '/');
+const FILE = 'file://' + path.join(ROOT, 'app', 'rowing_display.html').replace(/\\/g, '/');
 const VIEWPORT = { width: 520, height: 330 };
 const FRAME_COUNT = 40;
 // How much of a second of scene time each captured frame advances. The
@@ -119,7 +119,7 @@ async function main() {
     setConsoleSpeedAndSpm(6.0, 26, 320, 100);
     setChainLevel(0.55);
   });
-  await page.addScriptTag({ path: path.join(ROOT, 'ghost.js') });
+  await page.addScriptTag({ path: path.join(ROOT, 'app', 'ghost.js') });
   await page.evaluate(() => {
     var samples = [];
     for (var i = 0; i <= 120; i++) {

@@ -21,7 +21,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
-const SHADER = path.join(ROOT, 'rowing_display.html');
+const SHADER = path.join(ROOT, 'app', 'rowing_display.html');
 
 // -- le hasard du shader, en JS ----------------------------------------
 //

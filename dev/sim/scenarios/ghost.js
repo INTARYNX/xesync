@@ -127,7 +127,7 @@ module.exports = {
   scenarios: [
     {
       name: 'ghost/appears-when-a-past-run-is-worth-racing',
-      covers: ['ghost.js:buildProfile', 'ghost.js:bestRun', 'controller.js:loadGhost', 'rowing_display.js:updateGhost'],
+      covers: ['app/ghost.js:buildProfile', 'app/ghost.js:bestRun', 'app/controller.js:loadGhost', 'app/rowing_display.js:updateGhost'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
         await t.helpers.loggedIn(sim);
@@ -184,7 +184,7 @@ module.exports = {
     },
     {
       name: 'ghost/the-fastest-run-is-the-one-to-race',
-      covers: ['ghost.js:bestRun', 'controller.js:loadGhost'],
+      covers: ['app/ghost.js:bestRun', 'app/controller.js:loadGhost'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
         await t.helpers.loggedIn(sim);
@@ -221,7 +221,7 @@ module.exports = {
     },
     {
       name: 'ghost/a-tie-goes-to-the-run-just-rowed',
-      covers: ['ghost.js:bestRun', 'controller.js:loadGhost'],
+      covers: ['app/ghost.js:bestRun', 'app/controller.js:loadGhost'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
         await t.helpers.loggedIn(sim);
@@ -266,7 +266,7 @@ module.exports = {
     },
     {
       name: 'ghost/a-run-that-cannot-be-replayed-is-not-a-ghost',
-      covers: ['ghost.js:isCandidate', 'controller.js:forgetGhost'],
+      covers: ['app/ghost.js:isCandidate', 'app/controller.js:forgetGhost'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
         await t.helpers.loggedIn(sim);
@@ -304,7 +304,7 @@ module.exports = {
     },
     {
       name: 'ghost/a-profile-that-cannot-be-built-gives-no-ghost',
-      covers: ['ghost.js:buildProfile', 'controller.js:loadGhost'],
+      covers: ['app/ghost.js:buildProfile', 'app/controller.js:loadGhost'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
         await t.helpers.loggedIn(sim);
@@ -341,7 +341,7 @@ module.exports = {
     },
     {
       name: 'ghost/a-ghost-the-server-cannot-replace-stays-on-the-water',
-      covers: ['controller.js:loadGhost', 'controller.js:loadCachedGhost', 'controller.js:forgetGhost'],
+      covers: ['app/controller.js:loadGhost', 'app/controller.js:loadCachedGhost', 'app/controller.js:forgetGhost'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
         await t.helpers.loggedIn(sim);
@@ -381,7 +381,7 @@ module.exports = {
     },
     {
       name: 'ghost/the-phone-keeps-the-ghost-of-its-own-account',
-      covers: ['controller.js:cacheScopeOf', 'controller.js:loadCachedGhost', 'controller.js:saveCachedGhost'],
+      covers: ['app/controller.js:cacheScopeOf', 'app/controller.js:loadCachedGhost', 'app/controller.js:saveCachedGhost'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
         await t.helpers.loggedIn(sim);
@@ -431,7 +431,7 @@ module.exports = {
     },
     {
       name: 'ghost/the-old-phone-wide-keys-are-dropped',
-      covers: ['controller.js:dropLegacyCaches', 'controller.js:loadCachedSessionCount'],
+      covers: ['app/controller.js:dropLegacyCaches', 'app/controller.js:loadCachedSessionCount'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
         await t.helpers.loggedIn(sim);
@@ -450,7 +450,7 @@ module.exports = {
     },
     {
       name: 'ghost/the-cached-ghost-races-until-the-server-answers',
-      covers: ['controller.js:loadCachedGhost', 'controller.js:saveCachedGhost', 'controller.js:loadGhost'],
+      covers: ['app/controller.js:loadCachedGhost', 'app/controller.js:saveCachedGhost', 'app/controller.js:loadGhost'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
         await t.helpers.loggedIn(sim);
@@ -491,7 +491,7 @@ module.exports = {
     },
     {
       name: 'ghost/a-slow-server-lets-the-session-start-without-a-ghost',
-      covers: ['controller.js:loadGhost', 'controller.js:onFtmsSessionStart'],
+      covers: ['app/controller.js:loadGhost', 'app/controller.js:onFtmsSessionStart'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
         await t.helpers.loggedIn(sim);
@@ -517,7 +517,7 @@ module.exports = {
     },
     {
       name: 'ghost/a-server-that-fails-gives-no-ghost-and-no-error',
-      covers: ['controller.js:loadGhost', 'api.js:request'],
+      covers: ['app/controller.js:loadGhost', 'app/api.js:request'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
         await t.helpers.loggedIn(sim);
@@ -546,7 +546,7 @@ module.exports = {
     },
     {
       name: 'ghost/the-ghost-is-only-drawn-when-it-is-near',
-      covers: ['ghost.js:isVisible', 'ghost.js:gapMetres', 'rowing_display.js:updateGhost'],
+      covers: ['app/ghost.js:isVisible', 'app/ghost.js:gapMetres', 'app/rowing_display.js:updateGhost'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
         await t.helpers.loggedIn(sim);
@@ -585,7 +585,7 @@ module.exports = {
     },
     {
       name: 'ghost/the-ghost-goes-back-to-its-place-at-a-new-session',
-      covers: ['rowing_display.js:setGhostProfile', 'rowing_display.js:setConsoleSpeedAndSpm'],
+      covers: ['app/rowing_display.js:setGhostProfile', 'app/rowing_display.js:setConsoleSpeedAndSpm'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
         await t.helpers.loggedIn(sim);
@@ -613,7 +613,7 @@ module.exports = {
     },
     {
       name: 'ghost/the-race-is-settled-when-the-session-ends',
-      covers: ['ghost.js:finalGap', 'controller.js:onBeforeSave', 'run_score.js:summarize'],
+      covers: ['app/ghost.js:finalGap', 'app/controller.js:onBeforeSave', 'app/run_score.js:summarize'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
         await t.helpers.loggedIn(sim);
@@ -649,7 +649,7 @@ module.exports = {
     },
     {
       name: 'ghost/the-profile-is-built-from-what-the-samples-say',
-      covers: ['ghost.js:buildProfile', 'ghost.js:distanceAt', 'ghost.js:phaseAt', 'ghost.js:gapMetres', 'ghost.js:finalGap', 'ghost.js:isVisible', 'ghost.js:playerDistanceAt'],
+      covers: ['app/ghost.js:buildProfile', 'app/ghost.js:distanceAt', 'app/ghost.js:phaseAt', 'app/ghost.js:gapMetres', 'app/ghost.js:finalGap', 'app/ghost.js:isVisible', 'app/ghost.js:playerDistanceAt'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
         const G = sim.ctx.Ghost;
@@ -733,7 +733,7 @@ module.exports = {
     },
     {
       name: 'ghost/no-ghost-when-the-mode-says-so',
-      covers: ['controller.js:applyGameModes', 'controller.js:loadGhost', 'game_modes.js:features'],
+      covers: ['app/controller.js:applyGameModes', 'app/controller.js:loadGhost', 'app/game_modes.js:features'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
         await t.helpers.loggedIn(sim);
@@ -764,7 +764,7 @@ module.exports = {
     },
     {
       name: 'ghost/the-profile-of-the-app-reads-the-rate-and-keeps-the-whole-phase',
-      covers: ['ghost.js:sampleFields', 'ghost.js:buildProfile', 'ghost.js:phaseAt'],
+      covers: ['app/ghost.js:sampleFields', 'app/ghost.js:buildProfile', 'app/ghost.js:phaseAt'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
         const G = sim.ctx.Ghost;
@@ -788,7 +788,7 @@ module.exports = {
     },
     {
       name: 'ghost/a-mode-that-drops-the-ghost-during-a-slow-list-keeps-it-off-the-water',
-      covers: ['controller.js:applyGameModes', 'controller.js:loadGhost'],
+      covers: ['app/controller.js:applyGameModes', 'app/controller.js:loadGhost'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
         await t.helpers.loggedIn(sim);
@@ -816,7 +816,7 @@ module.exports = {
     },
     {
       name: 'ghost/a-mode-that-drops-the-ghost-during-a-slow-run-keeps-it-off-the-water',
-      covers: ['controller.js:applyGameModes', 'controller.js:loadGhost'],
+      covers: ['app/controller.js:applyGameModes', 'app/controller.js:loadGhost'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
         await t.helpers.loggedIn(sim);

@@ -17,7 +17,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const Costume = require('../costume.js');
+const Costume = require('../app/costume.js');
 
 function at(y, m, d, h) {
   return new Date(y, m - 1, d, h || 12, 0, 0, 0);

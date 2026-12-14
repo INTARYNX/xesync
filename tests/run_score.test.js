@@ -25,7 +25,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const RunScore = require('../run_score.js');
+const RunScore = require('../app/run_score.js');
 
 const I = RunScore._internals;
 

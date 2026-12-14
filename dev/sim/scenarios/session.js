@@ -88,8 +88,8 @@ module.exports = {
   scenarios: [
     {
       name: 'session/starts-on-the-first-stroke',
-      covers: ['ftms_integration.js:ingestData', 'ftms_integration.js:goActive',
-               'controller.js:onFtmsSessionStart'],
+      covers: ['app/ftms_integration.js:ingestData', 'app/ftms_integration.js:goActive',
+               'app/controller.js:onFtmsSessionStart'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -130,8 +130,8 @@ module.exports = {
     },
     {
       name: 'session/too-early-stops-the-rower',
-      covers: ['ftms_integration.js:ingestData', 'controller.js:canStartSession',
-               'controller.js:onFtmsTooEarly', 'game_modes_view.js:showTooEarly'],
+      covers: ['app/ftms_integration.js:ingestData', 'app/controller.js:canStartSession',
+               'app/controller.js:onFtmsTooEarly', 'app/game_modes_view.js:showTooEarly'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -173,8 +173,8 @@ module.exports = {
     },
     {
       name: 'session/pauses-when-the-rower-goes-quiet',
-      covers: ['ftms_integration.js:tickInactivity', 'ftms_integration.js:goPaused',
-               'controller.js:onFtmsPause', 'ftms_integration.js:showPauseDialog'],
+      covers: ['app/ftms_integration.js:tickInactivity', 'app/ftms_integration.js:goPaused',
+               'app/controller.js:onFtmsPause', 'app/ftms_integration.js:showPauseDialog'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -218,7 +218,7 @@ module.exports = {
     },
     {
       name: 'session/the-pause-time-is-not-counted',
-      covers: ['ftms_integration.js:sessionSeconds', 'ftms_integration.js:goActive'],
+      covers: ['app/ftms_integration.js:sessionSeconds', 'app/ftms_integration.js:goActive'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -250,8 +250,8 @@ module.exports = {
     },
     {
       name: 'session/the-debug-build-waits-longer-before-a-pause',
-      covers: ['ftms_integration.js:INACTIVITY_MS', 'ftms_integration.js:tickInactivity',
-               'debug.js:fakeScan', 'debug.js:fakeConnect'],
+      covers: ['app/ftms_integration.js:INACTIVITY_MS', 'app/ftms_integration.js:tickInactivity',
+               'app/debug.js:fakeScan', 'app/debug.js:fakeConnect'],
       async run(t) {
         const sim = await t.boot({ search: '?debug=true' });
         await t.helpers.loggedIn(sim);
@@ -288,8 +288,8 @@ module.exports = {
     },
     {
       name: 'session/tells-the-game-when-nobody-is-rowing',
-      covers: ['ftms_integration.js:onFtmsIdle', 'controller.js:onFtmsIdle',
-               'ftms_integration.js:tickInactivity'],
+      covers: ['app/ftms_integration.js:onFtmsIdle', 'app/controller.js:onFtmsIdle',
+               'app/ftms_integration.js:tickInactivity'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -318,9 +318,9 @@ module.exports = {
     },
     {
       name: 'session/leaving-the-session-throws-the-workout-away',
-      covers: ['ftms_integration.js:requestExitSession', 'ftms_integration.js:cancelExitSession',
-               'ftms_integration.js:confirmExitSession', 'ftms_integration.js:exitSession',
-               'controller.js:onLeaveRowing', 'controller.js:onWorkoutComplete'],
+      covers: ['app/ftms_integration.js:requestExitSession', 'app/ftms_integration.js:cancelExitSession',
+               'app/ftms_integration.js:confirmExitSession', 'app/ftms_integration.js:exitSession',
+               'app/controller.js:onLeaveRowing', 'app/controller.js:onWorkoutComplete'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -355,7 +355,7 @@ module.exports = {
     },
     {
       name: 'session/a-reset-erg-does-not-lose-the-distance',
-      covers: ['ftms_integration.js:applyResetIfNeeded', 'ftms_integration.js:totalDistance'],
+      covers: ['app/ftms_integration.js:applyResetIfNeeded', 'app/ftms_integration.js:totalDistance'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -384,7 +384,7 @@ module.exports = {
     },
     {
       name: 'session/refuses-the-frames-it-cannot-read',
-      covers: ['ftms_integration.js:parsePacket', 'ftms_integration.js:noteBadPacket'],
+      covers: ['app/ftms_integration.js:parsePacket', 'app/ftms_integration.js:noteBadPacket'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -422,7 +422,7 @@ module.exports = {
     },
     {
       name: 'session/a-frame-longer-than-twenty-bytes-is-read-anyway',
-      covers: ['ftms_integration.js:parsePacket'],
+      covers: ['app/ftms_integration.js:parsePacket'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -448,7 +448,7 @@ module.exports = {
     },
     {
       name: 'session/a-duplicate-frame-counts-once',
-      covers: ['ftms_integration.js:ingestData', 'capacitor/bridge.src.js:onFtmsFrame'],
+      covers: ['app/ftms_integration.js:ingestData', 'capacitor/bridge.src.js:onFtmsFrame'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -485,7 +485,7 @@ module.exports = {
     },
     {
       name: 'session/lost-frames-are-capped-per-packet',
-      covers: ['ftms_integration.js:noteStroke', 'ftms_integration.js:MAX_TICKS_PER_PACKET'],
+      covers: ['app/ftms_integration.js:noteStroke', 'app/ftms_integration.js:MAX_TICKS_PER_PACKET'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -519,7 +519,7 @@ module.exports = {
     },
     {
       name: 'session/without-a-heart-rate-strap',
-      covers: ['ftms_integration.js:recordSample', 'ftms_integration.js:avg'],
+      covers: ['app/ftms_integration.js:recordSample', 'app/ftms_integration.js:avg'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -538,7 +538,7 @@ module.exports = {
     },
     {
       name: 'session/with-a-heart-rate-strap',
-      covers: ['ftms_integration.js:recordSample', 'ftms_integration.js:avg'],
+      covers: ['app/ftms_integration.js:recordSample', 'app/ftms_integration.js:avg'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -555,8 +555,8 @@ module.exports = {
     },
     {
       name: 'session/a-machine-pace-of-0xffff-is-not-a-pace',
-      covers: ['ftms_integration.js:updatePace', 'ftms_integration.js:currentPace',
-               'ftms_integration.js:MACHINE_PACE_MAX'],
+      covers: ['app/ftms_integration.js:updatePace', 'app/ftms_integration.js:currentPace',
+               'app/ftms_integration.js:MACHINE_PACE_MAX'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -587,7 +587,7 @@ module.exports = {
     },
     {
       name: 'session/samples-are-at-most-one-per-second',
-      covers: ['ftms_integration.js:recordSample', 'ftms_integration.js:SAMPLE_MIN_INTERVAL_S'],
+      covers: ['app/ftms_integration.js:recordSample', 'app/ftms_integration.js:SAMPLE_MIN_INTERVAL_S'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -606,7 +606,7 @@ module.exports = {
     },
     {
       name: 'session/the-sample-list-stops-at-the-cap',
-      covers: ['ftms_integration.js:recordSample', 'ftms_integration.js:MAX_SAMPLES'],
+      covers: ['app/ftms_integration.js:recordSample', 'app/ftms_integration.js:MAX_SAMPLES'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -643,8 +643,8 @@ module.exports = {
     },
     {
       name: 'session/the-payload-has-the-shape-the-server-reads',
-      covers: ['ftms_integration.js:buildPayload', 'ftms_integration.js:avg',
-               'ftms_integration.js:roundOrNull'],
+      covers: ['app/ftms_integration.js:buildPayload', 'app/ftms_integration.js:avg',
+               'app/ftms_integration.js:roundOrNull'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -675,7 +675,7 @@ module.exports = {
     },
     {
       name: 'session/the-workout-tag-is-what-the-phone-looks-for',
-      covers: ['ftms_integration.js:workoutTag', 'ftms_integration.js:randomHex'],
+      covers: ['app/ftms_integration.js:workoutTag', 'app/ftms_integration.js:randomHex'],
       async run(t) {
         const sim = await t.boot();
 
@@ -689,8 +689,8 @@ module.exports = {
     },
     {
       name: 'session/saving-asks-the-app-before-it-empties-the-session',
-      covers: ['ftms_integration.js:saveWorkout', 'ftms_integration.js:buildPayload',
-               'controller.js:onBeforeSave', 'controller.js:onWorkoutSave'],
+      covers: ['app/ftms_integration.js:saveWorkout', 'app/ftms_integration.js:buildPayload',
+               'app/controller.js:onBeforeSave', 'app/controller.js:onWorkoutSave'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -731,7 +731,7 @@ module.exports = {
     },
     {
       name: 'session/saving-twice-saves-twice',
-      covers: ['ftms_integration.js:saveWorkout', 'ftms_integration.js:buildPayload'],
+      covers: ['app/ftms_integration.js:saveWorkout', 'app/ftms_integration.js:buildPayload'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -755,7 +755,7 @@ module.exports = {
     },
     {
       name: 'session/saving-without-a-network-goes-to-the-phone',
-      covers: ['ftms_integration.js:saveWorkout', 'controller.js:onWorkoutSave',
+      covers: ['app/ftms_integration.js:saveWorkout', 'app/controller.js:onWorkoutSave',
                'capacitor/bridge.src.js:saveData'],
       async run(t) {
         const sim = await t.boot();
@@ -776,9 +776,9 @@ module.exports = {
     },
     {
       name: 'session/after-a-save-a-stroke-on-home-starts-nothing-and-row-again-has-a-watchdog',
-      covers: ['ftms_integration.js:saveWorkout', 'ftms_integration.js:startFtmsWatchdog',
-        'controller.js:canStartSession', 'controller.js:onFtmsSessionStart',
-        'ftms_integration.js:tickInactivity'],
+      covers: ['app/ftms_integration.js:saveWorkout', 'app/ftms_integration.js:startFtmsWatchdog',
+        'app/controller.js:canStartSession', 'app/controller.js:onFtmsSessionStart',
+        'app/ftms_integration.js:tickInactivity'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -821,7 +821,7 @@ module.exports = {
     },
     {
       name: 'session/frames-can-come-through-the-url',
-      covers: ['ftms_integration.js:ingestData', 'controller.js:hashchange'],
+      covers: ['app/ftms_integration.js:ingestData', 'app/controller.js:hashchange'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -851,8 +851,8 @@ module.exports = {
     },
     {
       name: 'session/ten-minutes-on-the-water',
-      covers: ['ftms_integration.js:recordSample', 'ftms_integration.js:sessionSeconds',
-               'ftms_integration.js:buildPayload'],
+      covers: ['app/ftms_integration.js:recordSample', 'app/ftms_integration.js:sessionSeconds',
+               'app/ftms_integration.js:buildPayload'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -883,8 +883,8 @@ module.exports = {
     },
     {
       name: 'session/a-session-with-no-distance',
-      covers: ['ftms_integration.js:updatePace', 'ftms_integration.js:currentPace',
-               'ftms_integration.js:buildPayload'],
+      covers: ['app/ftms_integration.js:updatePace', 'app/ftms_integration.js:currentPace',
+               'app/ftms_integration.js:buildPayload'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -910,7 +910,7 @@ module.exports = {
     },
     {
       name: 'session/the-session-wakes-on-power-or-strokes-alone',
-      covers: ['ftms_integration.js:isSessionStart', 'ftms_integration.js:isActive'],
+      covers: ['app/ftms_integration.js:isSessionStart', 'app/ftms_integration.js:isActive'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -936,7 +936,7 @@ module.exports = {
     },
     {
       name: 'session/a-quiet-frame-only-moves-the-distance',
-      covers: ['ftms_integration.js:isActive', 'ftms_integration.js:updatePace'],
+      covers: ['app/ftms_integration.js:isActive', 'app/ftms_integration.js:updatePace'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -963,7 +963,7 @@ module.exports = {
     },
     {
       name: 'session/a-quiet-frame-does-not-wake-the-pause',
-      covers: ['ftms_integration.js:ingestData', 'ftms_integration.js:goActive'],
+      covers: ['app/ftms_integration.js:ingestData', 'app/ftms_integration.js:goActive'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -985,7 +985,7 @@ module.exports = {
     },
     {
       name: 'session/a-frame-that-is-not-text-at-all',
-      covers: ['ftms_integration.js:parsePacket', 'ftms_integration.js:noteBadPacket'],
+      covers: ['app/ftms_integration.js:parsePacket', 'app/ftms_integration.js:noteBadPacket'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -1002,7 +1002,7 @@ module.exports = {
     },
     {
       name: 'session/the-workout-tag-carries-the-date',
-      covers: ['ftms_integration.js:workoutTag'],
+      covers: ['app/ftms_integration.js:workoutTag'],
       async run(t) {
         // Le 2 janvier 2024 a 3 h 04 min 05 s, en heure locale.
         // Le boot avance l'horloge de deux secondes : on part de 3 h 04 min 03 s.
@@ -1014,7 +1014,7 @@ module.exports = {
     },
     {
       name: 'session/the-workout-tag-without-the-cryptographic-random',
-      covers: ['ftms_integration.js:randomHex', 'ftms_integration.js:workoutTag'],
+      covers: ['app/ftms_integration.js:randomHex', 'app/ftms_integration.js:workoutTag'],
       async run(t) {
         const sim = await t.boot();
         // Un WebView sans crypto.getRandomValues : l'app a un repli.
@@ -1027,7 +1027,7 @@ module.exports = {
     },
     {
       name: 'session/saving-without-the-controller-hooks',
-      covers: ['ftms_integration.js:saveWorkout', 'ftms_integration.js:notifyComplete'],
+      covers: ['app/ftms_integration.js:saveWorkout', 'app/ftms_integration.js:notifyComplete'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -1060,7 +1060,7 @@ module.exports = {
     },
     {
       name: 'session/the-pace-goes-away-when-the-rower-is-gone',
-      covers: ['ftms_integration.js:tickInactivity'],
+      covers: ['app/ftms_integration.js:tickInactivity'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -1098,7 +1098,7 @@ module.exports = {
     },
     {
       name: 'session/the-pace-slows-out-in-the-silence-instead-of-running-away',
-      covers: ['ftms_integration.js:tickInactivity'],
+      covers: ['app/ftms_integration.js:tickInactivity'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);
@@ -1121,7 +1121,7 @@ module.exports = {
     },
     {
       name: 'session/the-debug-build-keeps-a-log',
-      covers: ['ftms_integration.js:dbg'],
+      covers: ['app/ftms_integration.js:dbg'],
       async run(t) {
         const sim = await t.boot({ search: '?debug=true', startMs: new Date(2024, 0, 2, 3, 0, 0).getTime() });
         await t.helpers.loggedIn(sim);
@@ -1149,7 +1149,7 @@ module.exports = {
 
     {
       name: 'session/the-clock-and-the-distance-never-go-back',
-      covers: ['ftms_integration.js:sessionSeconds', 'ftms_integration.js:totalDistance'],
+      covers: ['app/ftms_integration.js:sessionSeconds', 'app/ftms_integration.js:totalDistance'],
       async run(t) {
         const sim = await t.boot();
         await t.helpers.loggedIn(sim);

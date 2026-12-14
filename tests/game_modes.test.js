@@ -18,7 +18,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const GameModes = require('../game_modes.js');
+const GameModes = require('../app/game_modes.js');
 
 const GAME = ['score', 'ghost', 'dressing', 'koi'];
 
