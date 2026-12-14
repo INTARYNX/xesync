@@ -272,6 +272,9 @@ function makeWorld(opts) {
   });
 
   const winListeners = new Map();
+  // The window as the page itself sees it: inside the vm, window is the
+  // context's own global object, not the host object the world holds.
+  let selfWindow = null;
   const world = { _rejection: (reason) => record(reason, 'promise'), fallbacks: [], external: [] };
 
   ctx = {
@@ -361,7 +364,11 @@ function makeWorld(opts) {
     },
     postMessage: (data, origin) => {
       const target = opts.parent || ctx;
-      clock.setTimeout(() => target.dispatchEvent({ type: 'message', data: data, origin: origin || '*' }), 0);
+      // A message event carries the sender's own origin and window, not the
+      // targetOrigin the caller asked for. A framed page is the window the
+      // app's frame refers to.
+      const source = ctx._windowProxy || selfWindow || ctx;
+      clock.setTimeout(() => target.dispatchEvent({ type: 'message', data: data, origin: ctx.origin, source: source }), 0);
     }
   };
   // A repeatable Math for the page: the same object, with a seeded random.
@@ -371,10 +378,28 @@ function makeWorld(opts) {
 
   ctx.window = ctx;
   ctx.self = ctx;
-  ctx.parent = opts.parent || ctx;
-  ctx.top = opts.parent ? (opts.parent.top || opts.parent) : ctx;
+  if (opts.parent) {
+    const targetParent = opts.parent;
+    // window.parent as the framed page sees it: it can post to its parent,
+    // and the event the parent receives says this page is the sender.
+    const parentProxy = {
+      origin: targetParent.origin,
+      postMessage: (data, origin) => {
+        const source = ctx._windowProxy || selfWindow || ctx;
+        clock.setTimeout(() => targetParent.dispatchEvent({
+          type: 'message', data: data, origin: ctx.origin, source: source
+        }), 0);
+      }
+    };
+    ctx.parent = parentProxy;
+    ctx.top = targetParent.top || targetParent;
+  } else {
+    ctx.parent = ctx;
+    ctx.top = ctx;
+  }
   ctx.globalThis = ctx;
   vm.createContext(ctx);
+  selfWindow = vm.runInContext('window', ctx);
 
   document.defaultView = ctx;
   document.location = loc;

@@ -169,6 +169,23 @@ module.exports = {
       }
     },
     {
+      name: 'scene/a-shader-ready-from-another-window-is-ignored',
+      covers: ['controller.js:init'],
+      async run(t) {
+        const sim = await t.boot();
+        await t.helpers.loggedIn(sim);
+        sim.call('showLoadingOverlay');
+        sim.ctx.dispatchEvent({ type: 'message', data: { type: 'shaderReady' }, origin: 'https://evil.test', source: {} });
+        await sim.advance(20);
+        t.check(sim.document.getElementById('loading-overlay').classList.contains('visible'),
+          'a stranger cannot lift the loading screen');
+        sim.ctx.dispatchEvent({ type: 'message', data: { type: 'shaderReady' }, origin: sim.ctx.location.origin, source: sim.evalIn('window') });
+        await sim.advance(20);
+        t.eq(sim.document.getElementById('loading-overlay').classList.contains('visible'), false,
+          'the scene itself can');
+      }
+    },
+    {
       name: 'scene/the-loading-marker-goes-away-after-the-first-picture',
       covers: ['rowing_display.js:frame'],
       async run(t) {
@@ -306,6 +323,21 @@ module.exports = {
         await sim.advance(200);
         t.check(drawCount(sim) > before, 'and starts again when it is told to start');
         t.eq(sim.gl.programs.length, 2, 'with a new program of its own');
+      }
+    },
+    {
+      name: 'scene/the-scene-stops-when-the-workout-is-saved',
+      covers: ['controller.js:stopRowingScene', 'controller.js:onLeaveRowing'],
+      async run(t) {
+        const sim = await t.boot();
+        await t.helpers.loggedIn(sim);
+        await t.helpers.connected(sim);
+        await sim.row(erg.ergSession({ seconds: 4 }), {});
+        t.check(sim.gl.draws > 0, 'the scene draws while rowing');
+        await sim.save();
+        const stopped = sim.gl.draws;
+        await sim.advance(500);
+        t.eq(sim.gl.draws, stopped, 'and stops drawing once the workout is saved');
       }
     },
     {

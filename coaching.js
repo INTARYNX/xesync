@@ -387,18 +387,23 @@ var Coaching = (function () {
   // Pause interrupts a running challenge without counting it as a failure.
   function onPause() {
     if (challenge) {
+      var endedAt = lastTick ? lastTick.t : (challenge.startT != null ? challenge.startT : 0);
       // Still counting down when the pause hit: nothing timed actually
       // happened yet, so there's no journal-worthy attempt to log.
       if (challenge.phase === 'active') {
         events.push({
           type: 'challenge', kind: challenge.kind, outcome: 'interrupted',
-          tStart: challenge.startT, tEnd: lastTick ? lastTick.t : challenge.startT,
+          tStart: challenge.startT, tEnd: endedAt,
           distanceStart: challenge.kind === 'distance' ? challenge.startDistance : null,
           distanceEnd:   challenge.kind === 'distance' ? challenge.lastDistance   : null,
           target:        challenge.kind === 'distance' ? challenge.target        : null,
           reference:     challenge.kind === 'cadence'  ? challenge.reference     : null
         });
       }
+      // A challenge cut short by a pause is over: the next one must wait its
+      // gap after the resume, not be proposed again on the very next tick.
+      flags.lastChallengeEndS = endedAt;
+      flags.lastChallengeKind = challenge.kind;
       challenge = null;
     }
   }

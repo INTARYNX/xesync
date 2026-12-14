@@ -72,6 +72,12 @@ function loadApp(opts) {
     vm.runInContext(src, sandbox, { filename: f });
   }
 
+  // These tests drive the FTMS packet stream directly, without the BLE scan
+  // screens: the app is on the start menu, rower connected, mode chosen.
+  sandbox.ui.screen = 'ready';
+  sandbox.ui.connected = true;
+  window.canStartSession = function () { return true; };
+
   return {
     window, document, clock, sandbox,
     tickWatchdog() { intervals.forEach((i) => i.fn()); }

@@ -23,12 +23,16 @@ const { makeWorld, ROOT } = require('./world');
 
 async function boot(opts) {
   opts = opts || {};
-  const w = makeWorld(Object.assign({}, opts, {
+  const worldOpts = Object.assign({}, opts, {
     shell: path.join(ROOT, 'app.html'),
     inject: path.join(ROOT, 'rowing_display.html'),
     dir: ROOT,
     bridge: opts.bridge === 'appinventor' ? 'appinventor' : 'capacitor'
-  }));
+  });
+  // The simulated world lives on https://localhost (world.js): its home page
+  // is served from there too, as a dev server would.
+  worldOpts.config = Object.assign({ apexHomeUrl: 'https://localhost/home.html' }, opts.config || {});
+  const w = makeWorld(worldOpts);
   const ctx = w.ctx;
   const clock = w.clock;
   const document = w.document;

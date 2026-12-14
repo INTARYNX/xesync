@@ -45,7 +45,9 @@ var CoachingText = (function () {
     sprintRecapBehind:     function (elapsedS, prevBestS) { return fmtMinSec(elapsedS) + ' · best: ' + fmtMinSec(prevBestS); },
     sprintRecapIncomplete: function (covered, target) { return covered + ' / ' + target + ' m · not completed'; },
     cadenceRecap:          function (inRangeS, totalS, success) {
-      return inRangeS + '/' + totalS + 's above target' + (success ? ' · success' : '');
+      var inR = Math.round(Number(inRangeS) || 0);
+      var tot = Math.round(Number(totalS) || 0);
+      return inR + '/' + tot + 's above target' + (success ? ' · success' : '');
     }
   };
 

@@ -588,7 +588,7 @@ var RunScore = (function () {
       var rel = f.gap / f.startGap;
       ring = rel <= 1
         ? 1 - rel
-        : -clamp((rel - 1) / (FISH_ESCAPE_RATIO - 1), 0, 1);
+        : -clamp((rel - 1) / (state.tuning.fishEscapeRatio - 1), 0, 1);
     } else if (f.landed) {
       ring = 1;
     }

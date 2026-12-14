@@ -11,6 +11,12 @@ var RowingAnimation = (function() {
     var rafId = null;
     var loadingEl = null;
     var shaderReadySent = false;
+    // The GL objects of the current scene, kept so a new initRowing can let
+    // the previous ones go instead of leaking them on every reconnect. The
+    // resize listener is bound once, not once per scene.
+    var glProgram = null;
+    var glBuffer = null;
+    var resizeBound = false;
 
     // -- the chain, the scene's half of the game layer ------------------
     //
@@ -1171,6 +1177,15 @@ var RowingAnimation = (function() {
             return;
         }
 
+        // Let the previous scene's program and buffer go: every reconnect
+        // built new ones and kept the old ones alive.
+        if (gl) {
+            try { if (glProgram) gl.deleteProgram(glProgram); } catch (e) {}
+            try { if (glBuffer) gl.deleteBuffer(glBuffer); } catch (e) {}
+        }
+        glProgram = null;
+        glBuffer = null;
+
         var canvas = document.getElementById('glCanvas');
         gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
         if (!gl) {
@@ -1179,15 +1194,22 @@ var RowingAnimation = (function() {
             return;
         }
 
-        var prog = gl.createProgram();
-        gl.attachShader(prog, compile(gl.VERTEX_SHADER,
-            document.getElementById('vs').textContent));
-        gl.attachShader(prog, compile(gl.FRAGMENT_SHADER,
-            document.getElementById('fs').textContent));
+        glProgram = gl.createProgram();
+        var prog = glProgram;
+        var vs = compile(gl.VERTEX_SHADER,
+            document.getElementById('vs').textContent);
+        var fs = compile(gl.FRAGMENT_SHADER,
+            document.getElementById('fs').textContent);
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
         gl.linkProgram(prog);
+        // Once linked the program keeps what it needs: the shader objects
+        // themselves can be released.
+        try { gl.deleteShader(vs); gl.deleteShader(fs); } catch (e) {}
         gl.useProgram(prog);
 
-        var buf = gl.createBuffer();
+        glBuffer = gl.createBuffer();
+        var buf = glBuffer;
         gl.bindBuffer(gl.ARRAY_BUFFER, buf);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
             -1,-1,  1,-1,  -1, 1,
@@ -1251,7 +1273,10 @@ var RowingAnimation = (function() {
         shaderReadySent = false;
         loadingEl = document.getElementById('gl-loading');
 
-        window.addEventListener('resize', resize);
+        if (!resizeBound) {
+            window.addEventListener('resize', resize);
+            resizeBound = true;
+        }
         resize();
         frame();
     }

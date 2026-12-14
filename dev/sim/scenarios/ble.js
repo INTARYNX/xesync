@@ -20,6 +20,13 @@ function calls(sim, name) {
 }
 function connectCalls(sim) { return calls(sim, 'BleClient.connect'); }
 
+// Un dialogue est-il a l'ecran ? Le double de DOM ne calcule pas le CSS :
+// la classe 'visible' est ce que l'app met et enleve.
+function shown(sim, id) {
+  const el = sim.document.getElementById(id);
+  return !!el && el.classList.contains('visible');
+}
+
 // -- what is on the scan screen -----------------------------------------
 function rowers(sim) { return sim.all('#device-list .device-item'); }
 function rowerName(sim, i) {
@@ -633,6 +640,115 @@ module.exports = {
         t.eq(sim.ui().overlay, null, 'the message closes the overlay');
         await sim.advance(6000);
         t.eq(connectCalls(sim).length, tries, 'and the retries stop');
+      }
+    },
+    {
+      name: 'ble/a-drop-does-not-pause-under-the-reconnecting-overlay',
+      covers: ['ftms_integration.js:tickInactivity', 'controller.js:isFtmsReconnecting',
+        'ftms_integration.js:noteFtmsReconnected', 'ftms_integration.js:goPaused'],
+      async run(t) {
+        const sim = await t.boot();
+        await t.helpers.loggedIn(sim);
+        await connect(sim);
+        await t.helpers.row(sim, { seconds: 3 });
+        t.eq(sim.phase(), 'ACTIVE', 'the session is under way');
+
+        sim.native._setConnectError('the phone could not reach the rower');
+        sim.dropConnection();
+        await sim.advance(100);
+        t.eq(sim.ui().overlay, 'reconnect', 'the app asks to reconnect');
+
+        await sim.advance(6000);
+        t.eq(sim.phase(), 'ACTIVE', 'the silence while reconnecting does not pause the session');
+        t.check(!shown(sim, 'pauseDialog'), 'and the PAUSED dialog stays out of the way');
+        t.eq(sim.ui().overlay, 'reconnect', 'the reconnect overlay is still the one on screen');
+
+        // The rower comes back: the link is up and the session kept going.
+        sim.ctx.Bridge.receive(JSON.stringify({ action: 'reconnected' }));
+        await sim.advance(100);
+        t.eq(sim.ui().overlay, null, 'the link is back');
+        t.eq(sim.phase(), 'ACTIVE', 'and the session is still running');
+
+        // The reconnect time is not held against the rower.
+        await sim.advance(2000);
+        t.eq(sim.phase(), 'ACTIVE', 'the time spent reconnecting is not counted as silence');
+        await sim.advance(4000);
+        t.eq(sim.phase(), 'PAUSED', 'then the real silence pauses the session');
+        t.check(shown(sim, 'pauseDialog'), 'and the PAUSED dialog is up');
+      }
+    },
+    {
+      name: 'ble/a-late-connect-result-after-saving-moves-nothing',
+      covers: ['controller.js:cancelReconnect', 'controller.js:onConnectResult',
+        'controller.js:onLeaveRowing', 'ftms_integration.js:saveWorkout'],
+      async run(t) {
+        const sim = await t.boot();
+        await t.helpers.loggedIn(sim);
+        await connect(sim);
+        await t.helpers.row(sim, { seconds: 3 });
+
+        delayConnect(sim, 2000);
+        sim.dropConnection();
+        await sim.advance(100);
+        t.eq(sim.ui().overlay, 'reconnect', 'the app asks to reconnect');
+
+        sim.call('saveWorkout');
+        await sim.advance(800);
+        t.eq(sim.ui().overlay, 'postWorkout', 'the workout card is up');
+        t.eq(sim.ui().screen, 'connecting', 'the rowing screen has been left');
+
+        const disconnects = calls(sim, 'BleClient.disconnect').length;
+        await sim.advance(2500);
+        t.eq(sim.ui().screen, 'connecting', 'the late answer does not jump back to the rowing screen');
+        t.eq(sim.ui().overlay, 'postWorkout', 'the card stays up');
+        t.eq(sim.phase(), 'IDLE', 'and no session is running');
+        t.eq(calls(sim, 'BleClient.disconnect').length, disconnects + 1,
+          'the rower it half-connected to is let go');
+      }
+    },
+    {
+      name: 'ble/a-failed-connect-does-not-pull-a-logged-out-app-back-to-scan',
+      covers: ['controller.js:doLogoff', 'controller.js:clearConnectFailTimer',
+        'controller.js:onConnectResult'],
+      async run(t) {
+        const sim = await t.boot({ native: { connectError: 'GATT error 133' } });
+        await t.helpers.loggedIn(sim);
+        await sim.scan();
+        await sim.pushDevice(DEVICE_ID, DEVICE_NAME);
+        await sim.pickDevice(0);
+        t.eq(sim.ui().screen, 'connecting', 'the connect attempt is waiting');
+
+        sim.call('doLogoff');
+        await sim.advance(100);
+        t.eq(sim.ui().screen, 'login', 'the rower logged off');
+        t.eq(sim.ui().token, null, 'the account is gone');
+
+        await sim.advance(2500);
+        t.eq(sim.ui().screen, 'login', 'the failed connect does not pull the login screen back to the scan');
+      }
+    },
+    {
+      name: 'ble/logging-off-lets-the-rower-go-and-stops-any-session',
+      covers: ['controller.js:doLogoff', 'ftms_integration.js:abortFtmsSession',
+        'controller.js:canStartSession'],
+      async run(t) {
+        const sim = await t.boot();
+        await t.helpers.loggedIn(sim);
+        await connect(sim);
+        t.eq(sim.ui().connected, true, 'the rower is connected on the start menu');
+        const disconnects = calls(sim, 'BleClient.disconnect').length;
+
+        sim.call('doLogoff');
+        await sim.advance(100);
+        t.eq(sim.ui().screen, 'login', 'the app is on the login screen');
+        t.eq(sim.ui().connected, false, 'the app no longer holds the rower');
+        t.check(calls(sim, 'BleClient.disconnect').length > disconnects, 'the phone let the rower go');
+
+        // A stroke can no longer start anything behind the login screen.
+        sim.pushBytes(frame(24, { strokes: 5, distance: 40, elapsed: 10 }));
+        await sim.advance(100);
+        t.eq(sim.phase(), 'IDLE', 'no session starts behind the login screen');
+        t.eq(sim.ui().screen, 'login', 'and the login screen stays');
       }
     },
 

@@ -35,6 +35,10 @@
   var PACE_WINDOW_MS  = 30000;
   // An hour for 500 m: beyond that, the erg is not reporting a pace.
   var MACHINE_PACE_MAX = 3600;
+  // The slow pace the display eases toward when the rower goes quiet: ten
+  // minutes per 500 m, slow enough to read as "nothing is coming" without
+  // the absurd minutes the old division by the decay showed.
+  var PACE_SLOW_S = 600;
 
   // Activity predicate — see isActive(). A packet counts as "rowing" when
   // any of these move, not just SPM, so a single zero-SPM frame mid-stroke
@@ -398,6 +402,11 @@
     if (el) el.classList.remove('visible');
   }
 
+  function hideExitConfirmDialog() {
+    var el = document.getElementById('exitConfirmDialog');
+    if (el) el.classList.remove('visible');
+  }
+
   // A stray touch on the rowing screen (bumping the phone, the console)
   // landing on EXIT SESSION used to discard the whole workout with no way
   // back. This confirmation step is the only thing standing between that
@@ -430,8 +439,7 @@
   }
 
   function confirmExitSession() {
-    var el = document.getElementById('exitConfirmDialog');
-    if (el) el.classList.remove('visible');
+    hideExitConfirmDialog();
     exitSession();
   }
 
@@ -499,6 +507,11 @@
   // ─────────────────────────────────────────────────────────────────────
   function tickInactivity() {
     if (phase !== 'ACTIVE') return;
+    // A BLE drop is not the rower stopping: while the reconnect overlay is up
+    // the session waits for the link instead of pausing and asking to save.
+    // The watchdog picks up again when the overlay closes (see
+    // noteFtmsReconnected, which also refreshes lastActiveAt on success).
+    if (typeof window.isFtmsReconnecting === 'function' && window.isFtmsReconnecting()) return;
     var silent = Date.now() - lastActiveAt;
     if (silent > INACTIVITY_MS) { goPaused(); return; }
     // The game runs on packets, and a rower who has stopped sends none: tell it
@@ -511,9 +524,15 @@
       var decay = 1 - (silent - 1000) / (INACTIVITY_MS - 1000);
       decay = Math.max(0, decay);
       setText('spm', Math.round(lastPacket.spm * decay));
-      setText('pace', decay > 0 ? fmtTime(session.rollingPace / decay) : '--:--');
+      // The pace slows out instead of dividing by the decay: a division
+      // climbed to minutes per 500 m nobody rows before the clock ran out.
+      // It starts from the rower's current pace and eases toward a slow
+      // walking pace, then goes blank at the timeout.
+      var pace = currentPace();
+      var shownPace = pace > 0 ? pace + (Math.max(pace, PACE_SLOW_S) - pace) * (1 - decay) : 0;
+      setText('pace', decay > 0 && shownPace > 0 ? fmtTime(shownPace) : '--:--');
       if (typeof setConsoleSpeedAndSpm === 'function') {
-        setConsoleSpeedAndSpm(paceToAnimSpeed(session.rollingPace) * decay, lastPacket.spm * decay);
+        setConsoleSpeedAndSpm(paceToAnimSpeed(pace) * decay, lastPacket.spm * decay);
       }
     }
   }
@@ -525,10 +544,40 @@
   // ─────────────────────────────────────────────────────────────────────
   // Public API
   // ─────────────────────────────────────────────────────────────────────
-  function initFtmsTracking() {
+  // Arms the inactivity watchdog if it is not already running, without
+  // touching the session. Used by initFtmsTracking on entering the rowing
+  // screen and by onFtmsSessionStart, so every session has its watchdog -
+  // including one started after a save while the BLE link never dropped.
+  function startFtmsWatchdog() {
     ensurePauseDialog();
-    stopWatchdog();
+    // Already armed: leave its cadence alone (a session started from the
+    // start menu already has the watchdog initFtmsTracking armed).
+    if (inactivityTimerId !== null) return;
     inactivityTimerId = setInterval(tickInactivity, INACTIVITY_TICK);
+  }
+
+  // The rower is back after a BLE drop: the time spent reconnecting is not
+  // time spent idle, or the next watchdog tick would pause at once.
+  function noteFtmsReconnected() {
+    if (phase === 'ACTIVE') lastActiveAt = Date.now();
+  }
+
+  // Drops the session with no card and no save: the rower gave up on the
+  // link, logged off, or disconnected the rower. Dialogs and watchdog go too.
+  function abortFtmsSession() {
+    hidePauseDialog();
+    hideExitConfirmDialog();
+    hideBanner();
+    stopWatchdog();
+    phase = 'IDLE';
+    resetSession();
+    lastPacket = null;
+    renderIdle();
+  }
+
+  function initFtmsTracking() {
+    stopWatchdog();
+    startFtmsWatchdog();
     goIdle();
     // No "READY TO ROW !" banner here: the app waits for the first
     // stroke on a screen of its own (see controller.js's enterRowing),
@@ -740,6 +789,9 @@
   // Exports
   // ─────────────────────────────────────────────────────────────────────
   window.initFtmsTracking = initFtmsTracking;
+  window.startFtmsWatchdog = startFtmsWatchdog;
+  window.noteFtmsReconnected = noteFtmsReconnected;
+  window.abortFtmsSession = abortFtmsSession;
   window.ingestData       = ingestData;
   window.saveWorkout      = saveWorkout;
   window.exitSession      = exitSession;

@@ -241,6 +241,26 @@ test('pausing mid-challenge interrupts it without counting as ignored', () => {
 });
 
 // ---------------------------------------------------------------------
+// A pause ends a challenge and starts the gap before the next proposal
+// ---------------------------------------------------------------------
+test('a challenge cut by a pause is not proposed again right after the resume', () => {
+  const Coaching = loadCoaching();
+  const ANNOUNCE_S = Coaching._internals.CADENCE_ANNOUNCE_S;
+  const GAP_S = Coaching._internals.CHALLENGE_MIN_GAP_S;
+  const PAUSE_T = 120 + ANNOUNCE_S + 2;
+  for (let t = 1; t <= PAUSE_T; t++) Coaching.tick({ activeSeconds: t, distance: 0, spm: 20, watts: 150 });
+  assert.ok(Coaching.getChallenge(), 'a challenge should be running');
+  Coaching.onPause();
+  Coaching.onResume();
+  let sawStart = false;
+  for (let t = PAUSE_T + 1; t < PAUSE_T + GAP_S; t++) {
+    const evt = Coaching.tick({ activeSeconds: t, distance: 0, spm: 20, watts: 150 });
+    if (evt && evt.type === 'challenge_started') sawStart = true;
+  }
+  assert.equal(sawStart, false, 'the gap is measured from the pause');
+});
+
+// ---------------------------------------------------------------------
 // A milestone crossed mid-challenge is logged but does not show a message
 // ---------------------------------------------------------------------
 test('a milestone reached during a challenge is logged but not displayed', () => {

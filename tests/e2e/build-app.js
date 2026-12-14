@@ -78,6 +78,9 @@ function build(apiBaseUrl, outDir, homeUrl, renderMode, captureSession) {
   renderMode = renderMode || 'phases';
   // -- rowing_display.html: CSS -> <style> list, JS inlined, body extracted --
   let rd = readUtf8(path.join(ROOT, 'rowing_display.html'));
+  // The app loads ftms_integration.js itself: the copy and the standalone koi
+  // demo panel of rowing_display.html do not belong in the app's body.
+  rd = rd.replace(/<!--\s*APP_BUILD_STRIP_START[\s\S]*?APP_BUILD_STRIP_END\s*-->/g, '');
   const styles = [];
   rd = rd.replace(/<link[^>]*href=['"]([^'"]+)['"][^>]*>/gi, (_, href) => {
     styles.push(`<style>\n${readUtf8(resolveSrc(ROOT, href))}\n</style>`);

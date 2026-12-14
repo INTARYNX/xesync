@@ -120,6 +120,8 @@ foreach ($f in $sharedFiles) {
 # <body> at the marker, plus its stylesheet <link> tags in <head> (kept as
 # separate files, no inlining needed for a Capacitor www/ dir).
 $rd = Read-Utf8 (Join-Path $root 'rowing_display.html')
+# Sections only the standalone page uses: the app loads ftms_integration.js itself.
+$rd = [regex]::Replace($rd, '(?s)<!--\s*APP_BUILD_STRIP_START.*?APP_BUILD_STRIP_END\s*-->', '')
 $bodyMatch = [regex]::Match($rd, '(?s)<body[^>]*>(.*?)</body>')
 if (-not $bodyMatch.Success) { Write-Error "Could not find <body> in rowing_display.html"; exit 1 }
 $rowingContent = $bodyMatch.Groups[1].Value.Trim()

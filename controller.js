@@ -48,8 +48,23 @@
 
   window.addEventListener('message', function (e) {
     if (!e.data) return;
-    if (e.data.type === 'shaderReady') hideLoadingOverlay();
+    if (e.data.type === 'shaderReady') {
+      // The scene lives in this window, or - in the dev viewer - in the page
+      // that embeds the app and relays what the frame told it. Nobody else
+      // gets to take the loading screen away.
+      var fromScene = e.source === window || e.source === window.parent;
+      var sameOrigin = !e.origin || e.origin === 'null' || !window.location ||
+        !window.location.origin || e.origin === window.location.origin;
+      if (fromScene && sameOrigin) hideLoadingOverlay();
+      return;
+    }
     if (e.data.type === 'tokenExpired') {
+      // Only the dashboard in our own frame may say the account is gone, and
+      // only from the home page the app was configured with.
+      var homeFrame = document.getElementById('home-frame');
+      if (!homeFrame || e.source !== homeFrame.contentWindow) return;
+      var expectedOrigin = originOfUrl(XESYNC_CONFIG.apexHomeUrl);
+      if (expectedOrigin && e.origin !== expectedOrigin) return;
       ui.token = null; ui.username = null;
       setUserBadge('');
       // The account is gone, but the rower is rowing: the session goes on
@@ -80,6 +95,9 @@ var dailyCourse = null;
 
 // The profile of the ghost of the best run, once it has been fetched.
 var ghostProfile = null;
+// Which lookup of the ghost is the current one. A mode change or a new session
+// starts another; the answer of an older lookup is then dropped.
+var ghostLoadSeq = 0;
 
 // --- The dressing ----------------------------------------------------
 //
@@ -95,7 +113,11 @@ var currentLivery = null;
 // phone, so a ghost to race or a livery earned on one account dressed the
 // next - a session on a new account raced a stranger's best run (seen on a
 // real session: a 20-minute, 4 km ghost for an account with no workout).
-function cacheScope() { return (ui.username || 'guest') + '@' + ((typeof XESYNC_CONFIG !== 'undefined' && XESYNC_CONFIG.apiBaseUrl) || ''); }
+// The account as a storage key: the server treats a name in any case as the
+// same account, so the phone must too - a login typed in capitals must find
+// the ghost, the count and the settings of the same rower.
+function accountKey() { return (ui.username || 'guest').toLowerCase(); }
+function cacheScope() { return accountKey() + '@' + ((typeof XESYNC_CONFIG !== 'undefined' && XESYNC_CONFIG.apiBaseUrl) || ''); }
 
 // The old, phone-wide keys. Nobody can say whose they were, so they are dropped.
 function dropLegacyCaches() {
@@ -292,11 +314,16 @@ function doLogin() {
         // swapped on a phone keyboard. The field keeps that wrong text, so
         // pressing LOGIN again sends the same wrong password and is refused
         // again. Clear it, put the cursor back, and say what went wrong.
+        // Any other refusal (an account not verified, a server error) is not
+        // the password's fault: what the rower typed stays in the field.
         var pw = document.getElementById('password');
-        pw.value = '';
-        setLoginStatus(/invalid username or password/i.test(err) ? 'Wrong password. Type it again.' : err);
+        var wrong = /invalid username or password/i.test(err);
+        if (wrong) {
+          pw.value = '';
+          try { pw.focus(); } catch (e) {}
+        }
+        setLoginStatus(wrong ? 'Wrong password. Type it again.' : err);
         sendLoginResult({ success: false, error: err });
-        try { pw.focus(); } catch (e) {}
       }
     })
     .catch(function (e) {
@@ -367,10 +394,31 @@ function sessionInProgress() {
 }
 
 // -- Home ------------------------------------------------------------
+// The origin of an http(s) URL, or null when there is none to trust - a
+// page with no origin (about:blank) or a non-web scheme. Written without
+// relying on URL, which some minimal test pages do not provide.
+function originOfUrl(url) {
+  if (!url) return null;
+  try {
+    if (typeof URL !== 'undefined') {
+      var u = new URL(url);
+      if (u.protocol === 'http:' || u.protocol === 'https:') return u.origin;
+      return null;
+    }
+  } catch (e) {}
+  var m = /^(https?:\/\/[^\/?#]+)/i.exec(String(url));
+  return m ? m[1] : null;
+}
+
 function showHome() {
+  clearConnectFailTimer();
+  stopRowingScene();
   var iframe = document.getElementById('home-frame');
+  // The token goes only to the home page the app was configured with, never
+  // to whatever origin the frame might have been steered to.
+  var targetOrigin = originOfUrl(XESYNC_CONFIG.apexHomeUrl) || '*';
   var sendToken = function () {
-    iframe.contentWindow.postMessage({ type: 'token', token: ui.token }, '*');
+    iframe.contentWindow.postMessage({ type: 'token', token: ui.token }, targetOrigin);
   };
   if (iframe.src && iframe.src !== 'about:blank' && iframe.src.indexOf(XESYNC_CONFIG.apexHomeUrl) === 0) {
     sendToken();
@@ -389,12 +437,18 @@ function doExit() {
 function hideExitConfirm() { closeOverlay(); }
 
 function doLogoff() {
+  cancelReconnect();
+  clearConnectFailTimer();
   closeOverlay();
   clearSession();
   sendLoginResult({ success: false });
+  // The account leaves: so does the rower and the session. Leaving the BLE
+  // link up made the next stroke start a session behind the login screen.
+  if (typeof abortFtmsSession === 'function') abortFtmsSession();
+  stopRowingScene();
+  if (Debug.isOn()) Debug.stopSim(); else Bridge.send('disconnect');
   ui.connected = false;
   ui.scanning = false;
-  Debug.stopSim();
   document.getElementById('password').value = '';
   goScreen('login');
 }
@@ -438,6 +492,7 @@ var autoConnectTried = false;
 var pendingDevice = null;
 
 function startScan() {
+  clearConnectFailTimer();
   scanReturnScreen = ui.screen;
   ui.scanning = true;
   autoConnectTried = false;
@@ -490,6 +545,7 @@ function showDevices(msg) {
 
 // -- Connect ---------------------------------------------------------
 function doConnect(device) {
+  clearConnectFailTimer();
   ui.scanning = false;
   reconnectAbandoned = false; // a deliberate, fresh connect attempt
   pendingDevice = device;
@@ -499,7 +555,13 @@ function doConnect(device) {
   Bridge.send('connect', { deviceId: device.id, deviceName: device.name });
 }
 
+var connectFailTimer = null;
+function clearConnectFailTimer() {
+  if (connectFailTimer) { clearTimeout(connectFailTimer); connectFailTimer = null; }
+}
+
 function onConnectResult(msg) {
+  clearConnectFailTimer();
   // The native layer reports connectResult:success on any successful
   // connect, whether it's a first connection or a reconnect after a drop -
   // it can't tell the two apart itself. If the reconnect overlay is up,
@@ -509,6 +571,7 @@ function onConnectResult(msg) {
     if (msg.success) {
       capMark('reconnected');
       stopReconnect();
+      if (typeof noteFtmsReconnected === 'function') noteFtmsReconnected();
       closeOverlay();        // back to the live rowing screen, tracking intact
     }
     // a failure here is ignored: the retry timer keeps going until RECONNECT_MAX
@@ -531,7 +594,13 @@ function onConnectResult(msg) {
     capMark('connect');
   } else {
     setConnectingLabel(msg.error || 'CONNECTION FAILED');
-    setTimeout(function () { goScreen('scan'); }, 2000);
+    // Cancelled by every navigation that ends the wait (logoff, give up,
+    // leaving the rowing screen, a fresh connect): a stale timer must not
+    // pull the screen back to the scan list later.
+    connectFailTimer = setTimeout(function () {
+      connectFailTimer = null;
+      goScreen('scan');
+    }, 2000);
   }
 }
 
@@ -550,19 +619,37 @@ function hideTooEarly() {
 }
 
 window.canStartSession = function () {
-  return ui.screen !== 'ready' || modeChosen;
+  // Only from the start menu, with a mode chosen and the rower connected. A
+  // frame can still arrive after a saved session left the BLE link up, or
+  // while the app is on the login or home screen: it must not start a
+  // phantom session there.
+  return ui.screen === 'ready' && ui.connected && modeChosen;
 };
 
 // Called by every packet that shows the rower rowing while the menu waits. The
 // message stays up for as long as they row and for three seconds after.
 window.onFtmsTooEarly = function () {
+  // The message belongs to the start menu; a frame on another screen is ignored.
+  if (ui.screen !== 'ready') return;
   if (!tooEarlyTimer) capMark('too_early');
   if (tooEarlyTimer) clearTimeout(tooEarlyTimer);
   if (typeof GameModesView !== 'undefined') GameModesView.showTooEarly(true);
   tooEarlyTimer = setTimeout(hideTooEarly, 3000);
 };
 
+// Stops the scene's animation when the rowing session is left. On the start
+// menu the scene keeps drawing - it is the wait before the first stroke - but
+// once the workout is saved or abandoned nothing should draw behind the home
+// screen or the end-of-session card.
+function stopRowingScene() {
+  if (typeof RowingAnimation !== 'undefined' && RowingAnimation &&
+      typeof RowingAnimation.stopAllAnimations === 'function') {
+    RowingAnimation.stopAllAnimations();
+  }
+}
+
 function enterRowing() {
+  clearConnectFailTimer();
   showLoadingOverlay();
   hideTooEarly();
   // The screen that waits for the first stroke. Not the rowing screen:
@@ -605,6 +692,10 @@ var reconnectTimer  = null;
 // still be in flight - see onConnectResult.
 var reconnectAbandoned = false;
 
+// The FTMS watchdog asks this before pausing: a BLE drop is not the rower
+// stopping, and the PAUSED dialog would cover the reconnect overlay.
+window.isFtmsReconnecting = function () { return ui.overlay === 'reconnect'; };
+
 function onDisconnected() {
   if (ui.overlay === 'reconnect') return;  // already reconnecting
   capMark('disconnected');
@@ -632,17 +723,35 @@ function attemptReconnect() {
 
 function stopReconnect() {
   if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  reconnectTries = 0;
+}
+
+// Ends a reconnect cycle because the session or the account went away (save,
+// exit, logoff, disconnect). A connect() attempt already in flight may still
+// answer: reconnectAbandoned makes onConnectResult ignore it and let the link
+// go instead of jumping to the rowing screen.
+function cancelReconnect() {
+  var pending = reconnectTimer !== null;
+  stopReconnect();
+  if (pending) reconnectAbandoned = true;
+  if (ui.overlay === 'reconnect') closeOverlay();
 }
 
 function onReconnected() {
   stopReconnect();
+  if (typeof noteFtmsReconnected === 'function') noteFtmsReconnected();
   closeOverlay();
 }
 
 function doGiveUp() {
   stopReconnect();
   reconnectAbandoned = true; // same reason as the automatic give-up above
+  clearConnectFailTimer();
   closeOverlay();
+  // The rower gave up on the link: the session is abandoned too, and no
+  // dialog may stay up over the home screen.
+  stopRowingScene();
+  if (typeof abortFtmsSession === 'function') abortFtmsSession();
   Bridge.send('disconnect');
   ui.connected = false;
   ui.scanning = false;
@@ -652,6 +761,10 @@ function doGiveUp() {
 function resumeRowing() { enterRowing(); }
 
 function disconnectRower() {
+  cancelReconnect();
+  clearConnectFailTimer();
+  stopRowingScene();
+  if (typeof abortFtmsSession === 'function') abortFtmsSession();
   if (Debug.isOn()) Debug.stopSim();
   else Bridge.send('disconnect');
   ui.connected = false;
@@ -935,6 +1048,11 @@ window.onWorkoutSave = function (tag, payload, done) {
 
 window.onLeaveRowing = function () {
   capMark('leave');
+  // Saving or exiting ends any reconnect cycle still in flight; a late
+  // connectResult must not jump back to the rowing screen over the card.
+  cancelReconnect();
+  clearConnectFailTimer();
+  stopRowingScene();
   CoachingView.reset();
   setConnectingLabel('');
   goScreen('connecting');
@@ -959,7 +1077,7 @@ window.onWorkoutComplete = function (savedState, extra) {
 // under its own key. It is now one of the three ways to row (see
 // game_modes.js), and the mode that replaces it carries the same
 // silence: 'justRow' became the mode of its own.
-function coachingModeKey() { return 'coachingMode_' + (ui.username || 'guest'); }
+function coachingModeKey() { return 'coachingMode_' + accountKey(); }
 
 
 // -- The three ways to row ---------------------------------------------
@@ -970,7 +1088,7 @@ function coachingModeKey() { return 'coachingMode_' + (ui.username || 'guest'); 
 // preference - plain localStorage, no server, no migration.
 var gameMode = (typeof GameModes !== 'undefined') ? GameModes.defaultMode() : 'coaching';
 
-function gameModeKey() { return 'xesync.gameMode.' + (ui.username || 'guest'); }
+function gameModeKey() { return 'xesync.gameMode.' + accountKey(); }
 function loadGameMode() {
   if (typeof GameModes === 'undefined') return;
   try {
@@ -980,7 +1098,7 @@ function loadGameMode() {
   // A rower who had chosen the calm mode keeps it: the calm mode is
   // now ZEN - the same silence, and no game either.
   try {
-    if (localStorage.getItem('coachingMode_' + (ui.username || 'guest')) === 'justRow') {
+    if (localStorage.getItem('coachingMode_' + accountKey()) === 'justRow') {
       gameMode = 'justRow';
     }
   } catch (e) {}
@@ -1038,6 +1156,9 @@ function applyGameModes() {
 
   // The ghost.
   if (!m.ghost) {
+    // A lookup still in flight is now about a mode that has no ghost: the
+    // sequence number makes its answer drop itself.
+    ghostLoadSeq++;
     ghostProfile = null;
     if (typeof setGhostProfile === 'function') setGhostProfile(null);
   } else {
@@ -1073,8 +1194,17 @@ function loadGhost() {
   // With the ghost off, there is nobody to race: the best run is not
   // even looked up.
   if (!gameFeatures().ghost) return;
-  Api.listWorkouts(ui.token)
+  var seq = ++ghostLoadSeq;
+  var token = ui.token;
+  // An answer is acted on only while it is still the lookup the app wants:
+  // the mode has not changed to one without a ghost, no newer lookup has
+  // started, and the account is still the one that asked.
+  function stillWanted() {
+    return seq === ghostLoadSeq && ui.token === token && gameFeatures().ghost;
+  }
+  Api.listWorkouts(token)
     .then(function (rows) {
+      if (!stillWanted()) return null;
       var list = rows || [];
       // The same list tells the boat how many sessions the rower has
       // done, which is what the livery is read from.
@@ -1085,8 +1215,9 @@ function loadGhost() {
       }
       var best = Ghost.bestRun(list);
       if (!best) { forgetGhost(); return null; }
-      return Api.getWorkout(ui.token, best.workout_id)
+      return Api.getWorkout(token, best.workout_id)
         .then(function (row) {
+          if (!stillWanted()) return null;
           if (!row || !row.samples || !row.samples.length) return null;
           var profile = Ghost.buildProfile(row.samples);
           if (profile) {
@@ -1102,6 +1233,10 @@ function loadGhost() {
 
 window.onFtmsSessionStart = function () {
   hideTooEarly();
+  // A session started from IDLE always gets its watchdog: the save or exit
+  // before it stopped the old one, and when the BLE link stays up the app
+  // does not go through enterRowing() again.
+  if (typeof startFtmsWatchdog === 'function') startFtmsWatchdog();
   Coaching.reset();
   // The way to row, and the coaching it implies.
   loadGameMode();
@@ -1236,7 +1371,7 @@ window.onBeforeSave = function (payload) {
 // Best sprint time per exact target distance, per account. A same-device
 // preference in spirit (see coachingModeKey above) - not synced server-side,
 // just enough to answer "how does this compare to my best" on this phone.
-function sprintBestsKey() { return 'sprintBests_' + (ui.username || 'guest'); }
+function sprintBestsKey() { return 'sprintBests_' + accountKey(); }
 function loadSprintBests() {
   try { return JSON.parse(localStorage.getItem(sprintBestsKey()) || '{}'); }
   catch (e) { return {}; }
@@ -1276,10 +1411,14 @@ function summarizeCoaching(events) {
       return { kind: 'distance', outcome: e.outcome, meters: e.target, coveredM: covered,
         title: title, detail: CoachingText.resolve('sprintRecapIncomplete', [Math.round(covered), e.target]) };
     }
+    // The journal counts floating seconds (the ticks are floats): the recap
+    // is read by a rower, so it is told in whole seconds.
+    var inRangeS = Math.round(e.inRangeS || 0);
+    var totalS = Math.round(e.totalS || 0);
     return { kind: 'cadence', outcome: e.outcome, reference: e.reference, targetSpm: e.targetSpm,
-      inRangeS: e.inRangeS, totalS: e.totalS,
+      inRangeS: inRangeS, totalS: totalS,
       title: 'Cadence · ' + e.targetSpm + '+ spm',
-      detail: CoachingText.resolve('cadenceRecap', [e.inRangeS, e.totalS, e.outcome === 'success']) };
+      detail: CoachingText.resolve('cadenceRecap', [inRangeS, totalS, e.outcome === 'success']) };
   });
   return {
     milestonesReached:   events.filter(function (e) { return e.type === 'milestone'; }).length,

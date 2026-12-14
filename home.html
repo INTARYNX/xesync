@@ -99,6 +99,8 @@
       }
 
       window.addEventListener('message', function (e) {
+        // The token comes from the app that embeds this page, and nobody else.
+        if (!inIframe || e.source !== window.parent) return;
         if (e.data && e.data.type === 'token' && e.data.token) {
           hToken = e.data.token;
           load();
@@ -131,7 +133,8 @@
 
       function escHtml(s) {
         return String(s == null ? '' : s)
-          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
       }
 
       // How many koi a session landed, from a row of list_workout_kois. A server
@@ -159,7 +162,8 @@
             + (koiCount > 1 ? '<span class="card-koi-n">&times;' + koiCount + '</span>' : '')
             + '</div>'
           : '';
-        return '<div class="rowing-card" onclick="openWorkout(\'' + escHtml(w.workout_id) + '\')">'
+        return '<div class="rowing-card" data-workout-id="' + escHtml(w.workout_id)
+          + '" onclick="openWorkout(this.getAttribute(\'data-workout-id\'))">'
           + '<div class="card-header">' + escHtml(fmtDate(w.workout_date)) + koi + score + '</div>'
           + '<div class="card-stats">'
           + stat('Distance',   (w.distance_m || 0) + 'm')
@@ -608,8 +612,24 @@
         post('/rpc/list_workouts', { token: hToken })
         .then(function (rows) {
           if (!Array.isArray(rows) || rows.length === 0) {
-            setStatus('Your uploaded workouts will appear here.');
-            return;
+            // list_workouts answers an empty set for a dead token too, so an
+            // empty history cannot tell a new account from an expired
+            // session. Ask the server which one it is before saying anything.
+            return post('/rpc/validate_token', { token: hToken })
+              .then(function (answer) {
+                var check = Array.isArray(answer) ? answer[0] : answer;
+                if (check && check.status === 'error' && /invalid|expired/i.test(check.error || '')) {
+                  notifyTokenExpired();
+                  setStatus('Session expired. Please log in again.');
+                  return;
+                }
+                setStatus('Your uploaded workouts will appear here.');
+              })
+              .catch(function () {
+                // The check could not be made: a network that is not there is
+                // not a dead session, so the empty history stays what it was.
+                setStatus('Your uploaded workouts will appear here.');
+              });
           }
           setStatus('');
           // The run scores are a separate, optional call: a workout saved

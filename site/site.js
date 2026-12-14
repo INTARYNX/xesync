@@ -29,7 +29,6 @@
     sizeCanvas();
     function syncCanvasSize() {
       sizeCanvas();
-      window.requestAnimationFrame(sizeCanvas);
     }
     window.addEventListener('resize', syncCanvasSize);
     window.addEventListener('orientationchange', syncCanvasSize);

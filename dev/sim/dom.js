@@ -76,7 +76,9 @@ function serializeChildren(el) {
 }
 
 function bodyOf(file) {
-  const src = fs.readFileSync(file, 'utf8');
+  let src = fs.readFileSync(file, 'utf8');
+  // What the built app does not receive from rowing_display.html either.
+  src = src.replace(/<!--\s*APP_BUILD_STRIP_START[\s\S]*?APP_BUILD_STRIP_END\s*-->/g, '');
   const m = /<body[^>]*>([\s\S]*?)<\/body>/i.exec(src);
   return m ? m[1] : src;
 }

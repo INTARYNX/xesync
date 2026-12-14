@@ -12,6 +12,7 @@
 // =====================================================================
 
 const LIST = '/rpc/list_workouts';
+const VALIDATE = '/rpc/validate_token';
 const SCORES = '/rpc/list_workout_scores';
 const KOIS = '/rpc/list_workout_kois';
 const GET = '/rpc/get_workout';
@@ -76,7 +77,11 @@ async function dashboard(t, o) {
     startMs: NOW,
     setup: (w) => {
       if (o.token !== null) w.localStorage.setItem('xesync_token', o.token || 'tok');
-      const rows = o.rows || {};
+      // The token check the page makes when the history is empty: a live
+      // session unless a scenario says otherwise.
+      const rows = Object.assign({}, {
+        [VALIDATE]: [{ status: 'success', username: 'rower', error: null }]
+      }, o.rows || {});
       for (const path of Object.keys(rows)) w.server.fault(path, { mode: 'rows', rows: rows[path] });
       const faults = o.faults || {};
       for (const path of Object.keys(faults)) w.server.fault(path, faults[path]);
@@ -201,6 +206,20 @@ const scenarios = [
       const p = await dashboard(t, { rows: { [LIST]: { status: 'error', error: 'nope' } } });
       t.eq(p.text('status'), 'Your uploaded workouts will appear here.', 'the rower is told');
       t.eq(p.all('.rowing-card').length, 0, 'no card');
+    }
+  },
+  {
+    name: 'pages/an-empty-history-with-a-dead-token-sends-the-rower-back-to-login',
+    covers: ['home.html:load', 'home.html:notifyTokenExpired'],
+    async run(t) {
+      const p = await dashboard(t, {
+        rows: { [LIST]: [] },
+        faults: { [VALIDATE]: { mode: 'rows', rows: [{ status: 'error', error: 'Invalid or expired token' }] } }
+      });
+      t.eq(p.text('status'), 'Session expired. Please log in again.', 'the rower is told why');
+      t.eq(p.localStorage.getItem('xesync_token'), null, 'the dead token is dropped');
+      t.eq(p.navigations.length, 1, 'one navigation');
+      t.match(p.navigations[0].to, /login\.html$/, 'to the login page');
     }
   },
   {
@@ -725,6 +744,8 @@ const scenarios = [
       t.eq(o.frame._messages.length >= 1, true, 'the app wrote to the frame');
       t.eq(o.frame._messages[0].data.type, 'token', 'a token');
       t.eq(o.frame._messages[0].data.token, o.app.ui().token, 'the one the app holds');
+      t.eq(o.frame._messages[0].origin, 'https://localhost',
+        'and only to the origin of the home page');
       t.eq(o.page.all('.rowing-card').length, 3, 'the dashboard lists the workouts');
       t.eq(calls(o.page, LIST)[0].body.token, o.app.ui().token, 'asked with that token');
       t.eq(o.page.document.getElementById('export-section').style.display, 'none',
@@ -740,6 +761,19 @@ const scenarios = [
       t.eq(o.app.ui().token, null, 'the app dropped its token');
       t.eq(o.app.ui().screen, 'login', 'and asks for a login again');
       t.eq(o.app.text('login-status'), 'Session expired. Please log in again.', 'saying why');
+    }
+  },
+  {
+    name: 'pages/an-empty-history-with-a-dead-token-logs-the-app-out',
+    covers: ['home.html:load', 'home.html:notifyTokenExpired', 'controller.js:message'],
+    async run(t) {
+      const o = await appWithDashboard(t, {
+        rows: { [LIST]: [], [SCORES]: [], [KOIS]: [] },
+        faults: { [VALIDATE]: { mode: 'rows', rows: [{ status: 'error', error: 'Invalid or expired token' }] } }
+      });
+      t.eq(o.page.text('status'), 'Session expired. Please log in again.', 'the dashboard says it');
+      t.eq(o.app.ui().token, null, 'the app dropped its token');
+      t.eq(o.app.ui().screen, 'login', 'and asks for a login again');
     }
   },
   {

@@ -71,9 +71,12 @@ function closeOverlay() {
 function setUserBadge(username) {
   var el = document.getElementById('tbar-user');
   if (!el) return;
-  el.innerHTML = username
-    ? '<div class="tbar-avatar">' + username.slice(0, 2).toUpperCase() + '</div>'
-    : '';
+  el.textContent = '';
+  if (!username) return;
+  var avatar = document.createElement('div');
+  avatar.className = 'tbar-avatar';
+  avatar.textContent = String(username).slice(0, 2).toUpperCase();
+  el.appendChild(avatar);
 }
 
 // The capture build's indicator: one small line, on every screen, that says

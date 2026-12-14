@@ -32,17 +32,22 @@ async function bootPage(file, opts) {
     // (frame._messages); what has not reached this page yet is delivered.
     const store = frame._messages || (frame._messages = []);
     const delivered = frame._delivered || 0;
+    const parentWindow = ctx.parent;
+    const senderOrigin = (opts.parent && opts.parent.origin) || '*';
     frame.contentWindow = {
       _messages: store,
       postMessage(data, origin) {
         const msg = { data: data, origin: origin || '*' };
         store.push(msg);
-        w.clock.setTimeout(() => ctx.dispatchEvent({ type: 'message', data: data, origin: msg.origin }), 0);
+        w.clock.setTimeout(() => ctx.dispatchEvent({ type: 'message', data: data, origin: senderOrigin, source: parentWindow }), 0);
       }
     };
+    // The page is the window the app's frame refers to: what it sends to its
+    // parent arrives with this page as its source.
+    ctx._windowProxy = frame.contentWindow;
     for (let i = delivered; i < store.length; i++) {
       const m = store[i];
-      w.clock.setTimeout(() => ctx.dispatchEvent({ type: 'message', data: m.data, origin: m.origin }), 0);
+      w.clock.setTimeout(() => ctx.dispatchEvent({ type: 'message', data: m.data, origin: senderOrigin, source: parentWindow }), 0);
     }
     frame._delivered = store.length;
   }

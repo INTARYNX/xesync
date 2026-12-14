@@ -18,6 +18,19 @@ function loginCalls(sim) {
   return sim.server.calls.filter((c) => c.path === LOGIN);
 }
 
+// The dashboard frame asking the app to end its session, as the real page
+// does: the event carries the frame's window as its source and the home
+// page's origin.
+function expireFromDashboard(sim) {
+  const frame = sim.document.getElementById('home-frame');
+  sim.ctx.dispatchEvent({
+    type: 'message',
+    data: { type: 'tokenExpired' },
+    origin: new URL(sim.ctx.XESYNC_CONFIG.apexHomeUrl).origin,
+    source: frame.contentWindow
+  });
+}
+
 function fill(sim, user, password) {
   sim.document.getElementById('username').value = user;
   sim.document.getElementById('password').value = password;
@@ -57,6 +70,20 @@ module.exports = {
         t.eq(sim.document.getElementById('password').value, '', 'the wrong password is cleared');
         t.eq(sim.document.activeElement.id, 'password', 'the cursor is back in the field');
         t.eq(sim.native._prefs.get('token'), '', 'the stored token is cleared');
+      }
+    },
+    {
+      name: 'auth/login-other-refusal-keeps-the-password',
+      covers: ['controller.js:doLogin'],
+      async run(t) {
+        const sim = await t.boot();
+        sim.server.addUser(USER, PASSWORD);
+        sim.server.fault(LOGIN, { mode: 'rows', rows: [{ status: 'error', token: null, username_out: null, error: 'Please verify your email first' }] });
+        await sim.login(USER, PASSWORD);
+        t.eq(sim.ui().screen, 'login', 'still on the login screen');
+        t.eq(sim.text('login-status'), 'Please verify your email first', 'the server words are shown');
+        t.eq(sim.document.getElementById('password').value, PASSWORD, 'what was typed stays in the field');
+        t.eq(sim.ui().token, null, 'no token');
       }
     },
     {
@@ -390,12 +417,46 @@ module.exports = {
         const sim = await t.boot();
         sim.server.addUser(USER, PASSWORD);
         await sim.login(USER, PASSWORD);
-        sim.ctx.postMessage({ type: 'tokenExpired' }, '*');
+        expireFromDashboard(sim);
         await sim.advance(50);
         t.eq(sim.ui().screen, 'login', 'the app asks for a login again');
         t.eq(sim.ui().token, null, 'the dead token is dropped');
         t.eq(sim.text('login-status'), 'Session expired. Please log in again.', 'and says why');
         t.eq(sim.text('tbar-user'), '', 'the badge is gone');
+      }
+    },
+    {
+      name: 'auth/token-expired-from-another-window-is-ignored',
+      covers: ['controller.js:init'],
+      async run(t) {
+        const sim = await t.boot();
+        sim.server.addUser(USER, PASSWORD);
+        await sim.login(USER, PASSWORD);
+        const frame = sim.document.getElementById('home-frame');
+        const origin = new URL(sim.ctx.XESYNC_CONFIG.apexHomeUrl).origin;
+        // A stranger window says the session is over.
+        sim.ctx.dispatchEvent({ type: 'message', data: { type: 'tokenExpired' }, origin: origin, source: {} });
+        await sim.advance(50);
+        t.eq(sim.ui().screen, 'home', 'another window cannot log the rower out');
+        t.check(!!sim.ui().token, 'the token is kept');
+        // The right window, but the message is not from the configured page.
+        sim.ctx.dispatchEvent({ type: 'message', data: { type: 'tokenExpired' }, origin: 'https://evil.test', source: frame.contentWindow });
+        await sim.advance(50);
+        t.eq(sim.ui().screen, 'home', 'another origin cannot either');
+        t.check(!!sim.ui().token, 'the token is still kept');
+      }
+    },
+    {
+      name: 'auth/a-name-in-another-case-is-the-same-account',
+      covers: ['controller.js:accountKey', 'controller.js:gameModeKey', 'controller.js:saveGameMode'],
+      async run(t) {
+        const sim = await t.boot();
+        sim.server.addUser('alice', PASSWORD);
+        await sim.login('ALICE', PASSWORD);
+        t.eq(sim.ui().screen, 'home', 'the server takes the name in any case');
+        sim.ctx.chooseGameMode('run');
+        t.eq(sim.localStorage.getItem('xesync.gameMode.alice'), 'run', 'the choice is kept under the canonical name');
+        t.eq(sim.localStorage.getItem('xesync.gameMode.ALICE'), null, 'not under the case that was typed');
       }
     },
     {
@@ -405,7 +466,7 @@ module.exports = {
         const sim = await t.boot();
         await t.helpers.session(sim, { seconds: 6 });
         t.eq(sim.ui().screen, 'rowing', 'the session is under way');
-        sim.ctx.postMessage({ type: 'tokenExpired' }, '*');
+        expireFromDashboard(sim);
         await sim.advance(50);
         t.eq(sim.ui().screen, 'rowing', 'the rower is not thrown out of the session');
         t.eq(sim.ui().token, null, 'the token is gone all the same');

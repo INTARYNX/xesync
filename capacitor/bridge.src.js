@@ -209,11 +209,16 @@ var Bridge = (function () {
     if (connecting) { return; }
     connecting = true;
     try {
+      // A fresh attempt: any flag left by an earlier deliberate disconnect is
+      // about the old link, not this one.
+      intentionalDisconnect = false;
       if (!(await ensureBle())) throw new Error(bleError);
       await stopScan();
       await BleClient.connect(deviceId, onUnexpectedDisconnect, { timeout: 8000 });
       connectedId = deviceId;
       skipNextFrame = true; // see onFtmsFrame: the rower's first push is a stale cached reading, not live data
+      // If the notifications are refused, the address of the rower stays in
+      // connectedId: a reconnect goes back to that same rower.
       await BleClient.startNotifications(deviceId, FTMS_SERVICE, FTMS_CHAR, onFtmsFrame);
       fire('connectResult', { success: true });
     } catch (e) {

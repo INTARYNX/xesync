@@ -785,6 +785,60 @@ module.exports = {
         t.near(G.phaseAt(profile, 15.5), 0.2, 0.01,
           'the pose of the ghost at a moment is the phase of that moment');
       }
+    },
+    {
+      name: 'ghost/a-mode-that-drops-the-ghost-during-a-slow-list-keeps-it-off-the-water',
+      covers: ['controller.js:applyGameModes', 'controller.js:loadGhost'],
+      async run(t) {
+        const sim = await t.boot({ seed: 11 });
+        await t.helpers.loggedIn(sim);
+        await t.helpers.connected(sim);
+        await carpQuest(sim);
+
+        // A run of the past, so there is a ghost to find.
+        await rowAndSave(sim, 3.3, 20);
+        await nextSession(sim);
+
+        // GUIDED, then back to CARP QUEST with the list of the runs slow.
+        sim.click('#game-panel-rows .gi-row[data-mode="coached"]');
+        await sim.advance(50);
+        sim.server.fault(LIST, { delayMs: 1000 });
+        await carpQuest(sim);
+        await sim.advance(100);
+        // The rower gives up before the answer: GUIDED, no ghost at all.
+        sim.click('#game-panel-rows .gi-row[data-mode="coached"]');
+        await sim.advance(50);
+        await sim.advance(1500);
+
+        t.eq(sim.internals().ghostProfile(), null, 'the late list leaves no ghost');
+        t.eq(sim.internals().ghostOn(), 0, 'and nothing on the water');
+      }
+    },
+    {
+      name: 'ghost/a-mode-that-drops-the-ghost-during-a-slow-run-keeps-it-off-the-water',
+      covers: ['controller.js:applyGameModes', 'controller.js:loadGhost'],
+      async run(t) {
+        const sim = await t.boot({ seed: 11 });
+        await t.helpers.loggedIn(sim);
+        await t.helpers.connected(sim);
+        await carpQuest(sim);
+        await rowAndSave(sim, 3.3, 20);
+        await nextSession(sim);
+
+        sim.click('#game-panel-rows .gi-row[data-mode="coached"]');
+        await sim.advance(50);
+        // The list answers; the run itself is slow.
+        sim.server.fault(GET, { delayMs: 1000 });
+        await carpQuest(sim);
+        await sim.advance(300);
+        sim.click('#game-panel-rows .gi-row[data-mode="coached"]');
+        await sim.advance(50);
+        await sim.advance(1500);
+
+        t.eq(sim.internals().ghostProfile(), null, 'the late run leaves no ghost');
+        t.eq(sim.internals().ghostOn(), 0, 'and nothing on the water');
+        t.eq(sim.localStorage.getItem(ghostKey(sim)), null, 'and nothing kept on the phone');
+      }
     }
   ]
 };

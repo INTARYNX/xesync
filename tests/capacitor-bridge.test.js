@@ -37,7 +37,7 @@ function toValue(bytes) {
 }
 
 function loadBridge(bleClient) {
-  const calls = { ftmsData: [], connectResult: [], scanResult: [] };
+  const calls = { ftmsData: [], connectResult: [], scanResult: [], disconnected: [] };
   const context = {
     console,
     window: {},
@@ -64,7 +64,8 @@ function loadBridge(bleClient) {
   const source = fs.readFileSync(SRC, 'utf8').replace(/^import .*;\r?\n/gm, '');
   vm.runInContext(source, context, { filename: SRC });
   context.Bridge.setHandlers({
-    autoLogin() {}, disconnected() {},
+    autoLogin() {},
+    disconnected:  (m) => calls.disconnected.push(m),
     scanResult:    (m) => calls.scanResult.push(JSON.parse(JSON.stringify(m))),
     connectResult: (m) => calls.connectResult.push(m),
     ftmsData:      (m) => calls.ftmsData.push(m)
@@ -219,4 +220,16 @@ test('a connect with the Bluetooth not started tries to start it', async () => {
   await context.Bridge.send('connect', { deviceId: 'AA:BB:CC:DD:EE:FF' });
   assert.equal(initCalls, 2);
   assert.equal(calls.connectResult[0].success, true);
+});
+
+test('a new connect lets the next unexpected drop through after an intentional one', async () => {
+  const drops = [];
+  const { context, calls } = loadBridge({
+    async connect(deviceId, onDrop) { drops.push(onDrop); }
+  });
+  await context.Bridge.send('connect', { deviceId: 'AA:BB' });
+  await context.Bridge.send('disconnect');            // the native never reports back
+  await context.Bridge.send('connect', { deviceId: 'AA:BB' });
+  drops[drops.length - 1]();                          // a real, unexpected drop
+  assert.equal(calls.disconnected.length, 1, 'the app is told the link is gone');
 });

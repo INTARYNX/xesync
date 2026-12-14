@@ -775,6 +775,51 @@ module.exports = {
       }
     },
     {
+      name: 'session/after-a-save-a-stroke-on-home-starts-nothing-and-row-again-has-a-watchdog',
+      covers: ['ftms_integration.js:saveWorkout', 'ftms_integration.js:startFtmsWatchdog',
+        'controller.js:canStartSession', 'controller.js:onFtmsSessionStart',
+        'ftms_integration.js:tickInactivity'],
+      async run(t) {
+        const sim = await t.boot();
+        await t.helpers.loggedIn(sim);
+        await t.helpers.connected(sim);
+        await t.helpers.row(sim, { seconds: 4 });
+        t.eq(sim.phase(), 'ACTIVE', 'the session is running');
+
+        await sim.save();
+        t.eq(sim.ui().overlay, 'postWorkout', 'the workout card is up');
+        t.eq(sim.phase(), 'IDLE', 'and the session is over');
+        t.eq(sim.ui().connected, true, 'the BLE link is still up');
+
+        sim.click('#pw-workouts-btn');
+        await sim.advance(100);
+        t.eq(sim.ui().screen, 'home', 'the rower is back home');
+        t.eq(sim.ui().connected, true, 'with the rower still connected');
+
+        // A stroke on the home screen must not start a phantom session.
+        sim.pushFrame(frame({ spm: 24, strokes: 60, distance: 400, pace: 150, watts: 150, cals: 5, elapsed: 60 }));
+        await sim.advance(100);
+        t.eq(sim.phase(), 'IDLE', 'a stroke on the home screen starts no session');
+        t.eq(sim.ui().screen, 'home', 'and does not move the screen');
+
+        // ROW AGAIN: back to the menu, and the new session gets its watchdog.
+        t.check(sim.visible('tbar-row-btn'), 'ROW AGAIN is offered while connected');
+        sim.click('#tbar-row-btn');
+        await sim.advance(100);
+        t.eq(sim.ui().screen, 'ready', 'ROW AGAIN returns to the start menu');
+        t.eq(sim.phase(), 'IDLE', 'no session until the first stroke');
+
+        sim.pushFrame(frame({ spm: 26, strokes: 61, distance: 430, pace: 150, watts: 160, cals: 5, elapsed: 61 }));
+        await sim.advance(100);
+        t.eq(sim.phase(), 'ACTIVE', 'the first stroke starts the session');
+        t.eq(sim.ui().screen, 'rowing', 'on the rowing screen');
+
+        await sim.advance(6000);
+        t.eq(sim.phase(), 'PAUSED', 'the silence pauses the new session');
+        t.check(shown(sim, 'pauseDialog'), 'and the PAUSED dialog is up');
+      }
+    },
+    {
       name: 'session/frames-can-come-through-the-url',
       covers: ['ftms_integration.js:ingestData', 'controller.js:hashchange'],
       async run(t) {
@@ -1049,6 +1094,29 @@ module.exports = {
         t.check(noPace, 'the pace goes away when the silence reaches the timeout');
         t.eq(sim.phase(), 'ACTIVE', 'and the session is still running');
         t.eq(sim.text('spm'), '0', 'the cadence has fallen to zero');
+      }
+    },
+    {
+      name: 'session/the-pace-slows-out-in-the-silence-instead-of-running-away',
+      covers: ['ftms_integration.js:tickInactivity'],
+      async run(t) {
+        const sim = await t.boot();
+        await t.helpers.loggedIn(sim);
+        await t.helpers.connected(sim);
+        await t.helpers.row(sim, { seconds: 4 });
+        const startPace = sim.text('pace');
+        let worst = 0;
+        let seenDecay = false;
+        for (let i = 0; i < 5000; i++) {
+          await sim.advance(1);
+          const txt = sim.text('pace');
+          if (txt === '--:--') break;
+          if (txt !== startPace) seenDecay = true;
+          const m = /^(\d+):(\d+)$/.exec(txt || '');
+          if (m) worst = Math.max(worst, Number(m[1]) * 60 + Number(m[2]));
+        }
+        t.check(seenDecay, 'the displayed pace moves while the rower is quiet');
+        t.check(worst <= 600, 'it never climbs past ten minutes per 500 m (' + worst + ' s)');
       }
     },
     {

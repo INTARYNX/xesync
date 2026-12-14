@@ -48,7 +48,7 @@ module.exports = [
     id: 'controller-can-start-always',
     file: 'controller.js',
     note: 'the session starts on the first stroke even before the rower has chosen a way to row, so the run they get is a mode they never picked and the hint to stop rowing never appears',
-    find: "return ui.screen !== 'ready' || modeChosen;",
+    find: "return ui.screen === 'ready' && ui.connected && modeChosen;",
     replace: 'return true;'
   },
   {

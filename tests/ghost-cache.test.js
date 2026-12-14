@@ -151,3 +151,35 @@ test('the previous account\'s ghost does not stay in memory when someone else lo
   assert.equal(h.context.ghostProfile, null, 'a new session for bob starts with no ghost');
   assert.equal(h.ghosts[h.ghosts.length - 1], null);
 });
+
+test('a late answer from an older lookup does not touch the ghost', async () => {
+  const pending = [];
+  const h = await boot({
+    username: 'alice',
+    store: { [key('alice')]: JSON.stringify(PROFILE(4008)) },
+    list: () => new Promise((resolve) => pending.push(resolve)),
+    best: (rows) => (rows.length ? { workout_id: 'w1' } : null),
+    workout: async () => ({ samples: [[0, 0], [1, 1]] })
+  });
+  await h.start();
+  h.context.loadGhost();
+  assert.equal(pending.length, 2, 'two lookups are in flight');
+  pending[1]([{ workout_id: 'w1' }]);
+  await flush(); await flush();
+  assert.equal(h.context.ghostProfile.distance, 2, 'the newest lookup sets the ghost');
+  pending[0]([]);
+  await flush(); await flush();
+  assert.equal(h.context.ghostProfile.distance, 2, 'the stale one does not clear it');
+  assert.ok(h.data.has(key('alice')), 'nor does it drop the cache');
+});
+
+test('an account name is the same in any case', async () => {
+  const h = await boot({
+    username: 'ALICE',
+    store: { [key('alice')]: JSON.stringify(PROFILE(4008)) },
+    list: async () => { throw new Error('offline'); }
+  });
+  await h.start();
+  assert.equal(h.context.ghostProfile.distance, 4008);
+  assert.ok(h.data.has(key('alice')), 'the cache is read under the lower-case name');
+});

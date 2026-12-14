@@ -629,6 +629,22 @@ module.exports = {
     },
 
     {
+      name: 'view/the-cadence-recap-counts-whole-seconds',
+      covers: ['controller.js:summarizeCoaching', 'coaching_text.js:cadenceRecap'],
+      async run(t) {
+        const sim = await t.boot();
+        const sum = sim.ctx.summarizeCoaching([
+          { type: 'challenge', kind: 'cadence', outcome: 'success', tStart: 10, tEnd: 40,
+            reference: 24, targetSpm: 27, inRangeS: 23.48200000000003, totalS: 30.021000000000132 }
+        ]);
+        t.eq(sum.challenges[0].inRangeS, 23, 'the seconds in range are whole seconds');
+        t.eq(sum.challenges[0].totalS, 30, 'the window too');
+        t.eq(sum.challenges[0].detail, '23/30s above target \u00b7 success', 'and the recap reads plainly');
+        t.eq(sim.ctx.CoachingText.resolve('cadenceRecap', [23.482, 30.021, false]),
+          '23/30s above target', 'the text itself rounds as well');
+      }
+    },
+    {
       name: 'view/the-sprint-best-is-remembered',
       covers: ['controller.js:recordSprintResult', 'controller.js:loadSprintBests'],
       async run(t) {
