@@ -38,18 +38,39 @@
       function barChart(series, colorHex) {
         var byDay = {};
         (series || []).forEach(function (p) { byDay[p.day] = p.count; });
-        // The server's days are local days, as the rower lived them: the
-        // chart must build its keys the same way, not in UTC.
+        // The days the server counts are the days of the server's clock,
+        // and this browser may sit in another timezone. Which one the
+        // server uses is read from its own answers: its newest day is
+        // the local day or the UTC day of one of the last instants, and
+        // that says which. The reader's own days are the default - the
+        // days the rower lived - and the window ends today either way,
+        // so the quiet days at the end are still shown.
         function pad2(n) { return n < 10 ? '0' + n : '' + n; }
         function localDay(d) {
           return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
         }
+        function utcDay(d) { return d.toISOString().slice(0, 10); }
+        function serverCountsInUtc(series) {
+          var days = (series || []).map(function (p) { return p.day; })
+            .filter(function (d) { return typeof d === 'string' && d.length === 10; })
+            .sort();
+          if (!days.length) return false;
+          var newest = days[days.length - 1];
+          for (var i = 0; i < 30; i++) {
+            var d = new Date();
+            d.setDate(d.getDate() - i);
+            if (utcDay(d) === newest) return true;
+            if (localDay(d) === newest) return false;
+          }
+          return false;
+        }
+        var useUtc = serverCountsInUtc(series);
         var days = [];
         var today = new Date();
         for (var i = 29; i >= 0; i--) {
           var d = new Date(today);
           d.setDate(d.getDate() - i);
-          days.push(localDay(d));
+          days.push(useUtc ? utcDay(d) : localDay(d));
         }
         var counts = days.map(function (day) { return byDay[day] || 0; });
         var max = Math.max(1, Math.max.apply(null, counts));

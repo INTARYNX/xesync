@@ -615,6 +615,9 @@
             // list_workouts answers an empty set for a dead token too, so an
             // empty history cannot tell a new account from an expired
             // session. Ask the server which one it is before saying anything.
+            // The check is the call the app makes at login: it renews a
+            // session that is still good - of no harm here - and says
+            // nothing of a dead one, which it leaves alone.
             return post('/rpc/validate_token', { token: hToken })
               .then(function (answer) {
                 var check = Array.isArray(answer) ? answer[0] : answer;

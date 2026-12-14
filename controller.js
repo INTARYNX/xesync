@@ -65,6 +65,10 @@
       if (!homeFrame || e.source !== homeFrame.contentWindow) return;
       var expectedOrigin = originOfUrl(XESYNC_CONFIG.apexHomeUrl);
       if (expectedOrigin && e.origin !== expectedOrigin) return;
+      // The account is gone: a connect attempt still waiting would take
+      // the app back to the scan list in a moment, on a screen the rower
+      // has just been thrown out of.
+      clearConnectFailTimer();
       ui.token = null; ui.username = null;
       setUserBadge('');
       // The account is gone, but the rower is rowing: the session goes on
@@ -117,7 +121,30 @@ var currentLivery = null;
 // same account, so the phone must too - a login typed in capitals must find
 // the ghost, the count and the settings of the same rower.
 function accountKey() { return (ui.username || 'guest').toLowerCase(); }
-function cacheScope() { return accountKey() + '@' + ((typeof XESYNC_CONFIG !== 'undefined' && XESYNC_CONFIG.apiBaseUrl) || ''); }
+// The scope a key is written under: the account, and the server it belongs to.
+function cacheScopeOf(name) {
+  return name + '@' + ((typeof XESYNC_CONFIG !== 'undefined' && XESYNC_CONFIG.apiBaseUrl) || '');
+}
+
+// The settings of an account were written under the name as the server
+// spelled it, before the name was folded to lower case. A rower whose
+// account is written with capitals still has them under that spelling:
+// read there once, write them back under the folded name, and the
+// settings follow the rower instead of being lost.
+function readAccountKey(keyFor) {
+  var key = keyFor(accountKey());
+  try {
+    var raw = localStorage.getItem(key);
+    if (raw != null) return raw;
+    var oldKey = keyFor((ui.username || 'guest'));
+    if (oldKey === key) return null;
+    var old = localStorage.getItem(oldKey);
+    if (old == null) return null;
+    localStorage.setItem(key, old);
+    localStorage.removeItem(oldKey);
+    return old;
+  } catch (e) { return null; }
+}
 
 // The old, phone-wide keys. Nobody can say whose they were, so they are dropped.
 function dropLegacyCaches() {
@@ -127,12 +154,12 @@ function dropLegacyCaches() {
   } catch (e) {}
 }
 
-function sessionCountKey() { return 'xesync.sessionCount.v2.' + cacheScope(); }
+function sessionCountKey(name) { return 'xesync.sessionCount.v2.' + cacheScopeOf(name || accountKey()); }
 
 function loadCachedSessionCount() {
   dropLegacyCaches();
   try {
-    var raw = parseInt(localStorage.getItem(sessionCountKey()), 10);
+    var raw = parseInt(readAccountKey(sessionCountKey), 10);
     return (isFinite(raw) && raw > 0) ? raw : 0;
   } catch (e) { return 0; }
 }
@@ -178,7 +205,7 @@ function setSessionCount(n) {
 // comes from the server, but a session started without a network should
 // still have something to race against - the cached profile of the last
 // known best run.
-function ghostCacheKey() { return 'xesync.ghostProfile.v2.' + cacheScope(); }
+function ghostCacheKey(name) { return 'xesync.ghostProfile.v2.' + cacheScopeOf(name || accountKey()); }
 // The server answered and this rower has no run worth racing: whatever is kept
 // is not theirs to race, or is gone. The cache is for a session with no
 // network, not for one that has just been told there is nothing.
@@ -190,7 +217,7 @@ function forgetGhost() {
 function loadCachedGhost() {
   dropLegacyCaches();
   try {
-    var raw = localStorage.getItem(ghostCacheKey());
+    var raw = readAccountKey(ghostCacheKey);
     if (!raw) return null;
     var profile = JSON.parse(raw);
     return (profile && profile.points && profile.points.length) ? profile : null;
@@ -1077,7 +1104,7 @@ window.onWorkoutComplete = function (savedState, extra) {
 // under its own key. It is now one of the three ways to row (see
 // game_modes.js), and the mode that replaces it carries the same
 // silence: 'justRow' became the mode of its own.
-function coachingModeKey() { return 'coachingMode_' + accountKey(); }
+function coachingModeKey(name) { return 'coachingMode_' + (name || accountKey()); }
 
 
 // -- The three ways to row ---------------------------------------------
@@ -1088,17 +1115,17 @@ function coachingModeKey() { return 'coachingMode_' + accountKey(); }
 // preference - plain localStorage, no server, no migration.
 var gameMode = (typeof GameModes !== 'undefined') ? GameModes.defaultMode() : 'coaching';
 
-function gameModeKey() { return 'xesync.gameMode.' + accountKey(); }
+function gameModeKey(name) { return 'xesync.gameMode.' + (name || accountKey()); }
 function loadGameMode() {
   if (typeof GameModes === 'undefined') return;
   try {
-    var raw = localStorage.getItem(gameModeKey());
+    var raw = readAccountKey(gameModeKey);
     if (raw) { gameMode = GameModes.parse(raw); return; }
   } catch (e) {}
   // A rower who had chosen the calm mode keeps it: the calm mode is
   // now ZEN - the same silence, and no game either.
   try {
-    if (localStorage.getItem('coachingMode_' + accountKey()) === 'justRow') {
+    if (readAccountKey(coachingModeKey) === 'justRow') {
       gameMode = 'justRow';
     }
   } catch (e) {}
@@ -1371,9 +1398,9 @@ window.onBeforeSave = function (payload) {
 // Best sprint time per exact target distance, per account. A same-device
 // preference in spirit (see coachingModeKey above) - not synced server-side,
 // just enough to answer "how does this compare to my best" on this phone.
-function sprintBestsKey() { return 'sprintBests_' + accountKey(); }
+function sprintBestsKey(name) { return 'sprintBests_' + (name || accountKey()); }
 function loadSprintBests() {
-  try { return JSON.parse(localStorage.getItem(sprintBestsKey()) || '{}'); }
+  try { return JSON.parse(readAccountKey(sprintBestsKey) || '{}'); }
   catch (e) { return {}; }
 }
 // Returns the PREVIOUS best for this distance (null if none yet), and

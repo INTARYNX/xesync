@@ -381,7 +381,7 @@ module.exports = {
     },
     {
       name: 'ghost/the-phone-keeps-the-ghost-of-its-own-account',
-      covers: ['controller.js:cacheScope', 'controller.js:loadCachedGhost', 'controller.js:saveCachedGhost'],
+      covers: ['controller.js:cacheScopeOf', 'controller.js:loadCachedGhost', 'controller.js:saveCachedGhost'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
         await t.helpers.loggedIn(sim);

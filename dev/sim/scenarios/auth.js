@@ -8,7 +8,7 @@
 // stuck on a screen that waits for an answer nobody will give.
 // =====================================================================
 
-const { USER, PASSWORD } = require('../helpers');
+const { USER, PASSWORD, DEVICE_ID, DEVICE_NAME } = require('../helpers');
 
 const LOGIN = '/rpc/login';
 const VALIDATE = '/rpc/validate_token';
@@ -457,6 +457,49 @@ module.exports = {
         sim.ctx.chooseGameMode('run');
         t.eq(sim.localStorage.getItem('xesync.gameMode.alice'), 'run', 'the choice is kept under the canonical name');
         t.eq(sim.localStorage.getItem('xesync.gameMode.ALICE'), null, 'not under the case that was typed');
+      }
+    },
+    {
+      name: 'auth/the-settings-of-an-account-written-with-capitals-are-kept',
+      covers: ['controller.js:accountKey', 'controller.js:readAccountKey', 'controller.js:loadGameMode'],
+      async run(t) {
+        const sim = await t.boot();
+        sim.server.addUser('Alice', PASSWORD);
+        // What the phone kept before the name was folded to lower case.
+        sim.localStorage.setItem('coachingMode_Alice', 'justRow');
+        sim.localStorage.setItem('sprintBests_Alice', JSON.stringify({ 500: 95 }));
+        await sim.login('Alice', PASSWORD);
+        t.eq(sim.ui().username, 'Alice', 'the server spells the name as it was created');
+
+        sim.ctx.loadGameMode();
+        t.eq(sim.ctx.gameMode, 'justRow', 'the calm mode is still the one the rower chose');
+        t.eq(sim.localStorage.getItem('coachingMode_alice'), 'justRow', 'and it is kept under the folded name');
+        t.eq(sim.localStorage.getItem('coachingMode_Alice'), null, 'the old spelling is gone');
+
+        const bests = sim.ctx.loadSprintBests();
+        t.eq(bests['500'], 95, 'the sprint record is still there');
+        t.eq(sim.localStorage.getItem('sprintBests_alice'), JSON.stringify({ 500: 95 }), 'under the folded name too');
+      }
+    },
+    {
+      name: 'auth/a-dead-token-during-a-failed-connect-does-not-pull-the-app-to-the-scan-list',
+      covers: ['controller.js:message', 'controller.js:onConnectResult', 'controller.js:clearConnectFailTimer'],
+      async run(t) {
+        const sim = await t.boot({ native: { connectError: 'GATT error 133' } });
+        sim.server.addUser(USER, PASSWORD);
+        await sim.login(USER, PASSWORD);
+        await sim.scan();
+        await sim.pushDevice(DEVICE_ID, DEVICE_NAME);
+        await sim.pickDevice(0);
+        t.eq(sim.ui().screen, 'connecting', 'the connect attempt is waiting');
+
+        // The dashboard says the session is over while the app waits.
+        expireFromDashboard(sim);
+        await sim.advance(100);
+        t.eq(sim.ui().screen, 'login', 'the app asks for a login again');
+
+        await sim.advance(2500);
+        t.eq(sim.ui().screen, 'login', 'the failed connect does not pull the app back to the scan list');
       }
     },
     {

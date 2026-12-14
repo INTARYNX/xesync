@@ -261,7 +261,7 @@ module.exports = {
     },
     {
       name: 'offline/another-account-does-not-race-the-first-ones-ghost',
-      covers: ['controller.js:cacheScope', 'controller.js:loadCachedGhost', 'controller.js:onFtmsSessionStart'],
+      covers: ['controller.js:cacheScopeOf', 'controller.js:loadCachedGhost', 'controller.js:onFtmsSessionStart'],
       async run(t) {
         const sim = await t.boot();
         const scope = USER + '@' + sim.ctx.XESYNC_CONFIG.apiBaseUrl;

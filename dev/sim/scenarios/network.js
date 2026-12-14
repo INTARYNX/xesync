@@ -350,7 +350,7 @@ module.exports = {
     },
     {
       name: 'network/the-app-talks-to-the-server-it-was-configured-with',
-      covers: ['api.js:base', 'controller.js:cacheScope'],
+      covers: ['api.js:base', 'controller.js:cacheScopeOf'],
       async run(t) {
         const sim = await t.boot({ config: { apiBaseUrl: 'https://another.example/api' } });
         t.eq(sim.ctx.XESYNC_CONFIG.apiBaseUrl, 'https://another.example/api', 'the app is pointed at another server');
