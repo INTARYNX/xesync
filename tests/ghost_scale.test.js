@@ -12,8 +12,8 @@
 //   - a gap of a few metres is a visible distance, longer than the hull;
 //   - one metre is already a visible step;
 //   - behind the player it goes the other way;
-//   - far away it stays at the edge of the picture, still drawn;
-//   - past the range the scene draws, it is not drawn at all.
+//   - the distance is the true one: a tenth of a unit a metre;
+//   - past the edge of the picture, the ghost has left the screen.
 //
 //   node --test tests/
 // =====================================================================
@@ -88,19 +88,28 @@ test('behind the player, the ghost goes the other way', () => {
   assert.ok(offset < -0.2, 'three metres behind is ' + offset.toFixed(3) + ' units');
 });
 
-test('far away, the ghost stays at the edge of the picture and is still drawn', () => {
-  const { offset, on } = offsetFor(150);
-  assert.equal(on, 1, 'a ghost 150 m ahead is still drawn');
-  assert.ok(offset > 0.7 && offset <= 0.76, 'it is pinned at ' + offset.toFixed(3) + ' units');
-  // The edge of a phone held sideways is 1.1 units from the boat, and the
-  // ghost's own hull reaches 0.33 further: it must stay inside the picture.
-  assert.ok(offset + HULL_HALF_UNITS < 1.1, 'it stays inside the screen');
+test('the ghost is drawn at the true distance: a tenth of a unit a metre', () => {
+  const ahead = offsetFor(6);
+  assert.equal(ahead.on, 1, 'the ghost is drawn');
+  assert.ok(Math.abs(ahead.offset - 0.6) < 1e-9, 'six metres is ' + ahead.offset.toFixed(4) + ' units');
+  const behind = offsetFor(-6);
+  assert.equal(behind.on, 1);
+  assert.ok(Math.abs(behind.offset + 0.6) < 1e-9, 'and the other way: ' + behind.offset.toFixed(4));
 });
 
-test('the same pinning on the other side', () => {
-  const { offset, on } = offsetFor(-150);
-  assert.equal(on, 1);
-  assert.ok(offset < -0.7 && offset >= -0.76, 'it is pinned at ' + offset.toFixed(3) + ' units');
+test('past the edge of the picture, the ghost has left the screen', () => {
+  const { on } = offsetFor(16);            // 1.6 units: its own hull is out
+  assert.equal(on, 0, 'a ghost 16 m ahead has left the picture');
+});
+
+test('the same behind the player', () => {
+  const { on } = offsetFor(-16);
+  assert.equal(on, 0, 'a ghost 16 m behind has left the picture');
+});
+
+test('at the edge of the picture it is still there', () => {
+  const { on } = offsetFor(14);            // 1.4 units: its hull is still in
+  assert.equal(on, 1, 'a ghost 14 m ahead is still on the water');
 });
 
 test('past the range the scene draws, there is no ghost', () => {

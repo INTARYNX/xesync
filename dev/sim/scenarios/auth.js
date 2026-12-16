@@ -87,6 +87,23 @@ module.exports = {
       }
     },
     {
+      name: 'auth/login-not-verified-offers-a-new-link',
+      covers: ['app/controller.js:doLogin', 'app/controller.js:showResendOverlay'],
+      async run(t) {
+        const sim = await t.boot();
+        sim.server.addUser(USER, PASSWORD);
+        sim.server.fault(LOGIN, { mode: 'rows', rows: [{ status: 'error', token: null, username_out: null, error: 'Please verify your email first' }] });
+        await sim.login(USER, PASSWORD);
+        t.eq(sim.text('login-status'), 'Please verify your email first', 'the server words are shown');
+        const btn = sim.document.getElementById('login-resend');
+        t.eq(btn.style.display, '', 'the rower is offered a new link');
+        sim.click('#login-resend');
+        await sim.advance(50);
+        t.eq(sim.ui().overlay, 'registerSuccess', 'the overlay opens');
+        t.eq(sim.document.getElementById('resend-email').style.display, '', 'and asks for the address');
+      }
+    },
+    {
       name: 'auth/login-unknown-user',
       covers: ['app/controller.js:doLogin'],
       async run(t) {
@@ -356,6 +373,26 @@ module.exports = {
         await sim.advance(50);
         t.eq(sim.ui().screen, 'login', 'and goes back to the login screen');
         t.eq(sim.ui().overlay, null, 'with no overlay left');
+      }
+    },
+    {
+      name: 'auth/resend-sends-the-link-again',
+      covers: ['app/controller.js:doResendVerification', 'app/api.js:resendVerification'],
+      async run(t) {
+        const sim = await t.boot();
+        sim.call('goScreen', 'register');
+        sim.type('reg-username', 'newrower');
+        sim.type('reg-email', 'new@rower.test');
+        sim.type('reg-password', 'longenough');
+        sim.document.getElementById('reg-consent').checked = true;
+        sim.call('doRegister');
+        await sim.advance(300);
+        sim.click('#resend-btn');
+        await sim.advance(300);
+        t.eq(sim.text('resend-status'), 'LINK SENT - CHECK YOUR MAIL', 'the rower is told the mail is on its way');
+        const calls = sim.server.calls.filter((c) => c.path === '/rpc/resend_verification');
+        t.eq(calls.length, 1, 'the server was asked for a new link');
+        t.eq(calls[0].body.email, 'new@rower.test', 'with the address the account was made with');
       }
     },
     {

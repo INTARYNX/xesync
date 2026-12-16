@@ -280,27 +280,49 @@ test.describe('rowing session (debug simulator)', () => {
     // moves. Wait for the session to be under way, so the comparison is
     // a real one.
     await page.waitForFunction(
-      () => window.RowingAnimation._internals.sessionElapsed() > 3,
+      () => window.RowingAnimation._internals.sessionElapsed() > 1,
       null, { timeout: 15000 }
     );
 
-    // The scene places it: drawn, and ahead of the player. The test
-    // build runs the shader-free renderer, which does not run the WebGL
-    // frame loop, so the placement is driven by hand here - the same
-    // function the scene calls on every frame.
-    const placed = await page.evaluate(() => {
-      window.RowingAnimation._internals.updateGhost();
+    // The scene places it: at the distance the gap says, and drawn while
+    // it is still in the picture. The test build runs the shader-free
+    // renderer, which does not run the WebGL frame loop, so the placement
+    // is driven by hand here - the same function the scene calls on every
+    // frame, and the same number of frames.
+    const readGhost = (frames) => page.evaluate((n) => {
+      const I = window.RowingAnimation._internals;
+      for (let i = 0; i < n; i++) I.updateGhost();
       return {
-        on: window.RowingAnimation._internals.ghostOn(),
-        offset: window.RowingAnimation._internals.ghostOffset(),
-        phase: window.RowingAnimation._internals.ghostPhase()
+        on: I.ghostOn(),
+        offset: I.ghostOffset(),
+        phase: I.ghostPhase(),
+        half: I.sceneHalfWidth()
       };
-    });
-    assert.equal(placed.on, 1, 'the ghost should be drawn');
-    assert.ok(placed.offset > 0,
-      `the ghost should be ahead of the player (${placed.offset})`);
-    assert.ok(placed.phase >= 0 && placed.phase < 1,
-      `the ghost's stroke phase should be a fraction (${placed.phase})`);
+    }, frames);
+
+    // At the start, the ghost is on the water, ahead of the rower.
+    const first = await readGhost(1);
+    assert.equal(first.on, 1, 'the ghost should be drawn while it is in the picture');
+    assert.ok(first.offset > 0,
+      `the ghost should be ahead of the player (${first.offset})`);
+    assert.ok(first.phase >= 0 && first.phase < 1,
+      `the ghost's stroke phase should be a fraction (${first.phase})`);
+
+    // Then the gap grows: the ghost slides to where the gap says it is,
+    // leaves the screen, and goes on rowing. It is out of sight, not
+    // stopped - so it is not drawn any more, but it is further away than
+    // it was.
+    await page.waitForFunction(
+      () => window.RowingAnimation._internals.sessionElapsed() > 8,
+      null, { timeout: 20000 }
+    );
+    const later = await readGhost(200);
+    assert.ok(later.offset > first.offset,
+      `the ghost should keep going (${first.offset} -> ${later.offset})`);
+    assert.ok(Math.abs(later.offset) > later.half,
+      'the ghost should be out of the picture');
+    assert.equal(later.on, 0,
+      'the ghost should not be drawn once it has left the screen');
   });
 
   test('the chain reaches the scene, packet after packet', async ({ page }) => {

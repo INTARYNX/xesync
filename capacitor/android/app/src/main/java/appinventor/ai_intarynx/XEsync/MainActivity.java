@@ -1,6 +1,7 @@
 package appinventor.ai_intarynx.XEsync;
 
 import android.os.Bundle;
+import android.view.WindowManager;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -15,6 +16,11 @@ public class MainActivity extends BridgeActivity {
   public void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     hideSystemBars();
+    // The screen must not dim while the rower is on the boat. The console is
+    // read from a few metres away, and a screen that goes dark in the middle
+    // of a session ends the session's usefulness - and it stops the capture
+    // pipeline from recording anything (dev/shoot.js).
+    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   }
 
   @Override

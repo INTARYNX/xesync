@@ -12,6 +12,7 @@
 //   - one picture never moves the ghost further than its top speed, and a
 //     late picture never more than a fixed step;
 //   - it never holds still while the gap keeps growing;
+//   - and it leaves the picture when the gap takes it past the edge;
 //   - it still gets where the gap says it is;
 //   - coming onto the water, it appears where the gap says;
 //   - the pace it carries is taken over the last frames, not the last two.
@@ -94,21 +95,21 @@ function holdGap(s, gapM, seconds) {
 test('one picture never moves the ghost further than its top speed', () => {
   const s = firstImage(0);                                 // no gap: the ghost is on the player
   // The gap goes to 20 m at once and stays there: the ghost must slide.
-  const held = holdGap(s, 20, 1);
+  const held = holdGap(s, 8, 1);
   assert.ok(held.worst <= MAX_SPEED / 60 + 1e-9,
             'one picture moved it ' + held.worst.toFixed(4) + ' units, the top speed allows ' + (MAX_SPEED / 60).toFixed(4));
-  assert.ok(held.offset > 0.5, 'and it got there: ' + held.offset.toFixed(4) + ' units for 20 m');
+  assert.ok(held.offset > 0.6, 'and it got there: ' + held.offset.toFixed(4) + ' units for 8 m');
 });
 
 test('a long catch-up is a slide, picture after picture', () => {
   const s = firstImage(0);
-  const held = holdGap(s, 20, 2);                          // 20 m of gap, all at once
+  const held = holdGap(s, 8, 2);                           // 8 m of gap, all at once
   assert.ok(held.worst * SCREEN_H_PX < JUMP_PX, 'the biggest step was ' + (held.worst * SCREEN_H_PX).toFixed(1) + ' px');
 });
 
 test('the ghost never holds still while the gap keeps growing', () => {
   const s = firstImage(0);
-  let still = 0, elapsed = 10;
+  let still = 0, elapsed = 10, left = 0;
   for (let i = 1; i <= 240; i++) {
     const before = s.internals.ghostOffset();
     s.clock.ms = 10000 + (i * 1000) / 60;
@@ -117,11 +118,11 @@ test('the ghost never holds still while the gap keeps growing', () => {
     // runs, so the gap grows 4 m every second.
     s.scene.setConsoleSpeedAndSpm(1, 24, 40, elapsed);
     s.internals.updateGhost();
-    if (Math.abs(s.internals.ghostOffset() - before) < 1e-9) still++;
+    if (!s.internals.ghostOn()) left++;
+    else if (Math.abs(s.internals.ghostOffset() - before) < 1e-9) still++;
   }
   assert.equal(still, 0, still + ' pictures out of 240 did not move the ghost');
-  assert.ok(s.internals.ghostOffset() > 0.6, 'it has reached ' + s.internals.ghostOffset().toFixed(3) + ' units');
-  assert.ok(s.internals.ghostOffset() < 0.75, 'and it stays inside the picture');
+  assert.ok(left > 0, 'and it left the picture: the gap took it past the edge');
 });
 
 test('it still gets where the gap says it is, once it has settled', () => {
@@ -142,10 +143,10 @@ test('coming onto the water, it appears where the gap says', () => {
 test('the same limit behind the player', () => {
   const s = firstImage(-5);
   const start = s.internals.ghostOffset();
-  const held = holdGap(s, -20, 3);                         // 20 m behind, all at once
+  const held = holdGap(s, -8, 3);                          // 8 m behind, all at once
   assert.ok(held.worst <= MAX_SPEED / 60 + 1e-9, 'one picture moved it ' + held.worst.toFixed(4) + ' units');
   assert.ok(held.offset < start, 'and it went the right way: ' + held.offset.toFixed(4));
-  assert.ok(Math.abs(held.offset + offsetForGap(20)) < 0.005, 'it got to the mirror of 20 m ahead');
+  assert.ok(Math.abs(held.offset + offsetForGap(8)) < 0.005, 'it got to the mirror of 8 m ahead');
 });
 
 test('overtaking the ghost: it slides past the boat, picture by picture', () => {
@@ -181,8 +182,8 @@ test('leaving the water and coming back, it appears where it is', () => {
 });
 
 test('a new session brings it back to its place', () => {
-  const s = firstImage(30);                                // far ahead of the player
-  assert.ok(s.internals.ghostOffset() > 0.6);
+  const s = firstImage(8);                                 // ahead of the player
+  assert.ok(s.internals.ghostOffset() > 0.7);
   s.clock.ms = 20000;
   s.scene.setConsoleSpeedAndSpm(1, 24, 0, 0);              // a new session: the clock is back at 0
   s.internals.updateGhost();
@@ -211,17 +212,17 @@ test('two images at the same instant move it nowhere, and never to NaN', () => {
   assert.ok(Number.isFinite(s.internals.ghostPhase()));
 });
 
-test('the place is the same on both sides, and never leaves the picture', () => {
+test('the place is the same on both sides, and it leaves the picture', () => {
   let last = -1;
-  for (let gap = 0; gap <= 400; gap += 5) {
+  for (let gap = 0; gap <= 16; gap += 2) {
     const a = offsetForGap(gap);
     const b = offsetForGap(-gap);
     assert.ok(Math.abs(a + b) < 1e-12, gap + ' m: ' + a.toFixed(4) + ' ahead, ' + b.toFixed(4) + ' behind');
-    assert.ok(a >= last - 1e-12, gap + ' m puts the ghost closer than ' + (gap - 5) + ' m did');
-    assert.ok(a < 0.75, gap + ' m is ' + a.toFixed(4) + ' units: it must stay inside the picture');
+    assert.ok(a >= last - 1e-12, gap + ' m puts the ghost further than ' + (gap - 2) + ' m did');
     last = a;
   }
-  assert.ok(last > 0.7, '400 m is ' + last.toFixed(4) + ' units, at the edge');
+  assert.ok(last > 1.4, 'sixteen metres is ' + last.toFixed(4) + ' units: past the edge');
+  assert.equal(firstImage(16).internals.ghostOn(), 0, 'and it has left the screen');
 });
 
 test('the pace it carries is taken over the last frames, not the last two', () => {
@@ -306,7 +307,8 @@ test('ten minutes of an erg like the real one: no picture moves it by more than 
       last = cur; lastOn = on;
     }
   }
-  assert.ok(drawn > images * 0.9, drawn + ' images out of ' + images + ' show the ghost');
+  assert.ok(drawn > 0, 'the ghost was on the water to begin with');
+  assert.ok(drawn < images, 'and it left the picture when the gap took it past the edge');
   assert.ok(worst * SCREEN_H_PX < JUMP_PX, 'the biggest step was ' + (worst * SCREEN_H_PX).toFixed(1) + ' px');
   assert.ok(travelled * SCREEN_H_PX > 300, 'it travelled ' + (travelled * SCREEN_H_PX).toFixed(0) + ' px: the test is not empty');
 });

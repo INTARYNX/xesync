@@ -25,7 +25,9 @@
         <div class="error" id="error" aria-live="polite" aria-atomic="true"></div>
         <div class="success" id="success" aria-live="polite" aria-atomic="true">
           <strong>Check your inbox</strong><br><br>
-          We just sent a verification email. Click the link inside to activate your account, then sign in.
+          We just sent a verification email. Click the link inside to activate your account, then sign in.<br><br>
+          Nothing after a few minutes? Look in your spam folder, or
+          <a href="resend.html" id="resendLink">send the link again</a>.
         </div>
 
         <form id="registerForm" onsubmit="handleSubmit(event)">
@@ -121,6 +123,8 @@
                 if (data && data.status === 'success') {
                     document.getElementById('registerForm').style.display = 'none';
                     success.style.display = 'block';
+                    // The address comes along, so the resend page is filled in.
+                    document.getElementById('resendLink').href = 'resend.html?email=' + encodeURIComponent(email);
                 } else {
                     btn.disabled = false;
                     btn.textContent = 'Create Account';

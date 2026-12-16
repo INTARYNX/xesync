@@ -13,7 +13,11 @@ Configuration via /etc/xesync/mail.env:
   SMTP_PORT=587
   SMTP_USER=emailapikey
   SMTP_PASS=<Zepto send-mail token>
-  SMTP_FROM=noreply@intarynx.com
+  SMTP_FROM=XeSync <noreply@intarynx.com>
+
+The From address is read from the database (xesync.email_from()) so the
+mail, the SQL and the site cannot disagree about it; SMTP_FROM is only
+the fallback.
 """
 
 import os
@@ -45,7 +49,7 @@ SMTP_HOST  = os.environ.get('SMTP_HOST', 'localhost')
 SMTP_PORT  = int(os.environ.get('SMTP_PORT', '25'))
 SMTP_USER  = os.environ.get('SMTP_USER', '')
 SMTP_PASS  = os.environ.get('SMTP_PASS', '')
-SMTP_FROM  = os.environ.get('SMTP_FROM', 'noreply@intarynx.com')
+SMTP_FROM  = os.environ.get('SMTP_FROM', 'XeSync <noreply@intarynx.com>')
 BATCH_SIZE = int(os.environ.get('BATCH_SIZE', '20'))
 
 
@@ -54,6 +58,25 @@ logging.basicConfig(
     format='%(asctime)s %(levelname)s %(message)s',
 )
 log = logging.getLogger('mail_worker')
+
+
+# ── Sender ───────────────────────────────────────────────────────────────────
+def sender_address(conn, fallback):
+    """The From address the database publishes (xesync.email_from()).
+
+    The site, the SQL and the mail all have to say the same thing: a
+    verification mail that comes from another domain than the one the
+    account was made on is what lands in the spam folder.
+    """
+    try:
+        with conn.cursor() as cur:
+            cur.execute('SELECT xesync.email_from()')
+            row = cur.fetchone()
+        if row and row[0]:
+            return row[0]
+    except Exception as e:
+        log.warning('Could not read xesync.email_from(), using %s: %s', fallback, e)
+    return fallback
 
 
 # ── Main ────────────────────────────────────────────────────────────────────
@@ -77,6 +100,8 @@ def main():
 
         log.info('Claimed %d email(s) to send', len(rows))
 
+        msg_from = sender_address(conn, SMTP_FROM)
+
         smtp = None
         try:
             smtp = smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=20)
@@ -89,7 +114,7 @@ def main():
             for qid, to_addr, subject, body in rows:
                 try:
                     msg = EmailMessage()
-                    msg['From']    = SMTP_FROM
+                    msg['From']    = msg_from
                     msg['To']      = to_addr
                     msg['Subject'] = subject
                     msg.set_content(body)

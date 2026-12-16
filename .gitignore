@@ -37,6 +37,8 @@ captures/
 # Secrets of the local stack (the mail worker's token lives in one)
 *.env
 # Debug captures of the koi (local scratch)
+# Captures for the site and the video (dev/shoot.js), local until a human picks them
+media/
 .diag/
 # The rules of the AI agent working on this repo: local, never published
 CLAUDE.md

@@ -68,6 +68,10 @@ var Api = (function () {
     register: function (username, email, password) {
       return post('/rpc/register', { username: username, email: email, password: password });
     },
+    // A new confirmation link for an account whose first one never arrived.
+    resendVerification: function (email) {
+      return post('/rpc/resend_verification', { email: email });
+    },
     validateToken: function (token) {
       return post('/rpc/validate_token', { token: token });
     },

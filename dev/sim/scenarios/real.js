@@ -17,6 +17,10 @@
 //     coach, no chip, no koi; ZEN: neither);
 //   - the ghost of a past run is on the water and never leaps;
 //   - what is saved holds the metres rowed, and not the paused time.
+//
+// The frames go in as the capture says the app got them: the ones the bridge
+// dropped are not in the replay, and the ones that reached the app are
+// handed over as they were received.
 // =====================================================================
 
 const fs = require('node:fs');
@@ -29,7 +33,7 @@ const DIR = path.join(ROOT, 'captures');
 // is a fifth of that, or the boat would jump on the water.
 const PX = 406;
 const JUMP_PX = 8;
-const MAX_OFFSET = 0.75;
+const MAX_OFFSET = 1.5;      // the edge of the picture, plus the ghost's own hull
 
 // The three ways to row, by the key the phone keeps.
 const MODES = [
@@ -57,11 +61,13 @@ function captures() {
   return out;
 }
 
-// The frames of a capture, as the phone delivers them: at their own
-// instant, counted from the first one.
+// The frames of a capture, as the app really got them: at their own
+// instant, counted from the first one. The capture marks the ones the
+// bridge dropped ('first', 'dup') - the app never saw those, and a replay
+// does not hand them over: what is left is what reached the app.
 function framesOf(cap) {
   const base = cap.frames[0][0];
-  return cap.frames.map((f) => {
+  return cap.frames.filter((f) => f[2] === undefined).map((f) => {
     const bytes = f[1].split(',').map(Number);
     return { at: f[0] - base, csv: f[1], bytes: bytes };
   });
@@ -104,9 +110,15 @@ function worstStep(track) {
   return worst;
 }
 
+// How far the ghost went while it was on the water: out of the picture
+// there is nothing to look at, and no limit to keep.
 function furthestOffset(track) {
   let far = 0;
-  for (const s of track) { const v = Math.abs(s.offset); if (v > far) far = v; }
+  for (const s of track) {
+    if (!s.on) continue;
+    const v = Math.abs(s.offset);
+    if (v > far) far = v;
+  }
   return far;
 }
 
@@ -157,7 +169,7 @@ for (const cap of captures()) {
         await choose(sim, mode.key);
 
         const frames = framesOf(cap);
-        await sim.row(frames, {});
+        await sim.row(frames, { seen: true });
 
         // The real session, in the app.
         t.eq(sim.ui().screen, 'rowing', 'the real session is on the water');
@@ -206,7 +218,7 @@ for (const cap of captures()) {
       await choose(sim, 'run');
 
       const frames = framesOf(cap);
-      await sim.row(frames, {});
+      await sim.row(frames, { seen: true });
 
       const on = sim.track.filter((s) => s.on);
       t.check(on.length > 100, 'the ghost of the past run is on the water (' + on.length + ' pictures)');
@@ -214,6 +226,7 @@ for (const cap of captures()) {
       t.check(step <= JUMP_PX, 'and it never leaps: at most ' + step.toFixed(1) + ' px in one picture');
       const far = furthestOffset(sim.track);
       t.check(far <= MAX_OFFSET, 'it never goes past the edge of the picture (' + far.toFixed(2) + ')');
+      t.check(far > 0.3, 'and it is not pinned at the edge: it went as far as the gap said (' + far.toFixed(2) + ')');
       t.eq(sim.errors.length, 0, 'and the real session threw nothing');
     }
   });

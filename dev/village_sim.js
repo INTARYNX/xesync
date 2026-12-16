@@ -67,6 +67,7 @@ function readConstants() {
     freq: def('VILLAGE_FREQ', 3.2),
     density: def('VILLAGE_DENSITY', 0.55),
     district: def('VILLAGE_DISTRICT', 3.0),
+    millShare: def('VILLAGE_MILL_SHARE', 0.33),
     bands: bands
   };
 }
@@ -108,6 +109,10 @@ function villageDecisions(slotIdx, bandSalt, opts) {
 
 function session(opts) {
   const C = readConstants();
+  // Les valeurs par defaut du jeu quand l appelant n en donne pas : la
+  // simulation doit voir exactement ce que voit le shader.
+  if (opts.density === null || opts.density === undefined) opts.density = C.density;
+  if (opts.millShare === null || opts.millShare === undefined) opts.millShare = C.millShare;
   const minutes = opts.minutes;
   const flowEnd = minutes * 60 * opts.flowRate;   // l'eau a parcouru la scene
   const out = { villages: 0, mills: [], hamletGaps: [], millGaps: [] };
@@ -183,7 +188,7 @@ function main() {
     density: null,
     district: 3.0,
     freq: 3.2,
-    millShare: 0.33,
+    millShare: null,
     villd: null,
     nearOnly: false,
     farMills: false,
@@ -207,6 +212,7 @@ function main() {
   const C = readConstants();
   // La densite du jeu, sauf si la ligne de commande la change.
   if (opts.density === null) opts.density = C.density;
+  if (opts.millShare === null) opts.millShare = C.millShare;
   console.log('');
   console.log('-- les moulins sur une seance de ' + opts.minutes + ' min --');
   console.log('   villages : frequence ' + C.freq + ', densite ' + opts.density +

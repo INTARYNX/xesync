@@ -3,7 +3,7 @@
 REST API served by PostgREST in front of a PostgreSQL schema. All endpoints are
 plain JSON over HTTPS.
 
-- **Base URL:** `https://xesync.enlistia.com/api`
+- **Base URL:** `https://xesync.intarynx.com/api`
 - **Content-Type:** `application/json` (request and response)
 - **Auth:** opaque bearer token returned by `/rpc/login`, passed as a field in
   the JSON body of subsequent calls (no `Authorization` header).
@@ -378,28 +378,28 @@ never arrived. `dev/fetch_capture.js` puts them back together.
 
 **Register**
 ```bash
-curl -X POST https://xesync.enlistia.com/api/rpc/register \
+curl -X POST https://xesync.intarynx.com/api/rpc/register \
   -H 'Content-Type: application/json' \
   -d '{"username":"alice","email":"alice@example.com","password":"secret123"}'
 ```
 
 **Login**
 ```bash
-curl -X POST https://xesync.enlistia.com/api/rpc/login \
+curl -X POST https://xesync.intarynx.com/api/rpc/login \
   -H 'Content-Type: application/json' \
   -d '{"username":"alice","password":"secret123"}'
 ```
 
 **Save a workout**
 ```bash
-curl -X POST https://xesync.enlistia.com/api/rpc/save_workout \
+curl -X POST https://xesync.intarynx.com/api/rpc/save_workout \
   -H 'Content-Type: application/json' \
   -d @workout.json
 ```
 
 **List workouts**
 ```bash
-curl -X POST https://xesync.enlistia.com/api/rpc/list_workouts \
+curl -X POST https://xesync.intarynx.com/api/rpc/list_workouts \
   -H 'Content-Type: application/json' \
   -d '{"token":"ab1974e2..."}'
 ```

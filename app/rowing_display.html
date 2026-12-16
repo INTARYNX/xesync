@@ -501,6 +501,10 @@ const float TAU = 6.2831853;
     // How many of those slots carry a village at all: the rest are open
     // ground, and a village with gaps in it is a village.
     #define VILLAGE_DENSITY 0.55
+    // How many of the near slopes' hamlets carry a mill: they are the
+    // ones big enough to be read, so they get most of them. The far
+    // slopes keep the old share - their mills are too small to see.
+    #define VILLAGE_MILL_SHARE 0.70
     // How many slots one district covers: the stretch of slope that is
     // inhabited at all, or not at all.
     //
@@ -693,7 +697,8 @@ const float TAU = 6.2831853;
         // How many buildings, and what kind of place this is.
         //
         // The landmark of a hamlet is rare: one in five has a church, one in
-        // three a mill, one in sixteen a tower. The rest are houses, barns and
+        // sixteen a tower, and the near slopes carry a mill in most of
+        // them. The rest are houses, barns and
         // haystacks - the furniture of a slope. (The old roll made every
         // building its own lottery, and a hamlet of two came out with a church
         // in it half the time. The mill was one in thirteen for a while, and a
@@ -702,10 +707,15 @@ const float TAU = 6.2831853;
         float size = hash(vec2(slotId, 91.0));
         float n = 1.0 + step(0.22, size) + step(0.52, size) + step(0.86, size);
         float character = hash(vec2(slotId, 3300.0));
+        // A mill is the thing the shore is looked at for: the near
+        // slopes carry most of them (they are big enough to be read),
+        // the far ones keep the old share - their mills are too small.
+        float millFrom = scale > 0.85 ? (0.80 - VILLAGE_MILL_SHARE) : 0.47;
+        float towerFrom = scale > 0.85 ? max(0.19, millFrom - 0.06) : 0.41;
         float landmark = -1.0;
         if (character > 0.80) landmark = 2.0;        // a church
-        else if (character > 0.47) landmark = 1.0;   // a mill
-        else if (character > 0.41) landmark = 3.0;   // a tower
+        else if (character > millFrom) landmark = 1.0;   // a mill
+        else if (character > towerFrom) landmark = 3.0;   // a tower
         // Which of the buildings is the landmark.
         float landmarkSlot = floor(hash(vec2(slotId, 5500.0)) * n);
         // How close together they stand: a hamlet is a gathering, but a

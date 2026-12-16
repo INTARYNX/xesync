@@ -322,24 +322,17 @@ var RowingAnimation = (function() {
     // that it has left the screen, and there is nothing to look at.
     var GHOST_MAX_GAP_M = 400;
     // How many metres make one unit of the screen. The boat is 0.66
-    // units long (0.55 of half-length at scale 0.6) and a phone screen is
-    // about 2.2 units wide: at 0.0005 units a metre, six metres of lead
-    // was three pixels, so the ghost sat on the player's hull whatever
-    // the gap. One metre is now a tenth of a unit: six metres is nearly
-    // two boat lengths, and one metre is already a visible step.
+    // units long and eight metres of water, so a tenth of a unit a metre
+    // is the true size of things on this water: the ghost is drawn at the
+    // distance it really is at. The distance is NOT squeezed and NOT
+    // capped: a boat that is further away is further away, and it leaves
+    // the picture instead of sticking to its edge.
     var GHOST_UV_PER_M = 0.1;
-    // Up to here the scale is true: one metre is a tenth of a unit.
-    // Past it the metres are squeezed, smoothly, towards the edge of the
-    // picture. A hard stop froze the ghost: every gap beyond 7.5 m put it
-    // at exactly the same place, so it stopped moving and then leapt back
-    // when the gap came under 7.5 m again. The squeeze never ends, so the
-    // ghost keeps creeping outward as the gap grows and never holds still.
-    var GHOST_LINEAR = 0.4;
-    // Past this the ghost stays at the edge of the picture instead of
-    // leaving it: it is still ahead (or behind), it is only further than
-    // the screen can show. 0.75 units from the boat is inside the edge
-    // of a phone held sideways (the edge is 1.1 units from the boat).
-    var GHOST_MAX_OFFSET = 0.75;
+    // Half the length of the ghost's boat, in scene units. The ghost has
+    // left the screen once its hull has passed the edge.
+    var GHOST_BOAT_HALF = 0.35;
+    // The picture when it has no size yet: a phone held sideways.
+    var GHOST_ASPECT = 2.2;
     // How fast the ghost may travel on the screen, in units a second. The
     // erg sends its distance as whole metres, at uneven intervals (0.6 to
     // 1.6 s), and the scene carries the distance on between two frames: at
@@ -368,14 +361,20 @@ var RowingAnimation = (function() {
     var ghostPrevRate = 0;
     var ghostPrevPacketAt = -1;
 
-    // The gap in metres, as a place on the screen. True scale up to
-    // GHOST_LINEAR, then squeezed towards GHOST_MAX_OFFSET without ever
-    // reaching it.
+    // The gap in metres, as a place on the screen: true distance, a tenth
+    // of a unit a metre. The ghost keeps the distance it really is at.
     function ghostOffsetFor(gapM) {
-      var x = Math.abs(gapM) * GHOST_UV_PER_M;
-      var room = GHOST_MAX_OFFSET - GHOST_LINEAR;
-      if (x > GHOST_LINEAR) x = GHOST_LINEAR + room * (1 - 1 / (1 + (x - GHOST_LINEAR) / room));
-      return gapM < 0 ? -x : x;
+      return gapM * GHOST_UV_PER_M;
+    }
+    // How far the picture reaches from the boat, in scene units. The boat
+    // sits in the middle of it and the shader stretches the screen by its
+    // aspect, so half of the aspect is the distance to the edge.
+    function sceneHalfWidth() {
+      var box = sceneBox();
+      var w = box ? box.clientWidth : 0;
+      var h = box ? box.clientHeight : 0;
+      var aspect = (w > 0 && h > 0) ? (w / h) : GHOST_ASPECT;
+      return aspect / 2;
     }
     // The dressing. The livery of the boat and the kit of the rower
     // come from costume.js, which reads them off the rower's history;
@@ -875,28 +874,41 @@ var RowingAnimation = (function() {
       ghostPrevRate = distanceRate;
       ghostPrevPacketAt = havePacket ? packetAt : -1;
       var distance = carried + ghostCarryErr;
+      // The ghost rows on the session clock: it is a replay of a run, and
+      // a run goes on. If the rower stops, the gap opens - and at the true
+      // distance, the ghost goes on rowing and leaves the picture.
       var gap = Ghost.gapMetres(ghostProfile, elapsed, distance);
-      if (Ghost.isVisible(ghostProfile, elapsed, gap, GHOST_MAX_GAP_M)) {
-        var target = ghostOffsetFor(gap);
-        if (!ghostOn) {
-          // It was not on the water: it appears where it is.
-          ghostShown = target;
-        } else {
-          // It slides towards where the gap says it is, as fast as a boat
-          // may: no picture ever moves it further than the speed allows.
-          var dtG = now - ghostShownAt;
-          var stepG = dtG > 0 ? Math.min(GHOST_MAX_SPEED * dtG, GHOST_MAX_STEP) : 0;
-          var diffG = target - ghostShown;
-          if (Math.abs(diffG) <= stepG) ghostShown = target;
-          else ghostShown += diffG > 0 ? stepG : -stepG;
-        }
-        ghostShownAt = now;
+      var target = ghostOffsetFor(gap);
+      // How far the picture reaches: the ghost is out of it once its own
+      // hull has passed the edge.
+      var half = sceneHalfWidth() + GHOST_BOAT_HALF;
+      if (!ghostOn || Math.abs(ghostShown) > half) {
+        // It is not on the water, or it has left the picture: it is where
+        // the gap says it is. Nobody can see where it is out there.
+        ghostShown = target;
+      } else {
+        // It slides towards where the gap says it is, as fast as a boat
+        // may: no picture ever moves it further than the speed allows.
+        var dtG = now - ghostShownAt;
+        var stepG = dtG > 0 ? Math.min(GHOST_MAX_SPEED * dtG, GHOST_MAX_STEP) : 0;
+        var diffG = target - ghostShown;
+        if (Math.abs(diffG) <= stepG) ghostShown = target;
+        else ghostShown += diffG > 0 ? stepG : -stepG;
+      }
+      ghostShownAt = now;
+      // It is drawn while it is in the picture. When the gap takes it past
+      // the edge, it has left the screen: there is nothing left to look
+      // at, and it comes back when the rower catches up.
+      var inFrame = Ghost.isVisible(ghostProfile, elapsed, gap, GHOST_MAX_GAP_M) &&
+                    Math.abs(ghostShown) <= sceneHalfWidth() + GHOST_BOAT_HALF;
+      if (inFrame) {
         ghostOn = 1;
-        ghostOffset = ghostShown;
         ghostPhase = Ghost.phaseAt(ghostProfile, elapsed);
       } else {
         ghostOn = 0;
       }
+      // Where it is, drawn or not: the place the gap says.
+      ghostOffset = ghostShown;
     }
 
     // One step of the scene's state, run once per frame. Both renderers call
@@ -1425,6 +1437,7 @@ var RowingAnimation = (function() {
             dayBase: function () { return dayBase; },
             ghostOn: function () { return ghostOn; },
             ghostOffset: function () { return ghostOffset; },
+            sceneHalfWidth: function () { return sceneHalfWidth(); },
             ghostPhase: function () { return ghostPhase; },
             ghostProfile: function () { return ghostProfile; },
             fishOn: function () { return fishOn; },

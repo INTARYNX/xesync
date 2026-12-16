@@ -35,6 +35,7 @@ GRANT USAGE ON SCHEMA xesync TO $WORKER_USER;
 GRANT EXECUTE ON FUNCTION xesync.email_queue_claim(INTEGER)            TO $WORKER_USER;
 GRANT EXECUTE ON FUNCTION xesync.email_queue_mark_sent(BIGINT)         TO $WORKER_USER;
 GRANT EXECUTE ON FUNCTION xesync.email_queue_mark_failed(BIGINT, TEXT) TO $WORKER_USER;
+GRANT EXECUTE ON FUNCTION xesync.email_from()                           TO $WORKER_USER;
 SQL
 ok "DB user ready."
 
@@ -57,7 +58,7 @@ SMTP_HOST=smtp.zeptomail.eu
 SMTP_PORT=587
 SMTP_USER=emailapikey
 SMTP_PASS=change-me
-SMTP_FROM=noreply@intarynx.com
+SMTP_FROM=XeSync <noreply@intarynx.com>
 EOF
     chmod 600 /etc/xesync/mail.env
     ok "mail.env written — fill in SMTP_USER/SMTP_PASS with the real ZeptoMail SMTP Mail Agent token before relying on this."

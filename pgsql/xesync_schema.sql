@@ -256,7 +256,14 @@ $$;
 
 CREATE OR REPLACE FUNCTION xesync.verify_url_base() RETURNS TEXT
 LANGUAGE sql IMMUTABLE AS $$
-    SELECT 'https://xesync.enlistia.com/verify.html';
+    SELECT 'https://xesync.intarynx.com/verify.html';
+$$;
+
+
+-- Where the rower goes when the confirmation mail never showed up.
+CREATE OR REPLACE FUNCTION xesync.resend_url_base() RETURNS TEXT
+LANGUAGE sql IMMUTABLE AS $$
+    SELECT 'https://xesync.intarynx.com/resend.html';
 $$;
 
 CREATE OR REPLACE FUNCTION xesync.verify_ttl_hours() RETURNS INTEGER
@@ -266,7 +273,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION xesync.email_from() RETURNS TEXT
 LANGUAGE sql IMMUTABLE AS $$
-    SELECT 'XeSync <noreply@enlistia.com>';
+    SELECT 'XeSync <noreply@intarynx.com>';
 $$;
 
 -- Upload limits. The client samples at most once a second and caps itself at
@@ -292,6 +299,8 @@ AS $$
         'Welcome to XeSync. Confirm your email by visiting:' || chr(10) || chr(10) ||
         xesync.verify_url_base() || '?token=' || p_token || chr(10) || chr(10) ||
         'This link expires in ' || xesync.verify_ttl_hours() || ' hours.' || chr(10) || chr(10) ||
+        'No email? Look in your spam folder, or ask for a new link here:' || chr(10) || chr(10) ||
+        xesync.resend_url_base() || chr(10) || chr(10) ||
         'If you didn''t create this account, ignore this email.' || chr(10) || chr(10) ||
         '— XeSync';
 $$;
@@ -1273,7 +1282,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION xesync.reset_url_base() RETURNS TEXT
 LANGUAGE sql IMMUTABLE AS $$
-    SELECT 'https://xesync.enlistia.com/reset_password.html';
+    SELECT 'https://xesync.intarynx.com/reset_password.html';
 $$;
 
 CREATE OR REPLACE FUNCTION xesync.reset_ttl_hours() RETURNS INTEGER

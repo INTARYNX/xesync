@@ -52,6 +52,7 @@
     <button class="btn primary" onclick="doLogin()">LOGIN</button>
     <button class="btn" onclick="goScreen('register')" style="margin-top:clamp(6px,3vh,20px);opacity:0.7;">CREATE ACCOUNT</button>
     <div class="status-msg" id="login-status"></div>
+    <button class="btn" id="login-resend" onclick="showResendOverlay(true)" style="display:none;margin-top:clamp(6px,3vh,20px);opacity:0.7;">SEND NEW LINK</button>
   </div>
 
   <!-- ── REGISTER ─────────────────────────────────────── -->
@@ -148,10 +149,13 @@
 
   <!-- ── REGISTER SUCCESS ──────────────────────────────── -->
   <div id="register-success" class="ftms-overlay">
-    <div class="ftms-overlay-title">CHECK YOUR EMAIL</div>
-    <div class="ftms-overlay-subtitle">a verification link has been sent to your inbox</div>
+    <div class="ftms-overlay-title" id="resend-title">CHECK YOUR EMAIL</div>
+    <div class="ftms-overlay-subtitle" id="resend-subtitle">the link is in your inbox - if not, check the spam folder</div>
+    <input type="email" id="resend-email" placeholder="your email" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="display:none;max-width:320px;">
+    <div class="status-msg" id="resend-status" style="display:none;"></div>
     <div class="ftms-actions">
       <button class="ftms-btn primary" onclick="hideRegisterSuccess()">GO TO LOGIN</button>
+      <button class="ftms-btn" id="resend-btn" onclick="doResendVerification()">RESEND LINK</button>
     </div>
   </div>
 

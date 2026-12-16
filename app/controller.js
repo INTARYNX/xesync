@@ -201,6 +201,15 @@ function setSessionCount(n) {
   applyCostume(sessionCount, dailyCourse);
 }
 
+// The speed the rower is known to hold, in metres a second: what the koi
+// swims from. The app reads it from the account's own runs, and a replay
+// has to be given the same one - without it the koi of the replay swims at
+// another speed, and the replay is not the session it recorded.
+function setKnownSpeedForRun(mps) {
+  if (typeof RunScore === 'undefined') return;
+  RunScore.setKnownSpeed(runState, mps);
+}
+
 // The ghost is kept on the phone as well as on the server. The profile
 // comes from the server, but a session started without a network should
 // still have something to race against - the cached profile of the last
@@ -319,6 +328,8 @@ function doLogin() {
   var p = pTyped.trim();
   if (!u || !pTyped) { setLoginStatus('Username and password required'); return; }
   setLoginStatus('');
+  var resendBtn = document.getElementById('login-resend');
+  if (resendBtn) resendBtn.style.display = 'none';
   var btn = document.querySelector('#screen-login .btn');
   btn.disabled = true; btn.textContent = 'LOGGING IN...';
   Api.login(u, p)
@@ -345,11 +356,16 @@ function doLogin() {
         // the password's fault: what the rower typed stays in the field.
         var pw = document.getElementById('password');
         var wrong = /invalid username or password/i.test(err);
+        // The account is there but the confirmation mail never arrived:
+        // the login is refused and the rower is told what to do about it.
+        var notVerified = /verify your email/i.test(err);
         if (wrong) {
           pw.value = '';
           try { pw.focus(); } catch (e) {}
         }
         setLoginStatus(wrong ? 'Wrong password. Type it again.' : err);
+        var resend = document.getElementById('login-resend');
+        if (resend) resend.style.display = notVerified ? '' : 'none';
         sendLoginResult({ success: false, error: err });
       }
     })
@@ -376,7 +392,8 @@ function doRegister() {
       btn.disabled = false; btn.textContent = 'CREATE';
       if (data && data.status === 'success') {
         document.getElementById('reg-password').value = '';
-        openOverlay('registerSuccess');
+        registeredEmail = e;
+        showResendOverlay(false);
       } else {
         setRegisterStatus((data && data.error) || 'Registration failed');
       }
@@ -384,6 +401,65 @@ function doRegister() {
     .catch(function (err) {
       btn.disabled = false; btn.textContent = 'CREATE';
       setRegisterStatus('Network error: ' + err.message);
+    });
+}
+
+// The address the account was made with, so a new link can be asked for
+// without making the rower type it again.
+var registeredEmail = '';
+
+// The overlay that carries the confirmation mail. askEmail true means the
+// rower types the address again: on the login screen only the username
+// is known, never the mail.
+function showResendOverlay(askEmail) {
+  var title = document.getElementById('resend-title');
+  var sub = document.getElementById('resend-subtitle');
+  var input = document.getElementById('resend-email');
+  var btn = document.getElementById('resend-btn');
+  var status = document.getElementById('resend-status');
+  if (!title || !btn) return;
+  status.style.display = 'none';
+  if (askEmail) {
+    title.textContent = 'SEND NEW LINK';
+    sub.textContent = 'the email you used to sign up';
+    input.style.display = '';
+    input.value = '';
+    btn.textContent = 'SEND LINK';
+  } else {
+    title.textContent = 'CHECK YOUR EMAIL';
+    sub.textContent = 'the link is in your inbox - if not, check the spam folder';
+    input.style.display = 'none';
+    btn.textContent = 'RESEND LINK';
+  }
+  openOverlay('registerSuccess');
+}
+
+// Ask for the confirmation link again. The answer is always the same, so
+// this never says whether the address is known.
+function doResendVerification() {
+  var input = document.getElementById('resend-email');
+  var status = document.getElementById('resend-status');
+  var btn = document.getElementById('resend-btn');
+  var typed = input && input.style.display !== 'none' ? input.value.trim() : '';
+  var email = typed || registeredEmail;
+  if (!email) {
+    status.textContent = 'TYPE YOUR EMAIL';
+    status.style.display = '';
+    return;
+  }
+  btn.disabled = true;
+  Api.resendVerification(email)
+    .then(function (data) {
+      btn.disabled = false;
+      status.textContent = (data && data.status === 'success')
+        ? 'LINK SENT - CHECK YOUR MAIL'
+        : ((data && data.error) || 'COULD NOT SEND');
+      status.style.display = '';
+    })
+    .catch(function () {
+      btn.disabled = false;
+      status.textContent = 'NO CONNECTION';
+      status.style.display = '';
     });
 }
 
@@ -944,6 +1020,15 @@ function observeApp() {
       return setCount.apply(this, arguments);
     };
   }
+  // And the speed the koi swims from: it comes from the account's own runs,
+  // so a replay has to be given the one the recording holds.
+  var setKnown = globalThis.setKnownSpeedForRun;
+  if (typeof setKnown === 'function') {
+    globalThis.setKnownSpeedForRun = function (mps) {
+      capMark('knownSpeed', mps === undefined ? null : mps);
+      return setKnown.apply(this, arguments);
+    };
+  }
 }
 
 // A tap, as a replay can find it again: the nearest id and the path from it,
@@ -1237,9 +1322,7 @@ function loadGhost() {
       // done, which is what the livery is read from.
       setSessionCount(list.length);
       // And it tells the koi what the rower is known to hold.
-      if (typeof RunScore !== 'undefined') {
-        RunScore.setKnownSpeed(runState, knownSpeedFrom(list));
-      }
+      setKnownSpeedForRun(knownSpeedFrom(list));
       var best = Ghost.bestRun(list);
       if (!best) { forgetGhost(); return null; }
       return Api.getWorkout(token, best.workout_id)

@@ -450,19 +450,35 @@ test('a rower who is only a little under his average is not treated as tired', (
   assert.ok(Math.abs(state.fish.speed - v0) < 1e-9, 'she keeps her pace');
 });
 
-test('two koi are never quite the same: the margin is drawn', () => {
-  const speeds = new Set();
+test('two koi are never quite the same: the margin is drawn from the session', () => {
+  // The margin comes out of the session - the moment she surfaces, the speed
+  // the rower holds then, the distance he has covered, and how many koi came
+  // before her. Not a coin toss: a capture that is replayed has to meet the
+  // koi the recording holds, and a toss would make it meet another one.
+  const margins = new Set();
   for (let i = 0; i < 12; i++) {
-    const state = RunScore.createRun({ knownSpeed: 4 });
+    const base = 2 + i * 0.1;
+    const state = RunScore.createRun({ knownSpeed: base });
     row(state, I.FISH_FIRST_S, 24, 4);
-    speeds.add(eventsOf(state, 'fish_appeared')[0].speed.toFixed(3));
-  }
-  assert.ok(speeds.size > 3, 'the margin is drawn at random (' + speeds.size + ' different speeds)');
-  for (const s of speeds) {
-    const v = parseFloat(s);
-    assert.ok(v <= 4 * (1 - I.FISH_MARGIN_MIN) + 1e-6 && v >= 4 * (1 - I.FISH_MARGIN_MAX) - 1e-6,
+    margins.add(state.fish.margin.toFixed(4));
+    const v = state.fish.speed;
+    assert.ok(v <= base * (1 - I.FISH_MARGIN_MIN) + 1e-6 && v >= base * (1 - I.FISH_MARGIN_MAX) - 1e-6,
       'always under his average, and never by more than the most she takes off (' + v + ')');
   }
+  assert.ok(margins.size > 3, 'the margin is drawn from the session (' + margins.size + ' different margins)');
+});
+
+test('the same session always meets the same koi: a recorded session can be replayed', () => {
+  // The koi's margin is drawn from the session itself, not from the
+  // machine's clock. A capture that is replayed has to meet the koi the
+  // recording holds - with a coin toss it would meet another one, and the
+  // replay would be a different session.
+  const marginOf = () => {
+    const state = RunScore.createRun({ knownSpeed: 4 });
+    row(state, I.FISH_FIRST_S, 24, 4);
+    return state.fish.margin;
+  };
+  assert.equal(marginOf(), marginOf(), 'the same session gives the same koi');
 });
 
 test('with nothing known of the rower, she swims from the average of the session', () => {

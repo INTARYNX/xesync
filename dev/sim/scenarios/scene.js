@@ -1024,12 +1024,13 @@ module.exports = {
         await sim.advance(100);
 
         sim.call('setGhostProfile', ghostProfile());
-        sim.call('setConsoleSpeedAndSpm', 0.5, 24, 100, 10);
+        sim.call('setConsoleSpeedAndSpm', 0.5, 24, 40, 10);
         await sim.advance(200);
 
         t.eq(u(sim, 'u_ghostOn'), 1, 'the ghost is on the water');
         t.check(u(sim, 'u_ghostX') < 0, 'behind the player, who is ahead of it');
-        t.check(Math.abs(u(sim, 'u_ghostX')) <= 0.75, 'and never further than the picture can show');
+        t.check(Math.abs(u(sim, 'u_ghostX')) > 0.2 && Math.abs(u(sim, 'u_ghostX')) <= 1.45,
+          'at the true distance, inside the picture (' + u(sim, 'u_ghostX').toFixed(2) + ')');
         const phase = u(sim, 'u_ghostPhase');
         t.check(phase >= 0 && phase < 1, 'and its pose is on the rowers own track');
       }
@@ -1320,20 +1321,20 @@ module.exports = {
         await sim.advance(100);
 
         sim.call('setGhostProfile', ghostProfile());
-        sim.call('setConsoleSpeedAndSpm', 0.5, 24, 100, 10);
+        sim.call('setConsoleSpeedAndSpm', 0.5, 24, 40, 10);
         await sim.advance(50);
         const before = u(sim, 'u_ghostX');
 
-        // The player is suddenly a long way ahead: the gap changes in one
-        // picture, and the ghost has to slide there.
-        sim.call('setConsoleSpeedAndSpm', 0.5, 24, 0, 11);
+        // The player pulls a little ahead: the gap changes in one picture,
+        // and the ghost has to slide there.
+        sim.call('setConsoleSpeedAndSpm', 0.5, 24, 36, 11);
         await sim.advance(17);
         const after = u(sim, 'u_ghostX');
 
         t.check(after !== before, 'the ghost moves when the gap changes');
         t.check(Math.abs(after - before) <= 0.05 + 1e-9,
           'and it slides there rather than jumping');
-        t.check(Math.abs(after) <= 0.75, 'and never further than the picture can show');
+        t.eq(u(sim, 'u_ghostOn'), 1, 'and it is still on the water');
       }
     },
     {

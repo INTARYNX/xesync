@@ -112,10 +112,21 @@ async function boot(opts) {
         native.pushFrame(frame.bytes);
       }
     },
+    // One frame the app really got: straight to the app's own door, the way
+    // a replay hands it over (dev/replay_capture.js). The bridge does not get
+    // a say here: a capture already holds what the bridge dropped - the rule
+    // that drops the first push after a subscribe was applied, and recorded,
+    // before the recording.
+    pushSeenFrame(frame) {
+      sim.framesPushed.push(frame);
+      ctx.onFtmsData(frame.csv);
+    },
     pushBytes(bytes, offset) { native.pushFrame(bytes, offset); },
     dropConnection() { native.dropConnection(); },
     // The session: frames at their own instants, sixty pictures a second
-    // in between, so the scene really draws.
+    // in between, so the scene really draws. `o.seen` says the frames are the
+    // ones the app really got (a capture's own frames): they are handed over
+    // as they were received, not through the bridge.
     async row(frames, o) {
       o = o || {};
       const start = clock.now();
@@ -143,7 +154,10 @@ async function boot(opts) {
       while (clock.now() < end) {
         const target = Math.min(end, clock.now() + step);
         await clock.advanceTo(target);
-        while (i < frames.length && start + frames[i].at <= clock.now()) { sim.pushFrame(frames[i]); i++; }
+        while (i < frames.length && start + frames[i].at <= clock.now()) {
+          if (o.seen) sim.pushSeenFrame(frames[i]); else sim.pushFrame(frames[i]);
+          i++;
+        }
         sample();
       }
     },

@@ -196,7 +196,8 @@ test('real sessions: no picture moves the ghost by more than 4 px', (t) => {
   console.log('    ' + m.images + ' images, fantome dessine ' + m.drawn + ' fois, ' + m.appearances + ' apparitions');
   console.log('    plus gros pas ' + m.worst.toFixed(1) + ' px, sauts de plus de 8 px : ' + m.jumps + ', parcouru ' + m.travelled.toFixed(0) + ' px');
   console.log('    ecart a la place ideale (ecarts <= 4 m) : median ' + m.lagMedian.toFixed(1) + ' px, max ' + m.lagMax.toFixed(1) + ' px, sur ' + m.lagCount + ' images');
-  assert.ok(m.drawn > m.images * 0.6, 'the ghost is drawn ' + m.drawn + ' times out of ' + m.images);
+  assert.ok(m.drawn > 0, 'the ghost was on the water to begin with (' + m.drawn + ' times out of ' + m.images + ')');
+  assert.ok(m.drawn < m.images, 'and it left the picture when the gap took it past the edge');
   assert.ok(m.worst < 8, 'the biggest step between two pictures is ' + m.worst.toFixed(1) + ' px');
   assert.equal(m.jumps, 0, m.jumps + ' pictures moved it by more than 8 px');
   assert.ok(m.travelled > 300, 'it travelled ' + m.travelled.toFixed(0) + ' px');

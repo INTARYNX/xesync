@@ -567,18 +567,21 @@ module.exports = {
         t.eq(sim.ctx.Ghost.isVisible(profile, 10, 401, 400), false, '401 m of gap: out of sight');
         t.eq(sim.ctx.Ghost.isVisible(profile, profile.duration + 1, 0, 400), false, 'and gone once its run is over');
 
-        // What the scene did: it was there at the start and it left when
-        // the gap grew past 400 m.
+        // What the scene did: it was there at the start, and it left the
+        // picture when the gap took it past the edge.
         const on = sim.track.filter((s) => s.on);
         t.check(on.length > 0, 'the ghost was on the water to begin with');
         const last = on[on.length - 1];
-        t.check(last.elapsed > 40 && last.elapsed < 60, 'it left around ' + Math.round(last.elapsed) + ' s');
         const gap = sim.ctx.Ghost.gapMetres(profile, last.elapsed, last.distance);
-        t.check(Math.abs(gap) > 380, 'the gap really was about 400 m (' + Math.round(gap) + ' m)');
+        t.check(Math.abs(gap) > 8 && Math.abs(gap) < 40,
+                'it left when the gap was about ' + Math.round(gap) + ' m');
 
-        // And it never left the screen: the offset is bounded.
-        const offsets = sim.track.map((s) => Math.abs(s.offset));
-        t.check(Math.max.apply(null, offsets) <= 0.75, 'the ghost never went past the edge of the picture');
+        // While it was drawn, it was inside the picture - and it was never
+        // pinned at the edge: it went as far as the gap said.
+        const drawn = sim.track.filter((s) => s.on).map((s) => Math.abs(s.offset));
+        const far = Math.max.apply(null, drawn);
+        t.check(far <= 1.5, 'the ghost never went past the edge of the picture (' + far.toFixed(2) + ')');
+        t.check(far > 0.5, 'and it was not pinned: it went as far as the gap said (' + far.toFixed(2) + ')');
         const step = worstStep(sim.track);
         t.check(step <= JUMP_PX, 'and it moved at most ' + step.toFixed(1) + ' px in one picture');
       }

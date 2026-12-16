@@ -245,6 +245,31 @@ var RunScore = (function () {
 
   // -- state ------------------------------------------------------------
 
+  // The margin the koi takes off the rower's own speed is drawn from the
+  // session: the moment she surfaces, the speed he is holding then, the
+  // distance he has covered, and how many koi came before her.
+  //
+  // Not a coin toss. A capture that is replayed has to make the decisions
+  // it recorded, and a coin toss would make it decide otherwise - the
+  // replay would be another session, and the promise the capture makes
+  // would be empty. Drawn from the session, the same session always meets
+  // the same koi, and the replay of a recorded session meets the one the
+  // recording holds.
+  function marginFor(state, t, speed, distance) {
+    // The inputs are rounded: a session that is replayed ticks a few
+    // milliseconds away from the one it recorded, and the koi must still be
+    // the same one.
+    var x = (Math.floor(t / 5) * 40503) ^              // the moment she surfaces
+            (Math.round(speed * 10) * 2246822519) ^   // the speed he is holding
+            (Math.round(distance) * 3266489917) ^     // the distance he has covered
+            (state.fish.count * 2654435761);         // and how many came before
+    x = x | 0;
+    x ^= (x << 13); x |= 0;
+    x ^= (x >>> 17);
+    x ^= (x << 5); x |= 0;
+    return (x >>> 0) / 4294967296;
+  }
+
   function createRun(opts) {
     opts = opts || {};
     return {
@@ -470,9 +495,12 @@ var RunScore = (function () {
       f.landed = false;
       var base = knownSpeed(state, t, distance);
       if (base === null) return null;
-      // A little random: no two koi are quite the same.
+      // A little random: no two koi are quite the same. It is drawn from
+      // the run itself (see marginFor), so a recorded session replayed
+      // meets the koi the recording holds.
       var margin = state.tuning.fishMarginMin +
-        (state.tuning.fishMarginMax - state.tuning.fishMarginMin) * Math.random();
+        (state.tuning.fishMarginMax - state.tuning.fishMarginMin) *
+        marginFor(state, t, base, distance);
       var speed = base * (1 - margin);
       f.present = true;
       f.speed = speed;
