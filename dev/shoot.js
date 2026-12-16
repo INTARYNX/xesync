@@ -74,6 +74,10 @@ const USER           = String(arg('user', 'test'));
 const PASSWORD       = String(arg('password', 'test'));
 const CLIP_SECONDS   = Number(arg('clip', '30'));
 const RECORD_SECONDS = Number(arg('record', '38'));
+// Where the clip starts, in seconds after the session starts. The koi does
+// not surface before 40 s (run_score.js): a clip that starts at the first
+// stroke would show none of her.
+const CLIP_START     = Number(arg('clip-start', '0'));
 // The phone's encoder starts a little after the command does: the clip
 // starts a touch before the session to make up for it.
 const ENCODER_LAG    = Number(arg('lag', '0.4'));
@@ -378,12 +382,26 @@ async function pickDeviceAndMode(api) {
   await sleep(1200);
 }
 
+// The phone drops off USB now and then - the connection sleeps between
+// two runs, and it has to be found again. Waiting for it is better than
+// failing the whole pipeline over a cable.
+async function waitForPhone(timeoutMs) {
+  const started = Date.now();
+  for (;;) {
+    const device = deviceList();
+    if (device) return device;
+    if (Date.now() - started > timeoutMs) return null;
+    try { adb(['reconnect', 'offline']); } catch (e) { /* not there */ }
+    await sleep(2000);
+  }
+}
+
 // -- the run ---------------------------------------------------------------
 async function main() {
   const raw = path.join(VID_DIR, 'raw');
   fs.mkdirSync(raw, { recursive: true });
 
-  const device = deviceList();
+  const device = await waitForPhone(30000);
   if (!device) throw new Error('no phone on adb (unplug it, or accept the USB prompt)');
   log('phone: ' + device);
   killStaleRecorder();
@@ -410,7 +428,19 @@ async function main() {
     await evaluate(api, 'DebugSim.reset(); DebugSim.start(); "sim on"');
     await sleep(3000);
     await shot(path.join(raw, 'rowing-a.png'));
-    await sleep(6000);
+    // The second picture waits for the koi: she surfaces after 40 s of
+    // rowing, out of sight, and swims into the picture a few seconds later
+    // (fishX() is where she is, counted from the boat; her station is 0.8).
+    // The hero of the site has to show her.
+    try {
+      await waitFor(api,
+        '!!(window.RowingAnimation && RowingAnimation._internals && RowingAnimation._internals.fishOn()' +
+        ' && RowingAnimation._internals.fishX() <= 0.85)',
+        120000, 'the koi');
+      log('the koi is on the water');
+    } catch (e) {
+      log('the koi never came: ' + e.message);
+    }
     await shot(path.join(raw, 'rowing-b.png'));
 
     // The simulator goes idle, the app's watchdog pauses the session and
@@ -418,10 +448,13 @@ async function main() {
     // purpose: the number of sessions is what the kit of the rower is
     // read from, so a saved session would change the livery of the
     // pictures - and the demo account must stay where it is.
+    // The rower stops: the simulator is stopped, and the app's watchdog
+    // pauses the session a few seconds later.
+    await evaluate(api, 'DebugSim.stop(); "stopped"');
     try {
       await waitFor(api,
         '!!(document.getElementById("pauseDialog") && document.getElementById("pauseDialog").classList.contains("visible"))',
-        120000, 'the pause dialog');
+        30000, 'the pause dialog');
       await evaluate(api, 'DebugSim.stop(); requestExitSession(); confirmExitSession(); "discarded"');
       await sleep(1500);
       log('the session is thrown away, the demo account keeps its sessions');
@@ -519,7 +552,7 @@ async function main() {
 
     // The clip: the 30 s of effort, in 16:9 for YouTube, the phone's
     // screen in the middle.
-    const lead = Math.max(0, (tSession - tRecord) / 1000 - ENCODER_LAG);
+    const lead = Math.max(0, (tSession - tRecord) / 1000 - ENCODER_LAG) + CLIP_START;
     const final = path.join(VID_DIR, 'xesync-rowing.mp4');
     ffmpeg(['-ss', lead.toFixed(2), '-i', recPath, '-t', String(CLIP_SECONDS),
             '-vf', 'scale=1920:-2,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,fps=30',

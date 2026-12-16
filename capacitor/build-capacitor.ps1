@@ -141,7 +141,7 @@ if ($Capture) {
     $cfg = Read-Utf8 $cfgPath
     $patches = @(
         # What turns the capture on.
-        @{ Name = 'captureSession'; Pattern = 'captureSession:\s*false';      Value = 'captureSession: true' },
+        @{ Name = 'captureSession'; Pattern = 'captureSession:\s*false';      Value = "captureSession: true,`n`n  // The capture build rows long enough for the koi to surface (run_score.js`n  // puts her at 40 s): the pictures and the clip have to catch her.`n  debugSessionSeconds: 120" },
         # The local stack, not production: the phone's WiFi is the point.
         @{ Name = 'apiBaseUrl';     Pattern = "apiBaseUrl:\s*(['""]).*?\1";   Value = "apiBaseUrl: '$ApiBaseUrl'" },
         # The home screen is a page the server hosts (production: xesync.

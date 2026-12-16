@@ -140,7 +140,7 @@
     // The ghost: your own best run, replayed on the same water.
     uniform float u_ghostX;      // its offset from the player, in scene units
     uniform float u_ghostPhase;  // its own stroke phase
-    uniform float u_ghostOn;     // 0 when there is no ghost to draw
+    uniform float u_ghostOn;     // the ghost's opacity: 0 when there is none to draw
     // The koi: the creature the chain calls. It swims in the water,
     // in the scene itself - so the boat and its oar are in front of
     // it, the way they are in front of anything under the boat.
@@ -1886,7 +1886,10 @@ const float TAU = 6.2831853;
       // Everything here is in the player's own units: the pose keyframes
       // live in a 0..1.55 space scaled by `scale`, so the ghost is the
       // same size as the boat it is racing.
-      if (u_ghostOn > 0.5) {
+      // u_ghostOn is the ghost's opacity, not a switch: it fades out at the
+      // edge of the picture instead of being cut off in one frame.
+      if (u_ghostOn > 0.002) {
+        vec3 colBeforeGhost = col;
         // The ghost rows the way the player rows: the same seven joints,
         // the same keyframes, the same oarlock and the same blade - at
         // the ghost's own phase, because the ghost rows at its own pace.
@@ -2229,7 +2232,7 @@ const float TAU = 6.2831853;
         gFigD = min(gFigD, gHull);
         float gEdge = smoothstep(0.0035 * u_scale, 0.0, abs(gFigD));
         float gHalo = exp(-max(gFigD, 0.0) / (0.012 * u_scale)) * step(0.0, gFigD);
-        col += gGlow * (gEdge * 0.55 + gHalo * 0.16) * u_ghostOn;
+        col += gGlow * (gEdge * 0.55 + gHalo * 0.16);
         // And it leaves itself behind: two afterimages of its outline,
         // trailing where it has just been, fainter the further back.
         float gOutside = smoothstep(0.0, 0.003 * u_scale, gFigD);
@@ -2240,6 +2243,11 @@ const float TAU = 6.2831853;
           col += gGlow * smoothstep(0.0030 * u_scale, 0.0, abs(gEchoD)) *
                  gOutside * (0.20 / gk) * step(gDeckLine, y);
         }
+
+        // The ghost's own light on the water, its trace and its glow: all
+        // of it fades with him, so the water does not lose him in one
+        // frame when the gap takes him past the edge of the picture.
+        col = mix(colBeforeGhost, col, u_ghostOn);
       }
 
       vec2 hp = P - boatCenter;

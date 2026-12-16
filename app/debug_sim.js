@@ -17,9 +17,16 @@ var DebugSim = (function () {
   'use strict';
 
   var DEBUG_MODE      = new URLSearchParams(window.location.search).get('debug') === 'true';
-  var SESSION_SECONDS = DEBUG_MODE ? 10 : 30;
+  // The length of the session the simulator rows. The capture build asks
+  // for a long one (config.js: debugSessionSeconds): the koi does not
+  // surface before 40 s (run_score.js), and a picture or a clip has to
+  // catch her. Every other build keeps the thirty seconds.
+  var CONFIG          = (typeof XESYNC_CONFIG !== 'undefined' && XESYNC_CONFIG) || {};
+  var SESSION_SECONDS = CONFIG.debugSessionSeconds || (DEBUG_MODE ? 10 : 30);
   var WARMUP_END      = DEBUG_MODE ?  2 :  5;
-  var EFFORT_END      = DEBUG_MODE ?  8 : 25;
+  // The effort holds until the cool-down, which is the last of it.
+  var COOLDOWN_S      = DEBUG_MODE ? 2 : 5;
+  var EFFORT_END      = Math.max(DEBUG_MODE ? 8 : 25, SESSION_SECONDS - COOLDOWN_S);
   var TICK_MS         = 500;
   var TAIL_IDLE_MS    = 8000;   // emit spm=0 for this long after session end
 

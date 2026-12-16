@@ -331,6 +331,12 @@ var RowingAnimation = (function() {
     // Half the length of the ghost's boat, in scene units. The ghost has
     // left the screen once its hull has passed the edge.
     var GHOST_BOAT_HALF = 0.35;
+    // How long the ghost takes to fade out at the edge of the picture, in
+    // scene units. It used to be cut off in one frame: the ghost and the
+    // trace he left on the water vanished together, and the water looked
+    // like it had forgotten him. Now he fades out, and the water keeps
+    // his trace until the last of it is gone.
+    var GHOST_FADE_M = 0.6;
     // The picture when it has no size yet: a phone held sideways.
     var GHOST_ASPECT = 2.2;
     // How fast the ghost may travel on the screen, in units a second. The
@@ -896,13 +902,19 @@ var RowingAnimation = (function() {
         else ghostShown += diffG > 0 ? stepG : -stepG;
       }
       ghostShownAt = now;
-      // It is drawn while it is in the picture. When the gap takes it past
-      // the edge, it has left the screen: there is nothing left to look
-      // at, and it comes back when the rower catches up.
-      var inFrame = Ghost.isVisible(ghostProfile, elapsed, gap, GHOST_MAX_GAP_M) &&
-                    Math.abs(ghostShown) <= sceneHalfWidth() + GHOST_BOAT_HALF;
-      if (inFrame) {
-        ghostOn = 1;
+      // It is drawn while it is in the picture - and it does not leave it
+      // in one frame: it fades out over the last of it, so the water keeps
+      // his trace and the rower sees him go, not disappear. The fade is
+      // over the last GHOST_FADE_M of the picture: past the edge there is
+      // nothing left to look at, and he comes back when the rower catches
+      // up.
+      var edge = sceneHalfWidth() + GHOST_BOAT_HALF;
+      var alpha = 0;
+      if (Ghost.isVisible(ghostProfile, elapsed, gap, GHOST_MAX_GAP_M)) {
+        alpha = clamp01((edge - Math.abs(ghostShown)) / GHOST_FADE_M);
+      }
+      if (alpha > 0) {
+        ghostOn = alpha;
         ghostPhase = Ghost.phaseAt(ghostProfile, elapsed);
       } else {
         ghostOn = 0;

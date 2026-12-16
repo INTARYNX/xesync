@@ -107,9 +107,25 @@ test('the same behind the player', () => {
   assert.equal(on, 0, 'a ghost 16 m behind has left the picture');
 });
 
-test('at the edge of the picture it is still there', () => {
+test('at the edge of the picture it is fading out, not there all at once', () => {
   const { on } = offsetFor(14);            // 1.4 units: its hull is still in
-  assert.equal(on, 1, 'a ghost 14 m ahead is still on the water');
+  assert.ok(on > 0, 'a ghost 14 m ahead is still on the water');
+  assert.ok(on < 1, 'but it is fading: ' + on);
+});
+
+test('it fades out picture after picture, and never in one go', () => {
+  const alphas = [];
+  for (const gap of [4, 6, 8, 10, 12, 14, 16]) alphas.push(offsetFor(gap).on);
+  assert.equal(alphas[0], 1, 'four metres ahead it is all there');
+  assert.equal(alphas[alphas.length - 1], 0, 'sixteen metres ahead it has gone');
+  // There is a picture where it is half there: it does not go from one to
+  // zero in a single frame - the water keeps its trace until the last of
+  // it is gone.
+  assert.ok(alphas.some((a) => a > 0.2 && a < 0.8),
+            'it fades: ' + alphas.join(', '));
+  for (let i = 1; i < alphas.length; i++) {
+    assert.ok(alphas[i] <= alphas[i - 1], 'it only ever gets fainter: ' + alphas.join(', '));
+  }
 });
 
 test('past the range the scene draws, there is no ghost', () => {
