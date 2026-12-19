@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-# XeSync — PostgreSQL + PostgREST installer
+# XEsync Rowing — PostgreSQL + PostgREST installer
 # Idempotent: safe to re-run. Creates/updates schema, functions, and reloads
 # PostgREST. Does not drop existing data.
 #
@@ -63,7 +63,7 @@ fi
 
 # ── Done ────────────────────────────────────────────────────────────────────
 echo
-ok "XeSync installed."
+ok "XEsync Rowing installed."
 echo
 echo "Create a user with:"
 echo "    sudo -u postgres psql -d $DB_NAME -c \"SELECT xesync.create_user('myuser', 'mypassword');\""

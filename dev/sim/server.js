@@ -128,7 +128,7 @@ function verificationEmail(name, token) {
   return [
     'Hi ' + name + ',',
     '',
-    'Welcome to XeSync. Confirm your email by visiting:',
+    'Welcome to XEsync Rowing. Confirm your email by visiting:',
     '',
     'https://xesync.intarynx.com/verify.html?token=' + token,
     '',
@@ -140,7 +140,7 @@ function verificationEmail(name, token) {
     '',
     "If you didn't create this account, ignore this email.",
     '',
-    '— XeSync'
+    '— XEsync Rowing'
   ].join('\n');
 }
 
@@ -148,7 +148,7 @@ function resetEmail(name, token) {
   return [
     'Hi ' + name + ',',
     '',
-    'A password reset was requested for your XEsync account. To set a new password, visit:',
+    'A password reset was requested for your XEsync Rowing account. To set a new password, visit:',
     '',
     'https://xesync.intarynx.com/reset_password.html?token=' + token,
     '',
@@ -156,7 +156,7 @@ function resetEmail(name, token) {
     '',
     "If you didn't request this, ignore this email — your password is unchanged.",
     '',
-    '— XeSync'
+    '— XEsync Rowing'
   ].join('\n');
 }
 
@@ -352,7 +352,7 @@ function makeServer(opts) {
         const user = makeUser(uname, { password: body.password, email: mail, verified: false, active: false });
         const token = newToken();
         verifications.set(token, { name: user.name, expires: clock.now() + VERIFY_HOURS * 3600000 });
-        emails.push({ to: mail, subject: 'Confirm your XEsync account', body: verificationEmail(uname, token) });
+        emails.push({ to: mail, subject: 'Confirm your XEsync Rowing account', body: verificationEmail(uname, token) });
         return [{ status: 'success', error: null }];
       }
       case 'login': {
@@ -408,7 +408,7 @@ function makeServer(opts) {
         for (const [t, v] of [...verifications]) if (v.name === user.name) verifications.delete(t);
         const token = newToken();
         verifications.set(token, { name: user.name, expires: clock.now() + VERIFY_HOURS * 3600000 });
-        emails.push({ to: mail, subject: 'Confirm your XEsync account', body: verificationEmail(user.name, token) });
+        emails.push({ to: mail, subject: 'Confirm your XEsync Rowing account', body: verificationEmail(user.name, token) });
         return [{ status: 'success', error: null }];
       }
       case 'save_workout': {
@@ -607,7 +607,7 @@ function makeServer(opts) {
         for (const [t, v] of [...resets]) if (v.name === user.name) resets.delete(t);
         const token = newToken();
         resets.set(token, { name: user.name, expires: clock.now() + RESET_HOURS * 3600000 });
-        emails.push({ to: mail, subject: 'Reset your XEsync password', body: resetEmail(user.name, token) });
+        emails.push({ to: mail, subject: 'Reset your XEsync Rowing password', body: resetEmail(user.name, token) });
         return [{ status: 'success', error: null }];
       }
       case 'reset_password_with_token': {

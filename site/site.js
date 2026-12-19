@@ -1,5 +1,5 @@
 /* =============================================================
- * XEsync — shared runtime
+ * XEsync Rowing — shared runtime
  *  - Boosted logo wave (bloom + chromatic sheen + scanlines)
  *  - Scroll-reveal via IntersectionObserver
  * ============================================================= */
@@ -247,7 +247,7 @@
     }
 
     if (document.fonts && document.fonts.load) {
-      document.fonts.load(LOGO_FONT_SPEC, 'XEsync')
+      document.fonts.load(LOGO_FONT_SPEC, 'XEsync Rowing')
         .then(function () { return document.fonts.ready; })
         .then(function () {
           if (!document.fonts.check(LOGO_FONT_SPEC)) setTimeout(start, 100);

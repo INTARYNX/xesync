@@ -1,5 +1,5 @@
 -- ============================================================================
--- XeSync PostgreSQL schema
+-- XEsync Rowing PostgreSQL schema
 --
 -- Idempotent: safe to re-run. Creates schema objects only if missing,
 -- replaces functions in place.
@@ -273,7 +273,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION xesync.email_from() RETURNS TEXT
 LANGUAGE sql IMMUTABLE AS $$
-    SELECT 'XeSync <noreply@intarynx.com>';
+    SELECT 'XEsync Rowing <noreply@intarynx.com>';
 $$;
 
 -- Upload limits. The client samples at most once a second and caps itself at
@@ -296,13 +296,13 @@ LANGUAGE sql
 AS $$
     SELECT
         'Hi ' || p_username || ',' || chr(10) || chr(10) ||
-        'Welcome to XeSync. Confirm your email by visiting:' || chr(10) || chr(10) ||
+        'Welcome to XEsync Rowing. Confirm your email by visiting:' || chr(10) || chr(10) ||
         xesync.verify_url_base() || '?token=' || p_token || chr(10) || chr(10) ||
         'This link expires in ' || xesync.verify_ttl_hours() || ' hours.' || chr(10) || chr(10) ||
         'No email? Look in your spam folder, or ask for a new link here:' || chr(10) || chr(10) ||
         xesync.resend_url_base() || chr(10) || chr(10) ||
         'If you didn''t create this account, ignore this email.' || chr(10) || chr(10) ||
-        '— XeSync';
+        '— XEsync Rowing';
 $$;
 
 
@@ -456,7 +456,7 @@ BEGIN
     INSERT INTO xesync.email_queue (to_addr, subject, body)
     VALUES (
         v_clean_email,
-        'Confirm your XEsync account',
+        'Confirm your XEsync Rowing account',
         xesync.build_verification_email(v_clean_username, v_token)
     );
 
@@ -563,7 +563,7 @@ BEGIN
     INSERT INTO xesync.email_queue (to_addr, subject, body)
     VALUES (
         v_email,
-        'Confirm your XEsync account',
+        'Confirm your XEsync Rowing account',
         xesync.build_verification_email(v_username, v_token)
     );
 
@@ -1296,11 +1296,11 @@ LANGUAGE sql
 AS $$
     SELECT
         'Hi ' || p_username || ',' || chr(10) || chr(10) ||
-        'A password reset was requested for your XEsync account. To set a new password, visit:' || chr(10) || chr(10) ||
+        'A password reset was requested for your XEsync Rowing account. To set a new password, visit:' || chr(10) || chr(10) ||
         xesync.reset_url_base() || '?token=' || p_token || chr(10) || chr(10) ||
         'This link expires in ' || xesync.reset_ttl_hours() || ' hour(s).' || chr(10) || chr(10) ||
         'If you didn''t request this, ignore this email — your password is unchanged.' || chr(10) || chr(10) ||
-        '— XeSync';
+        '— XEsync Rowing';
 $$;
 
 
@@ -1347,7 +1347,7 @@ BEGIN
     INSERT INTO xesync.email_queue (to_addr, subject, body)
     VALUES (
         v_email,
-        'Reset your XEsync password',
+        'Reset your XEsync Rowing password',
         xesync.build_reset_email(v_username, v_token)
     );
 

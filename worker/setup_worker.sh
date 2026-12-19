@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-# XeSync — mail worker setup
+# XEsync Rowing — mail worker setup
 # Usage:  sudo bash setup_worker.sh
 # ============================================================================
 set -euo pipefail
@@ -58,7 +58,7 @@ SMTP_HOST=smtp.zeptomail.eu
 SMTP_PORT=587
 SMTP_USER=emailapikey
 SMTP_PASS=change-me
-SMTP_FROM=XeSync <noreply@intarynx.com>
+SMTP_FROM=XEsync Rowing <noreply@intarynx.com>
 EOF
     chmod 600 /etc/xesync/mail.env
     ok "mail.env written — fill in SMTP_USER/SMTP_PASS with the real ZeptoMail SMTP Mail Agent token before relying on this."

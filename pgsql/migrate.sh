@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-# XeSync — migration script
+# XEsync Rowing — migration script
 # Idempotent: safe to re-run on an existing installation.
 # Applies schema changes without dropping data, then reloads PostgREST.
 #
@@ -145,4 +145,4 @@ fi
 
 # ── Done ────────────────────────────────────────────────────────────────────
 echo
-ok "XeSync migrated."
+ok "XEsync Rowing migrated."

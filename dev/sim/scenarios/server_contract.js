@@ -89,7 +89,7 @@ module.exports = {
         const mail = sim.server.emails();
         t.eq(mail.length, 1, 'one email is queued');
         t.eq(mail[0].to, 'alice@example.com', 'the address is trimmed and lowered');
-        t.eq(mail[0].subject, 'Confirm your XEsync account', 'the subject is the one the SQL writes');
+        t.eq(mail[0].subject, 'Confirm your XEsync Rowing account', 'the subject is the one the SQL writes');
         t.includes(mail[0].body, 'Hi alice,', 'the body greets the rower by name');
         t.includes(mail[0].body, 'https://xesync.intarynx.com/verify.html?token=', 'and carries the verification link');
         // The account is inactive until the link is followed.
@@ -645,7 +645,7 @@ module.exports = {
         const mail = sim.server.emails();
         t.eq(mail.length, 1, 'an email is queued');
         t.eq(mail[0].to, 'alice@example.com', 'for the address of the account');
-        t.eq(mail[0].subject, 'Reset your XEsync password', 'with the subject the SQL writes');
+        t.eq(mail[0].subject, 'Reset your XEsync Rowing password', 'with the subject the SQL writes');
         t.includes(mail[0].body, 'https://xesync.intarynx.com/reset_password.html?token=', 'the body carries the reset link');
       }
     },

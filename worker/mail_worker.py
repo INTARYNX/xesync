@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-XeSync email queue worker.
+XEsync Rowing email queue worker.
 
 Reads pending rows from xesync.email_queue and sends them via SMTP
 (STARTTLS + AUTH when SMTP_USER is set — e.g. ZeptoMail; plain unauthenticated
@@ -13,7 +13,7 @@ Configuration via /etc/xesync/mail.env:
   SMTP_PORT=587
   SMTP_USER=emailapikey
   SMTP_PASS=<Zepto send-mail token>
-  SMTP_FROM=XeSync <noreply@intarynx.com>
+  SMTP_FROM=XEsync Rowing <noreply@intarynx.com>
 
 The From address is read from the database (xesync.email_from()) so the
 mail, the SQL and the site cannot disagree about it; SMTP_FROM is only
@@ -49,7 +49,7 @@ SMTP_HOST  = os.environ.get('SMTP_HOST', 'localhost')
 SMTP_PORT  = int(os.environ.get('SMTP_PORT', '25'))
 SMTP_USER  = os.environ.get('SMTP_USER', '')
 SMTP_PASS  = os.environ.get('SMTP_PASS', '')
-SMTP_FROM  = os.environ.get('SMTP_FROM', 'XeSync <noreply@intarynx.com>')
+SMTP_FROM  = os.environ.get('SMTP_FROM', 'XEsync Rowing <noreply@intarynx.com>')
 BATCH_SIZE = int(os.environ.get('BATCH_SIZE', '20'))
 
 

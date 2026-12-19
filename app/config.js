@@ -1,4 +1,4 @@
-// XeSync configuration
+// XEsync Rowing configuration
 //
 // These are the live addresses: the app talks to the server that holds the
 // accounts and the sessions. A fork has to point them at its own backend -

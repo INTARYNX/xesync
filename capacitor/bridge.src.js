@@ -147,7 +147,7 @@ var Bridge = (function () {
   function bleReason(e) {
     var msg = String((e && e.message) || e || '');
     if (/permission|denied|not.*granted/i.test(msg)) {
-      return 'Bluetooth is not allowed - open the phone settings, allow "Nearby devices" for XEsync, then scan again';
+      return 'Bluetooth is not allowed - open the phone settings, allow "Nearby devices" for XEsync Rowing, then scan again';
     }
     if (/not.*enabled|disabled|turned off|\boff\b|adapter/i.test(msg)) {
       return 'Bluetooth is off - turn it on, then scan again';

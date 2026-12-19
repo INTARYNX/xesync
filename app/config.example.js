@@ -1,4 +1,4 @@
-// XeSync configuration - the template for your own server.
+// XEsync Rowing configuration - the template for your own server.
 //
 // The repo's config.js points at the live server (xesync.intarynx.com): a
 // fork has to point it at its own backend, or the accounts and the sessions
