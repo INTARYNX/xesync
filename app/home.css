@@ -333,6 +333,13 @@ body.rowing-dashboard {
 
 .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; width: 100%; }
 
+/* At the foot of a session, after the charts: out of the way of a thumb
+   that only came to look. */
+.workout-delete { display: none; margin: 2rem auto 1rem; max-width: 18rem; text-align: center; }
+.workout-delete .account-btn { width: 100%; margin-top: 10px; }
+.workout-delete p { color: #888; font-size: 0.85em; margin: 0; }
+#workout-delete-confirm { display: none; }
+
 @media (max-width: 700px) {
   #modal-body .modal-summary { grid-template-columns: repeat(2, 1fr); }
   .charts-grid { grid-template-columns: 1fr; }

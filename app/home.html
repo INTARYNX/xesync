@@ -82,6 +82,15 @@
         </button>
       </div>
       <div id="modal-body"></div>
+      <div id="workout-delete" class="workout-delete">
+        <button class="account-btn danger" id="workout-delete-btn">DELETE THIS SESSION</button>
+        <div id="workout-delete-confirm">
+          <p>Delete this session? You cannot get it back.</p>
+          <button class="account-btn danger" id="workout-delete-yes">YES, DELETE</button>
+          <button class="account-btn" id="workout-delete-no">CANCEL</button>
+        </div>
+        <div class="account-msg" id="workout-delete-msg"></div>
+      </div>
     </div>
   </div>
 
@@ -205,8 +214,83 @@
         document.getElementById('delete-confirm').classList.remove('visible');
       };
 
+      // The session the detail view is showing: the one the delete button
+      // deletes, and the only one a late answer may still draw.
+      var openId = null;
+
+      var delBox     = document.getElementById('workout-delete');
+      var delBtn     = document.getElementById('workout-delete-btn');
+      var delConfirm = document.getElementById('workout-delete-confirm');
+      var delYes     = document.getElementById('workout-delete-yes');
+      var delMsg     = document.getElementById('workout-delete-msg');
+
+      // false: the button alone. true: the second question.
+      function askDelete(asking) {
+        delBtn.style.display = asking ? 'none' : '';
+        delConfirm.style.display = asking ? 'block' : 'none';
+      }
+
+      function resetDelete() {
+        delBox.style.display = 'none';
+        delYes.disabled = false;
+        delMsg.className = 'account-msg';
+        delMsg.textContent = '';
+        askDelete(false);
+      }
+
+      delBtn.onclick = function () {
+        delMsg.textContent = '';
+        askDelete(true);
+      };
+
+      document.getElementById('workout-delete-no').onclick = function () { askDelete(false); };
+
+      delYes.onclick = function () {
+        var id = openId;
+        if (!id || !hToken) return;
+        delYes.disabled = true;
+        fetch(XESYNC_CONFIG.apiBaseUrl + '/rpc/delete_workout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: hToken, workout: id })
+        })
+        .then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        })
+        .then(function (arr) {
+          var row = Array.isArray(arr) ? arr[0] : arr;
+          if (row && row.status === 'success') {
+            // The list, the totals and the bests are all read again: any of
+            // them may have counted this session.
+            if (openId === id) window.closeModal();
+            summaryEl.innerHTML = '';
+            dashEl.innerHTML = '';
+            load();
+            return;
+          }
+          var why = (row && row.error) || 'Failed';
+          if (/invalid|expired/i.test(why)) {
+            notifyTokenExpired();
+            setStatus('Session expired. Please log in again.');
+            window.closeModal();
+            return;
+          }
+          if (openId !== id) return;
+          delYes.disabled = false;
+          acctMsg(delMsg, why, false);
+        })
+        .catch(function (e) {
+          if (openId !== id) return;
+          delYes.disabled = false;
+          acctMsg(delMsg, 'Error: ' + e.message, false);
+        });
+      };
+
       window.openWorkout = function (id) {
         if (!hToken) return;
+        openId = id;
+        resetDelete();
         var modal = document.getElementById('workout-modal');
         var body  = document.getElementById('modal-body');
         var title = document.getElementById('modal-title');
@@ -220,16 +304,19 @@
         })
         .then(function (r) { return r.json(); })
         .then(function (arr) {
+          if (openId !== id) return;
           var w = Array.isArray(arr) ? arr[0] : arr;
           if (!w) { title.textContent = 'Workout not found'; return; }
           title.textContent = fmtDate(w.workout_date);
           renderCharts(body, w);
+          delBox.style.display = 'block';
         })
-        .catch(function (e) { title.textContent = 'Error: ' + e.message; });
+        .catch(function (e) { if (openId === id) title.textContent = 'Error: ' + e.message; });
       };
 
       window.closeModal = function (e) {
         if (e && e.target !== e.currentTarget) return;
+        openId = null;
         document.getElementById('workout-modal').classList.remove('visible');
       };
 
@@ -612,6 +699,8 @@
         post('/rpc/list_workouts', { token: hToken })
         .then(function (rows) {
           if (!Array.isArray(rows) || rows.length === 0) {
+            summaryEl.innerHTML = '';
+            dashEl.innerHTML = '';
             // list_workouts answers an empty set for a dead token too, so an
             // empty history cannot tell a new account from an expired
             // session. Ask the server which one it is before saying anything.

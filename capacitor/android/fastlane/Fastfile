@@ -1,10 +1,10 @@
 default_platform(:android)
 
 platform :android do
-  desc "Upload the already-built release AAB to Play Store production"
+  desc "Upload the already-built release AAB to the internal test track (promote it to production from the Play Console)"
   lane :deploy do
     upload_to_play_store(
-      track: 'production',
+      track: 'internal',
       release_status: 'completed', # switch to 'draft' for manual review before rollout
       aab: 'app/build/outputs/bundle/release/app-release.aab',
     )

@@ -1,10 +1,12 @@
 # XEsync Rowing - Architecture
 
-Single-page app embedded in an App Inventor WebViewer. Drives a XEBEX
+Single-page app bundled inside an Android app (Capacitor). Drives a XEBEX
 rower over BLE (FTMS), tracks the workout, and saves it online or offline.
 
-At deploy time `deploy/deploy.ps1` inlines every `<script src>` and `<link>` into
-one self-contained `app.html`. In development the files stay separate.
+`capacitor/build-capacitor.ps1` copies `app/` into the APK/AAB, with
+`app.html` as `index.html` and `bridge.js` built from
+`capacitor/bridge.src.js`. The app does not load its code from the server: only
+the home page (`home.html`, in an iframe) and the API come from there.
 
 ## Module layout
 
@@ -19,7 +21,7 @@ Each file has one responsibility. Dependencies flow one way:
 | `state.js` | Application state (`ui`) and the screen/overlay id maps. Data only. | - |
 | `view.js` | All DOM reads/writes. `render()` syncs the whole UI to `ui`. No logic, no network. | `state` |
 | `api.js` | Network calls (login, register, save, ...). Returns Promises. | - |
-| `bridge.js` | App Inventor messaging: `send()` out, `receive()` dispatches in. | - |
+| `bridge.js` | The browser stand-in for the native layer (debug and tests). In the Android app it is replaced by `capacitor/bridge.src.js`. | - |
 | `debug.js` | Debug-build fakes (fake scan, fake connect). Removable without touching prod code. | `state`, `debug_sim` |
 | `ftms_integration.js` | FTMS packet parsing + workout session state machine. Delegates saving via callbacks. | `view` helpers |
 | `debug_sim.js` | Generates fake FTMS data for debug mode. | - |
@@ -28,6 +30,12 @@ Each file has one responsibility. Dependencies flow one way:
 | `rowing_display.js` | The rowing scene: stroke cycle, pose track, and the two renderers (`webgl`, `phases`). | - |
 | `run_score.js` | The game layer: the run's score, the chain and the lift, measured against the rower's own recent norm. Pure rules, no DOM. | - |
 | `run_view.js` | The game layer's DOM: the score chip, the chain ring, the lift bar. Decides nothing. | - |
+| `coaching.js`, `coaching_text.js`, `coaching_view.js` | The coaching: encouragements, milestones and mini-challenges (rules, texts, DOM). | - |
+| `splits.js` | The 500 m splits table of the end of a session. | - |
+| `game_modes.js`, `game_modes_view.js` | The three ways to row (ZEN, GUIDED, CARP QUEST) and their start menu. | - |
+| `daily_course.js` | The conditions of the day: the sky of the scene. | - |
+| `ghost.js` | Your best run, replayed beside you. | - |
+| `costume.js` | The boat's livery, the rower's kit, the theme of the hour. | - |
 
 ## The game layer
 
@@ -171,6 +179,10 @@ get_workout(token, id) ─▶ its samples [t, distance, spm, ...]
   setGhostProfile() ─▶ u_ghostX, u_ghostPhase, u_ghostOn
 ```
 
+It is drawn slightly see-through and fades out, never switched off: over the
+last stretch of the picture when it leaves the screen, and over its last two
+seconds when its run ends.
+
 The ghost is placed against the player at the *same elapsed time*, not the
 same distance: `Ghost.gapMetres()` gives the metres between the two, and
 the scene turns that into a horizontal offset. Its stroke phase is
@@ -195,7 +207,7 @@ All visual state lives in one object (`state.js`):
 
 ```
 ui = {
-  screen,     // login | register | home | scan | connecting | rowing
+  screen,     // login | register | home | scan | connecting | ready | rowing
   overlay,    // null | postWorkout | exitConfirm | registerSuccess | reconnect
   scanning,   // BLE scan in progress
   connected,  // BLE rower connected
@@ -226,14 +238,20 @@ Helpers in `view.js`:
 Because the whole UI is recomputed each call, two screens or a stale
 overlay can never be shown at once.
 
-## Communication with App Inventor
+## Communication with the native layer
 
-`bridge.js` is the only place that touches `AppInventor.setWebViewString`.
+The web app only knows `Bridge`. In the Android app, `capacitor/bridge.src.js`
+implements it with the Capacitor plugins (Bluetooth LE, Preferences, App,
+StatusBar, KeepAwake); in a browser, `app/bridge.js` stands in.
 
-- Outgoing: `Bridge.send(action, data)`.
-- Incoming: App Inventor calls `window.handleAppResponse(json)`, which
-  `bridge.js` parses and dispatches to the handler map registered by the
-  controller. A bare numeric CSV string is routed to the FTMS handler.
+- Outgoing, `Bridge.send(action, data)`: `loginResult`, `scan`, `stopScan`,
+  `connect`, `reconnect`, `disconnect`, `saveData`, `uploadAck`, `exit`.
+- Incoming, to the handler map the controller registers: `autoLogin`,
+  `scanResult`, `connectResult`, `disconnected`, `ftmsData`, `saveAck`,
+  `uploadWorkout`, `tagCleared`.
+
+The token and the workouts waiting to be sent are kept in the phone's
+`Preferences`.
 
 ## Workout save flow
 
@@ -253,18 +271,17 @@ immediately, before any async save work runs.
 
 ## Reconnect flow
 
-The web app drives reconnection; App Inventor only relays single attempts.
+The web app drives reconnection; the native layer only makes single attempts.
 
 On an unplanned BLE drop:
 
 ```
-App Inventor  -> {"action":"disconnected"}
+native layer  -> {"action":"disconnected"}
 controller    -> openOverlay('reconnect'), start retry loop
                  loop (up to RECONNECT_MAX = 3, RECONNECT_DELAY = 5s apart):
-                   Bridge.send('reconnect')   // ask App Inventor to try once
+                   Bridge.send('reconnect')   // one attempt, to the same rower
                    wait 5s
-                 success: App Inventor's Connected event sends
-                   {"action":"connectResult","success":true}
+                 success: {"action":"connectResult","success":true}
                    -> stopReconnect(), closeOverlay(), session resumes
                  exhausted: stopReconnect(), ui.connected = false, closeOverlay()
                    -> no more FTMS packets, so the inactivity watchdog has
@@ -275,11 +292,8 @@ controller    -> openOverlay('reconnect'), start retry loop
 The STOP button in the overlay calls `doGiveUp()` -> `stopReconnect()` and
 leaves the rower.
 
-App Inventor's only responsibilities: send `disconnected` on a drop, and
-call `ConnectWithAddress` on each `reconnect` message. It runs no timer of
-its own. Its existing `Connected` event already emits
-`connectResult success:true`, which the controller interprets as a
-reconnection when the reconnect overlay is up.
+The bridge runs no retry timer of its own. An attempt still in flight makes it
+ignore the next one, so two connections never overlap.
 
 ## Debug mode
 
@@ -376,11 +390,11 @@ A network error during auto-login falls through to the offline path
 | Token | Channel | Result reported |
 |-------|---------|-----------------|
 | present | `Api.saveWorkout` (online) | `online`, or `offline` if the request fails/times out |
-| none    | `Bridge.send('saveData')` (stored by App Inventor) | `offline` |
+| none    | `Bridge.send('saveData')` (kept on the phone) | `offline` |
 
 So "saved offline" can happen two ways: no token at all, or a token but
-the network call failed. Either way App Inventor keeps the workout and
-re-uploads it on the next successful login (`uploadWorkout` message).
+the network call failed. Either way the phone keeps the workout and
+sends it again after the next successful login (`uploadWorkout` message).
 
 ### Post-workout buttons
 
@@ -406,7 +420,7 @@ Both are driven purely by `ui.offline` inside `render()`.
 ## Screen flow
 
 ```
-login ──login──> home ──SCAN──> scan ──pick──> connecting ──ok──> rowing
+login ──login──> home ──SCAN──> scan ──pick──> connecting ──ok──> ready ──first stroke──> rowing
   ^                ^               |                                 |
   |                |               └──stop──> back to caller         |
   └──logoff────────┘                                                 |

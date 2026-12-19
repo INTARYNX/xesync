@@ -205,6 +205,7 @@ CREATE INDEX IF NOT EXISTS idx_pending_user ON xesync.pending_verifications (use
 --   - reset_password_with_token(token, pwd)    → public, consumes token
 --   - change_password(token, old_pwd, new_pwd) → logged-in
 --   - delete_account(token, password)          → logged-in
+--   - delete_workout(token, workout)           → logged-in
 -- ============================================================================
 
 -- Re-use pending_verifications table style but separate for clarity
@@ -570,7 +571,8 @@ BEGIN
     RETURN QUERY SELECT 'success'::TEXT, NULL::TEXT;
 EXCEPTION
     WHEN OTHERS THEN
-        RETURN QUERY SELECT 'error'::TEXT, ('Resend failed: ' || SQLERRM)::TEXT;
+        RAISE WARNING 'resend_verification failed: %', SQLERRM;
+        RETURN QUERY SELECT 'error'::TEXT, 'Resend failed'::TEXT;
 END;
 $$;
 
@@ -1354,7 +1356,8 @@ BEGIN
     RETURN QUERY SELECT 'success'::TEXT, NULL::TEXT;
 EXCEPTION
     WHEN OTHERS THEN
-        RETURN QUERY SELECT 'error'::TEXT, ('Reset request failed: ' || SQLERRM)::TEXT;
+        RAISE WARNING 'request_password_reset failed: %', SQLERRM;
+        RETURN QUERY SELECT 'error'::TEXT, 'Reset request failed'::TEXT;
 END;
 $$;
 
@@ -1501,6 +1504,50 @@ $$;
 
 
 -- ============================================================================
+-- DELETE ONE WORKOUT
+-- Only the caller's own. A session belonging to someone else answers exactly
+-- like one that does not exist. The strokes go by ON DELETE CASCADE; the raw
+-- payload in workout_data has no foreign key to workouts, so it is deleted here.
+-- ============================================================================
+
+CREATE OR REPLACE FUNCTION xesync.delete_workout(token TEXT, workout TEXT)
+RETURNS TABLE (status TEXT, error TEXT)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = xesync, public
+AS $$
+DECLARE
+    v_user_id BIGINT;
+BEGIN
+    IF token IS NULL OR workout IS NULL THEN
+        RETURN QUERY SELECT 'error'::TEXT, 'Missing fields'::TEXT;
+        RETURN;
+    END IF;
+
+    v_user_id := xesync.user_id_from_token(token);
+    IF v_user_id IS NULL THEN
+        RETURN QUERY SELECT 'error'::TEXT, 'Invalid or expired token'::TEXT;
+        RETURN;
+    END IF;
+
+    DELETE FROM xesync.workouts w
+     WHERE w.workout_id = delete_workout.workout
+       AND w.user_id    = v_user_id;
+    IF NOT FOUND THEN
+        RETURN QUERY SELECT 'error'::TEXT, 'Workout not found'::TEXT;
+        RETURN;
+    END IF;
+
+    DELETE FROM xesync.workout_data d
+     WHERE d.user_id    = v_user_id
+       AND d.workout_id = delete_workout.workout;
+
+    RETURN QUERY SELECT 'success'::TEXT, NULL::TEXT;
+END;
+$$;
+
+
+-- ============================================================================
 -- DATA EXPORT (GDPR art. 20 — right to data portability)
 -- Returns the full account data + all workouts as a single JSON blob.
 -- ============================================================================
@@ -1563,6 +1610,117 @@ END;
 $$;
 
 -- ============================================================================
+-- SITE FUNCTIONS
+-- Created by hand on the production server, kept here so that re-applying this
+-- file does not take them away from web_anon.
+--   - submit_contact   the contact form of www.intarynx.com (same database)
+--   - get_usage_stats  analytics.html, for the admin account only
+-- A fork has to change the address and the admin name below.
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS xesync.contact_messages (
+    id          BIGSERIAL PRIMARY KEY,
+    name        TEXT,
+    email       TEXT        NOT NULL,
+    subject     TEXT,
+    message     TEXT        NOT NULL,
+    activity    TEXT,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE OR REPLACE FUNCTION xesync.submit_contact(
+    name TEXT, email TEXT, subject TEXT, message TEXT, activity TEXT DEFAULT NULL)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = xesync, public
+AS $$
+DECLARE
+    v_subject TEXT := coalesce(nullif(trim(subject), ''), 'Contact via portfolio');
+BEGIN
+    IF email IS NULL OR email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' THEN
+        RETURN jsonb_build_object('success', false, 'error', 'Invalid email');
+    END IF;
+    IF message IS NULL OR length(trim(message)) = 0 THEN
+        RETURN jsonb_build_object('success', false, 'error', 'Message required');
+    END IF;
+
+    INSERT INTO xesync.contact_messages (name, email, subject, message, activity)
+    VALUES (name, email, v_subject, message, activity);
+
+    INSERT INTO xesync.email_queue (to_addr, subject, body)
+    VALUES (
+        'intarynx@gmail.com',
+        '[Portfolio contact] ' || v_subject,
+        format('From: %s <%s>%s%s%s', coalesce(name, '(no name)'), email, chr(10), chr(10), message)
+    );
+
+    RETURN jsonb_build_object('success', true);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION xesync.get_usage_stats(token TEXT)
+RETURNS TABLE (status TEXT, error TEXT, data JSONB)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = xesync, public
+AS $$
+DECLARE
+    v_user_id BIGINT;
+    v_data JSONB;
+BEGIN
+    IF token IS NULL THEN
+        RETURN QUERY SELECT 'error'::TEXT, 'Missing token'::TEXT, NULL::JSONB;
+        RETURN;
+    END IF;
+
+    v_user_id := xesync.user_id_from_token(token);
+    IF v_user_id IS NULL THEN
+        RETURN QUERY SELECT 'error'::TEXT, 'Invalid or expired token'::TEXT, NULL::JSONB;
+        RETURN;
+    END IF;
+
+    IF v_user_id NOT IN (SELECT u.user_id FROM xesync.users u WHERE u.user_name = 'intarynx') THEN
+        RETURN QUERY SELECT 'error'::TEXT, 'Not authorized'::TEXT, NULL::JSONB;
+        RETURN;
+    END IF;
+
+    SELECT jsonb_build_object(
+        'totalUsers',        (SELECT count(*) FROM xesync.users),
+        'verifiedUsers',     (SELECT count(*) FROM xesync.users WHERE email_verified),
+        'connectedUsers7d',  (SELECT count(*) FROM xesync.users WHERE last_connection > now() - interval '7 days'),
+        'connectedUsers30d', (SELECT count(*) FROM xesync.users WHERE last_connection > now() - interval '30 days'),
+        'rowedUsers7d',      (SELECT count(DISTINCT w.user_id) FROM xesync.workouts w WHERE w.workout_date > now() - interval '7 days'),
+        'rowedUsers30d',     (SELECT count(DISTINCT w.user_id) FROM xesync.workouts w WHERE w.workout_date > now() - interval '30 days'),
+        'totalWorkouts',     (SELECT count(*) FROM xesync.workouts),
+        'totalDistanceM',    (SELECT coalesce(sum(distance_m), 0) FROM xesync.workouts),
+        'totalDurationSec',  (SELECT coalesce(sum(duration_sec), 0) FROM xesync.workouts),
+        'workoutsByDay', (
+            SELECT coalesce(jsonb_agg(jsonb_build_object('day', d, 'count', c) ORDER BY d), '[]'::jsonb)
+            FROM (
+                SELECT date_trunc('day', workout_date)::date AS d, count(*) AS c
+                FROM xesync.workouts
+                WHERE workout_date > now() - interval '30 days'
+                GROUP BY 1
+            ) s
+        ),
+        'signupsByDay', (
+            SELECT coalesce(jsonb_agg(jsonb_build_object('day', d, 'count', c) ORDER BY d), '[]'::jsonb)
+            FROM (
+                SELECT date_trunc('day', created_at)::date AS d, count(*) AS c
+                FROM xesync.users
+                WHERE created_at > now() - interval '30 days'
+                GROUP BY 1
+            ) s
+        )
+    ) INTO v_data;
+
+    RETURN QUERY SELECT 'success'::TEXT, NULL::TEXT, v_data;
+END;
+$$;
+
+
+-- ============================================================================
 -- PERMISSIONS
 --
 -- Default-deny. PostgreSQL grants EXECUTE on every new function to PUBLIC
@@ -1613,11 +1771,16 @@ GRANT EXECUTE ON FUNCTION xesync.list_workout_kois(TEXT)                 TO web_
 GRANT EXECUTE ON FUNCTION xesync.get_workout(TEXT, TEXT)                TO web_anon;
 GRANT EXECUTE ON FUNCTION xesync.change_password(TEXT, TEXT, TEXT)      TO web_anon;
 GRANT EXECUTE ON FUNCTION xesync.delete_account(TEXT, TEXT)             TO web_anon;
+GRANT EXECUTE ON FUNCTION xesync.delete_workout(TEXT, TEXT)             TO web_anon;
 GRANT EXECUTE ON FUNCTION xesync.export_account(TEXT)                   TO web_anon;
 GRANT EXECUTE ON FUNCTION xesync.log_rawdata(TEXT, TEXT, TEXT)          TO web_anon;
 GRANT EXECUTE ON FUNCTION xesync.log_capture(TEXT, TEXT, INTEGER, JSONB) TO web_anon;
 GRANT EXECUTE ON FUNCTION xesync.list_captures(TEXT)                    TO web_anon;
 GRANT EXECUTE ON FUNCTION xesync.get_capture(TEXT, TEXT)                TO web_anon;
+GRANT EXECUTE ON FUNCTION xesync.get_usage_stats(TEXT)                  TO web_anon;
+
+-- The contact form of www.intarynx.com: unauthenticated by nature.
+GRANT EXECUTE ON FUNCTION xesync.submit_contact(TEXT, TEXT, TEXT, TEXT, TEXT) TO web_anon;
 
 -- Legacy no-op, kept reachable only so pre-token app builds (Play Store
 -- versionCode <= 14) get their existing 'ok' response instead of a

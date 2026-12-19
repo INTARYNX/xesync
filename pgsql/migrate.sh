@@ -75,8 +75,10 @@ log "Verifying web_anon's function grants…"
 EXPECTED_WEB_ANON_FUNCS=$(cat <<'EOF'
 change_password(text,text,text)
 delete_account(text,text)
+delete_workout(text,text)
 export_account(text)
 get_capture(text,text)
+get_usage_stats(text)
 get_workout(text,text)
 list_captures(text)
 list_workout_daily_pars(text)
@@ -92,6 +94,7 @@ request_password_reset(text)
 resend_verification(text)
 reset_password_with_token(text,text)
 save_workout(text,text,jsonb)
+submit_contact(text,text,text,text,text)
 validate_token(text)
 verify_email(text)
 EOF

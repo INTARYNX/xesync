@@ -672,6 +672,18 @@ function makeServer(opts) {
         users.delete(user.name.toLowerCase());
         return [{ status: 'success', error: null }];
       }
+      case 'delete_workout': {
+        if (body.token === null || body.token === undefined ||
+            body.workout === null || body.workout === undefined) {
+          return [{ status: 'error', error: 'Missing fields' }];
+        }
+        const user = userOfToken(body.token);
+        if (!user) return [{ status: 'error', error: 'Invalid or expired token' }];
+        const w = workouts.get(String(body.workout));
+        if (!w || w.username !== user.name) return [{ status: 'error', error: 'Workout not found' }];
+        workouts.delete(String(body.workout));
+        return [{ status: 'success', error: null }];
+      }
       case 'export_account': {
         const user = userOfToken(body.token);
         if (!user) return [{ status: 'error', data: null, error: 'Invalid or expired token' }];

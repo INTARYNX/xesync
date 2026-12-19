@@ -33,6 +33,7 @@ const RPC = {
   reset_password_with_token: '/rpc/reset_password_with_token',
   change_password: '/rpc/change_password',
   delete_account: '/rpc/delete_account',
+  delete_workout: '/rpc/delete_workout',
   export_account: '/rpc/export_account'
 };
 
@@ -738,6 +739,31 @@ module.exports = {
       }
     },
     {
+      name: 'server/delete-workout-removes-that-session-and-only-the-callers-own',
+      covers: ['pgsql/xesync_schema.sql:delete_workout'],
+      async run(t) {
+        const sim = await t.boot();
+        const token = account(sim);
+        const other = account(sim, 'mallory', PASSWORD, { email: 'mallory@example.com' });
+        await rpc(sim, RPC.save_workout, { token, workout: 'workout_1', data: payload() });
+        await rpc(sim, RPC.save_workout, { token, workout: 'workout_2', data: payload() });
+        const missing = await rpc(sim, RPC.delete_workout, { token, workout: null });
+        t.eq(missing[0].error, 'Missing fields', 'a request that names no session is refused');
+        const dead = await rpc(sim, RPC.delete_workout, { token: 'nope', workout: 'workout_1' });
+        t.eq(dead[0].error, 'Invalid or expired token', 'a dead token is refused');
+        const theirs = await rpc(sim, RPC.delete_workout, { token: other, workout: 'workout_1' });
+        t.eq(theirs[0].error, 'Workout not found', 'another account cannot delete it');
+        t.eq(sim.server.workoutsOf(USER).length, 2, 'and both sessions are still there');
+        const rows = await rpc(sim, RPC.delete_workout, { token, workout: 'workout_1' });
+        t.eq(rows[0].status, 'success', 'the owner deletes it');
+        t.eq(rows[0].error, null, 'with no error');
+        const list = await rpc(sim, RPC.list_workouts, { token });
+        t.eq(list.map((w) => w.workout_id).join(','), 'workout_2', 'only that one is gone');
+        const again = await rpc(sim, RPC.delete_workout, { token, workout: 'workout_1' });
+        t.eq(again[0].error, 'Workout not found', 'deleting it twice says so');
+      }
+    },
+    {
       name: 'server/export-account-gives-the-account-and-its-workouts',
       covers: ['pgsql/xesync_schema.sql:export_account'],
       async run(t) {
@@ -787,9 +813,10 @@ module.exports = {
           [RPC.reset_password_with_token, { token: 'nope', new_password: 'newpassword' }],
           [RPC.change_password, { token, old_password: 'wrong-one', new_password: 'newpassword' }],
           [RPC.delete_account, { token: 'nope', password: PASSWORD }],
+          [RPC.delete_workout, { token, workout: 'nope' }],
           [RPC.export_account, { token }]
         ];
-        t.eq(routes.length, 20, 'the twenty routes web_anon can reach');
+        t.eq(routes.length, 21, 'the twenty-one routes web_anon can reach');
         for (const [path, body] of routes) {
           const res = await call(sim, path, body);
           t.eq(res.status, 200, path + ': HTTP 200, even for a refusal');

@@ -269,6 +269,19 @@ Returns an empty array if the token is invalid (no error).
 
 ---
 
+### `POST /rpc/delete_workout`
+
+Deletes one of the caller's own workouts, for good: the session, its strokes and
+its raw payload.
+
+```json
+{ "token": "…", "workout": "workout_1700000000000" }
+```
+
+Returns `[{ "status": "success", "error": null }]`, or `status: "error"` with
+`Missing fields`, `Invalid or expired token` or `Workout not found` (also the
+answer for a workout that belongs to someone else).
+
 ### `POST /rpc/log_rawdata`
 
 Debug endpoint for raw FTMS frames. Stores them verbatim with a timestamp,
@@ -371,6 +384,38 @@ Request `{ "token": "..." }`.
 The chunks of one capture, in order - `[{ "part": 0, "payload": <the chunk> }, ...]`.
 Empty for an invalid token or an unknown id. A missing `part` is a chunk that
 never arrived. `dev/fetch_capture.js` puts them back together.
+
+---
+
+### `POST /rpc/submit_contact`
+
+The contact form of www.intarynx.com (same database). Unauthenticated.
+
+```json
+{ "name": "…", "email": "…", "subject": "…", "message": "…", "activity": null }
+```
+
+Returns `{ "success": true }`, or `{ "success": false, "error": "…" }`.
+
+### `POST /rpc/get_usage_stats`
+
+The figures of `analytics.html`, for the admin account only.
+
+```json
+{ "token": "…" }
+```
+
+Returns `status`, `error` and `data` (counts of users and workouts).
+
+---
+
+## Production web server
+
+- `register`, `login`, `resend_verification`, `request_password_reset` and
+  `submit_contact` are limited per visitor address: 10 a minute, with a burst of
+  10. Over the limit the answer is HTTP `429`.
+- `log_capture`, `list_captures` and `get_capture` answer `404`: captures are
+  for the local dev stack.
 
 ---
 

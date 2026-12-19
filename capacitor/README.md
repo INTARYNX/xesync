@@ -1,40 +1,18 @@
-# XEsync Rowing — Capacitor port (replaces the AI2 shell)
+# XEsync Rowing — the Android app (Capacitor)
 
-Ports the native layer only. `state.js`, `view.js`, `api.js`,
-`controller.js`, `ftms_integration.js`, `debug*.js`, `app.css`,
-`rowing_display.*` are untouched — see [`ARCHITECTURE.md`](../ARCHITECTURE.md).
-Only `bridge.js` changes: [`bridge.src.js`](bridge.src.js) replaces the
-AI2-blocks side (WebViewString round-trip, BLE scan/connect, TinyDB,
-keep-screen-on, status bar, exit) with direct Capacitor plugin calls,
-behind the exact same `Bridge.send` / `Bridge.setHandlers` API.
+The web app in `app/` runs as it is inside the APK — see
+[`ARCHITECTURE.md`](../ARCHITECTURE.md). The only native part is
+[`bridge.src.js`](bridge.src.js): Bluetooth scan and connection, local storage,
+keep-screen-on, status bar and exit, through Capacitor plugins, behind the
+`Bridge.send` / `Bridge.setHandlers` API.
 
-**Status: BLE scan/connect/data/reconnect confirmed working on a real
-XEBEX rower + real Android phone (2026-08-08).** Every fix below was found
-by actually running the app on hardware, not by reading code — several
-would never have shown up otherwise. See `bridge.src.js`'s inline "FIXED"
-comments for full detail on each; short version:
+Live on Google Play. What the real rower and a real phone taught, and what must
+not be undone:
 
-- **Package name matches the live AI2 app on purpose**: `appId` is
-  `appinventor.ai_intarynx.XEsync` (from
-  `ai2/youngandroidproject/project.properties`), not a made-up id. This
-  is required for Play Store to treat future releases as *updates* to the
-  existing app rather than a brand new listing — see "Publishing" below.
-  `versionCode` in `android/app/build.gradle` must stay ahead of AI2's
-  last shipped one (11).
-- **`loginResult` no longer clears a valid token on a network blip.** AI2
-  only checked `success` and cleared the token on any non-success reply,
-  including a pure connectivity failure (`offline:true`). Fixed to only
-  clear on a real rejection.
-- **`saveData` no longer collides all offline workouts under one key.**
-  AI2's block had a `join` with a dangling empty socket, so the TinyDB tag
-  was always the literal string `"workout_"` — every offline save
-  overwrote the last one. Fixed to use the real unique tag the web app
-  already generates.
 - **BLE scan uses no service-UUID filter.** The XEBEX rower doesn't
   advertise the FTMS service UUID in its ADV packet, only after GATT
-  connect — matches name (`XEBEX`) like the real AI2 blocks did, not a
-  service filter (confirmed: filtered scan found nothing even standing
-  next to the rower).
+  connect — the scan matches the name (`XEBEX`), not a service filter
+  (confirmed: a filtered scan found nothing even standing next to the rower).
 - **`BLUETOOTH_SCAN` needs `android:usesPermissionFlags="neverForLocation"`
   in the manifest**, not just the JS-side `androidNeverForLocation: true`
   flag — without it, Android's scan dispatcher silently drops every scan
@@ -55,22 +33,16 @@ comments for full detail on each; short version:
   `tests/controller-persistence.test.js`). Found 2026-11-27 reading the code
   after a session where the scan did nothing; whether that is what happened on
   the phone that morning is not established - the log does not go back that far.
-- **No FTMS byte trim.** AI2's blocks dropped the first+last byte of the
-  raw notification (`segment(start=2, length=len-2)`), compensating for
-  extra framing bytes that extension's own BLE API added. Capacitor's
-  `DataView` here is already the clean 20-byte GATT value — trimming it
-  further left 18 bytes, one under `ftms_integration.js`'s 20-byte
-  minimum, so every packet was silently rejected (rowing screen stuck on
-  "READY TO ROW" despite data visibly arriving).
+- **No FTMS byte trim.** The `DataView` of a notification is already the clean
+  20-byte GATT value, and `ftms_integration.js` needs all 20: with two bytes
+  less every packet is silently rejected (rowing screen stuck on "READY TO ROW"
+  while data visibly arrives).
 - **Reconnect no longer stacks concurrent `connect()` calls.**
   `controller.js`'s retry loop fires every 5s regardless of whether the
   previous attempt settled; the plugin's default connect timeout is 10s.
   A `connecting` guard flag now ignores overlapping attempts. The connect
-  timeout itself is 8000ms — *not* AI2's own `ConnectionTimeout` value
-  (1000ms): tried that first on the theory it was proven-in-production,
-  but Capacitor's JS↔native bridge adds latency AI2's direct extension
-  didn't have, and 1000ms failed every attempt on-device. 8000ms is
-  comfortably above the ~3s a real successful connect took.
+  timeout itself is 8000ms: comfortably above the ~3s a real successful
+  connect takes (1000ms failed every attempt on-device).
 - **First notification after (re)connecting is discarded.** The rower
   pushes its last-held reading (frozen, possibly a nonzero stroke rate)
   immediately on subscribe — a known BLE peripheral pattern, not live
@@ -80,19 +52,16 @@ comments for full detail on each; short version:
 ## Package name & Play Store continuity
 
 `capacitor.config.json`'s `appId` and `android/app/build.gradle`'s
-`applicationId`/`namespace` are **`appinventor.ai_intarynx.XEsync`** —
-copied exactly from the live AI2 app
-(`ai2/youngandroidproject/project.properties`, `main=appinventor.ai_intarynx.XEsync.Screen1`).
-Do not change this casually: a different package name means Play Store
-treats this as an unrelated new app, losing every existing install/review.
+`applicationId`/`namespace` are **`appinventor.ai_intarynx.XEsync`**. The name
+is historical: it is the identity of the app on Google Play. **Never change it**:
+another package name is another app, and every install and review is lost.
 
-Consequence you'll hit testing on a phone that already has the real AI2
-app installed: `adb install` fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`
-(different signing cert) or `INSTALL_FAILED_VERSION_DOWNGRADE` (our
-`versionCode` was below AI2's). `adb uninstall appinventor.ai_intarynx.XEsync`
-first if you need to sideload a test build over it — this deletes the
-existing app locally (not the account/server data, just anything cached
-only in TinyDB/Preferences, e.g. an un-uploaded offline workout).
+`versionCode` in `android/app/build.gradle` must go up at every release.
+
+Installing a test build over the Play Store one fails
+(`INSTALL_FAILED_UPDATE_INCOMPATIBLE`: different signing key). Run
+`adb uninstall appinventor.ai_intarynx.XEsync` first — this deletes what is
+only on the phone (an unsent offline workout, for instance), not the account.
 
 ## One-time setup
 
@@ -111,10 +80,10 @@ android` silently drops them:
 
 | File | Change | Why |
 |---|---|---|
-| `android/app/src/main/AndroidManifest.xml` | `android:screenOrientation="landscape"` on `MainActivity` | AI2's `Screen1.scm` locked `"ScreenOrientation":"landscape"`; Capacitor has no config-file equivalent |
+| `android/app/src/main/AndroidManifest.xml` | `android:screenOrientation="landscape"` on `MainActivity` | the app is used on the rower's console, in landscape; Capacitor has no config-file equivalent |
 | `android/app/src/main/AndroidManifest.xml` | `<uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" tools:node="replace" />` | see "no service-UUID filter" note above — required for scan results to reach JS at all |
-| `android/app/src/main/java/appinventor/ai_intarynx/XEsync/MainActivity.java` | immersive mode (hides status bar + nav bar, `WindowInsetsControllerCompat`) | replaces AI2's Barstool extension; this is a rowing console screen, no system chrome should be visible/tappable mid-workout |
-| `android/app/build.gradle` | `versionCode 12`, `versionName "2.02"`, signing config block | must stay ahead of AI2's last shipped `versionCode` (11); signing config loads `key.properties` (see Publishing below) |
+| `android/app/src/main/java/appinventor/ai_intarynx/XEsync/MainActivity.java` | immersive mode (hides status bar + nav bar, `WindowInsetsControllerCompat`) | this is a rowing console screen, no system chrome should be visible/tappable mid-workout |
+| `android/app/build.gradle` | `versionCode`, `versionName`, signing config block | signing config loads `key.properties` (see Publishing below) |
 | `android/app/src/debug/AndroidManifest.xml` (new file) | `android:usesCleartextTraffic="true"` | a debug-only source set: lets a capture build (below) upload to `http://<pc>:3001`. Release builds never get it |
 
 If `android/` ever gets deleted and regenerated, redo all of them before
@@ -128,10 +97,9 @@ building again.
 .\build-capacitor.ps1 -Release          # signed release AAB for Play Store, needs keys/upload.keystore
 ```
 
-This assembles `www/` from the repo root (same `ROWING_DISPLAY` marker
-substitution `../deploy/deploy.ps1` does, minus the full inlining AI2 needed —
-Capacitor is fine with a normal multi-file `www/`; `app.html` is written
-out as `www/index.html`, Capacitor's required entry point name), then
+This assembles `www/` from `app/` (the `ROWING_DISPLAY` marker of `app.html`
+is replaced by the body of `rowing_display.html`, and the result is written as
+`www/index.html`, Capacitor's required entry point name), then
 runs `cap sync android && gradlew ...` inside the container from
 [`Containerfile`](Containerfile) so the host's JDK 11 is never touched
 (`@capacitor/android` requires JDK 21, confirmed via a real
@@ -151,7 +119,7 @@ error.
 | What | Why | What to do |
 |---|---|---|
 | `capacitor/android/gradlew` with CRLF | `core.autocrlf=true` (the Windows default) rewrites it on checkout; the container runs `bash ./gradlew` and stops with `/bin/sh^M: bad interpreter` | `.gitattributes` now pins that file to LF; a tree checked out before that needs it converted once (below) |
-| `SpaceGrotesk-Regular.ttf` missing | the font is not tracked - it is a downloaded file - and the build copies it into `www/` | copy it next to `app.html` from a checkout that has it |
+| `SpaceGrotesk-Regular.ttf` missing | the font is not tracked - it is a downloaded file - and the build copies it into `www/` | copy it into `app/` from a checkout that has it |
 
 Converting `gradlew` once, in a tree that predates the `.gitattributes`:
 
@@ -353,28 +321,21 @@ reachable by typing a URL on a packaged native app anyway).
 
 ## Publishing (Play Store, via API — no Play Console UI after first setup)
 
-See [`../migration-ai2-capacitor.md`](../migration-ai2-capacitor.md) for
-the full walkthrough this was based on.
-
-**Status: live in Production on the Play Store**, under the same
-listing/package as the original AI2 app (`appinventor.ai_intarynx.XEsync`)
-so existing installs/reviews carried over. Full setup is done:
-- Upload key reset (needed since nobody had AI2's original upload key) was
-  submitted and approved by Google.
+**Status: live in Production on the Play Store.** Full setup is done:
+- Upload key reset was submitted and approved by Google.
 - Google Cloud **service account** created and linked + authorized in Play
   Console (Settings → API access, "Release manager" role) — `fastlane`
   publishes without ever opening the console again.
 - `keys/upload.keystore` generated (`keys/upload_certificate.pem` is its
   exported public certificate). `android/app/build.gradle` wired to sign
   release builds with it.
-- App icon + splash generated from `site/logo.png` (AI2's original icon,
-  1254×1254) via `npx capacitor-assets generate --android`. Source lives
+- App icon + splash generated from `site/logo.png` (1254×1254) via `npx capacitor-assets generate --android`. Source lives
   in `resources/icon.png`; rerun that command if the icon ever changes.
 - fastlane installed **inside the podman image**, not on Windows -
   RubyInstaller+MSYS2 is its own mess to maintain, and fastlane only runs
   at publish time, not on every build. `android/fastlane/Appfile` and
   `Fastfile` are in place; `Appfile`'s `json_key_file` points at
-  `/work/capacitor/keys/play-store-sa.json` (container path, gitignored).
+  `/work/capacitor/keys/` (container path, the key file is gitignored).
 
 **Releasing an update:** bump `versionCode`/`versionName` in
 `android/app/build.gradle` and `appVersion` in `../app/config.js` (see the
@@ -383,10 +344,9 @@ comment there - no build step syncs them automatically), then:
 .\build-capacitor.ps1 -Release
 podman run --rm -v "${PWD}\..:/work:Z" -w /work/capacitor/android xesync-android-build "fastlane deploy"
 ```
-`android/fastlane/Fastfile`'s `deploy` lane targets `production` with
-`release_status: 'completed'` - it rolls out immediately, not a draft
-awaiting manual review. Switch that to `'draft'` first if a release ever
-needs a manual check in Play Console before going live.
+`android/fastlane/Fastfile`'s `deploy` lane sends the build to the **internal
+test track**. Try it on a phone, then promote it to production in the Play
+Console.
 
 ### ⚠️ What's actually irreplaceable here
 

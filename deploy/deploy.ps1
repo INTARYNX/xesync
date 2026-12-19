@@ -6,12 +6,18 @@
 # AI2's WebViewer target; AI2 is retired (see ARCHITECTURE.md/README.md),
 # so deploying a rowing-scene build here was dead weight.
 
+param(
+    [switch]$Publish   # also push the committed work to GitHub
+)
+
 # ── Load local config ─────────────────────────────────────────────────────────
-$base       = $PSScriptRoot
-$configFile = Join-Path $base 'deploy.config.ps1'
+$base       = Split-Path -Parent $PSScriptRoot
+# Next to this script (see deploy.config.ps1.example), or at the project root.
+$configFile = Join-Path $PSScriptRoot 'deploy.config.ps1'
+if (-not (Test-Path $configFile)) { $configFile = Join-Path $base 'deploy.config.ps1' }
 if (-not (Test-Path $configFile)) {
     Write-Error @"
-Missing deploy.config.ps1. Create one in the project root with:
+Missing deploy.config.ps1. Create one in deploy/ with:
 
     `$SSH_USER   = 'your-user'
     `$SSH_HOST   = 'your.host'
@@ -41,19 +47,21 @@ Remove-Item -Recurse -Force $dist -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $dist | Out-Null
 
 # Site pages and assets (including subdirectories like favicon/)
-Get-ChildItem (Join-Path $base 'site') | Copy-Item -Destination $dist -Recurse -Force
+Get-ChildItem (Join-Path $base 'site') -ErrorAction Stop | Copy-Item -Destination $dist -Recurse -Force -ErrorAction Stop
 
 # The app's own pages and assets (app/): home.html is loaded in an iframe by
 # the app (both the Capacitor-bundled copy and, historically, AI2's) for the
 # workout-history view; analytics.html is its own standalone page; the rest
 # are what those two need (config.js for apexHomeUrl-adjacent endpoints,
-# home.css, the font it declares via @font-face). test_app.html is a leftover
-# AI2 bridge-test page, harmless to keep around. The deployment is flat:
-# every page and its config.js sit in one directory.
-foreach ($asset in @('SpaceGrotesk-Regular.ttf', 'test_app.html', 'home.html', 'home.css', 'analytics.html', 'config.js')) {
-    $src = Join-Path (Join-Path $base 'app') $asset
-    if (Test-Path $src) { Copy-Item $src $dist }
+# home.css, the font it declares via @font-face). test_app.html stays out: it
+# is a developer page. The deployment is flat: every page and its config.js
+# sit in one directory.
+foreach ($asset in @('home.html', 'home.css', 'analytics.html', 'config.js')) {
+    Copy-Item (Join-Path (Join-Path $base 'app') $asset) $dist -ErrorAction Stop
 }
+# The font is not tracked (see README): copied when it is there.
+$font = Join-Path $base 'app\SpaceGrotesk-Regular.ttf'
+if (Test-Path $font) { Copy-Item $font $dist }
 
 # ── Deploy via SCP ────────────────────────────────────────────────────────────
 
@@ -79,9 +87,10 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-# Fix permissions so the web server can read all files and traverse directories
+# Fix permissions: the web server reads everything, nobody but the owner writes
+# (scp from Windows creates directories open to all).
 & ssh -i $SSH_KEY -o StrictHostKeyChecking=accept-new `
-    "$SSH_USER@$SSH_HOST" "chmod -R a+rX $REMOTE_DIR"
+    "$SSH_USER@$SSH_HOST" "chmod -R a+rX,go-w $REMOTE_DIR"
 if ($LASTEXITCODE -ne 0) {
     Write-Error "chmod failed (exit $LASTEXITCODE)."
     exit 1
@@ -89,30 +98,12 @@ if ($LASTEXITCODE -ne 0) {
 
 Write-Host "Deploy complete!$(if ($SITE_URL) { ' ' + $SITE_URL })"
 
-# ── Publish to GitHub ─────────────────────────────────────────────────────────
+# ── Publish to GitHub (on request) ───────────────────────────────────────────
+# Only what is already committed: the repository is public, so nothing is added
+# or committed on the way.
 
-Write-Host "Publishing to GitHub..."
-Push-Location $base
-try {
-    & git add -A
-    if ($LASTEXITCODE -ne 0) { throw "git add failed" }
-
-    # Skip commit if nothing staged
-    & git diff --cached --quiet
-    if ($LASTEXITCODE -eq 0) {
-        Write-Host "No changes to commit."
-    } else {
-        $msg = 'deploy ' + (Get-Date -Format 'yyyy-MM-dd HH:mm')
-        & git commit -m $msg
-        if ($LASTEXITCODE -ne 0) { throw "git commit failed" }
-
-        & git push origin main
-        if ($LASTEXITCODE -ne 0) { throw "git push failed" }
-
-        Write-Host "Published: $msg"
-    }
-} catch {
-    Write-Warning "GitHub publish failed: $_"
-} finally {
-    Pop-Location
+if ($Publish) {
+    Write-Host "Publishing to GitHub..."
+    & git -C $base push origin main
+    if ($LASTEXITCODE -ne 0) { Write-Warning "git push failed" }
 }

@@ -19,6 +19,7 @@ const GET = '/rpc/get_workout';
 const EXPORT = '/rpc/export_account';
 const CHANGE = '/rpc/change_password';
 const DELETE = '/rpc/delete_account';
+const DELETE_WORKOUT = '/rpc/delete_workout';
 const USAGE = '/rpc/get_usage_stats';
 const LOGIN = '/rpc/login';
 const REGISTER = '/rpc/register';
@@ -599,6 +600,56 @@ const scenarios = [
       p.ctx.changePassword();
       t.eq(msg.textContent, 'Passwords do not match', 'two different passwords');
       t.eq(calls(p, CHANGE).length, 0, 'nothing was sent to the server');
+    }
+  },
+  {
+    name: 'pages/deleting-one-session-asks-twice-and-reloads-the-history',
+    covers: ['app/home.html:openWorkout', 'app/home.html:closeModal'],
+    async run(t) {
+      const p = await dashboard(t, {
+        token: null,
+        prepare: (w) => {
+          w.server.addUser('rower', 'secret');
+          w.localStorage.setItem('xesync_token', w.server.issueToken('rower'));
+          for (const id of ['w1', 'w2']) {
+            w.server.fetch('/api/rpc/save_workout', {
+              method: 'POST',
+              body: JSON.stringify({
+                token: w.localStorage.getItem('xesync_token'),
+                workout: id,
+                data: { samples: [], summary: { duration: 600, distance: 2000 } }
+              })
+            });
+          }
+        }
+      });
+      const box = p.document.getElementById('workout-delete');
+      const ask = p.document.getElementById('workout-delete-confirm');
+      t.eq(p.all('#dashboard .rowing-card').length, 2, 'two sessions to start with');
+      p.ctx.openWorkout('w1');
+      await p.advance(200);
+      t.eq(box.style.display, 'block', 'the open session can be deleted');
+      p.click('#workout-delete-btn');
+      t.eq(ask.style.display, 'block', 'a second question is asked');
+      p.click('#workout-delete-no');
+      t.eq(ask.style.display, 'none', 'which can be cancelled');
+      t.eq(calls(p, DELETE_WORKOUT).length, 0, 'nothing was deleted');
+      p.click('#workout-delete-btn');
+      p.click('#workout-delete-yes');
+      await p.advance(600);
+      t.eq(calls(p, DELETE_WORKOUT).length, 1, 'one deletion is sent');
+      t.check(!modalOpen(p), 'the detail closes');
+      const left = p.all('#dashboard .rowing-card');
+      t.eq(left.length, 1, 'one session is left');
+      t.eq(left[0].getAttribute('data-workout-id'), 'w2', 'the other one');
+      p.ctx.openWorkout('w2');
+      await p.advance(200);
+      p.click('#workout-delete-btn');
+      p.click('#workout-delete-yes');
+      await p.advance(600);
+      t.eq(p.all('#dashboard .rowing-card').length, 0, 'the last one goes too');
+      t.eq(p.text('summary'), '', 'and its totals with it');
+      t.match(p.text('status'), /will appear here/, 'the history says it is empty');
     }
   },
   {
