@@ -44,3 +44,7 @@ media/
 CLAUDE.md
 AGENTS.md
 .claude/
+
+# The working documents of the project (the product audits, the game design):
+# private notes, never published
+docs/
