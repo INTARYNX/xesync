@@ -13,7 +13,7 @@ numbers on a living rowing scene, and keeps your sessions.
 ## What you need
 
 - A XEBEX air rower that advertises itself over Bluetooth as `XEBEX`
-- An Android phone or tablet (Android 6 or newer), used in landscape
+- An Android phone or tablet (Android 7 or newer), used in landscape
 - An account, to keep your sessions online (you can also row without a network)
 
 The app is in English.
