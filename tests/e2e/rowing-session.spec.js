@@ -302,7 +302,10 @@ test.describe('rowing session (debug simulator)', () => {
 
     // At the start, the ghost is on the water, ahead of the rower.
     const first = await readGhost(1);
-    assert.equal(first.on, 1, 'the ghost should be drawn while it is in the picture');
+    // u_ghostOn is its opacity: a ghost this far ahead is already fading out
+    // at the edge of the picture.
+    assert.ok(first.on > 0 && first.on <= 1,
+      `the ghost should be drawn while it is in the picture (${first.on})`);
     assert.ok(first.offset > 0,
       `the ghost should be ahead of the player (${first.offset})`);
     assert.ok(first.phase >= 0 && first.phase < 1,

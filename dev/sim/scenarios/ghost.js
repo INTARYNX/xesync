@@ -516,6 +516,30 @@ module.exports = {
       }
     },
     {
+      name: 'ghost/it-fades-out-at-the-end-of-its-run-instead-of-vanishing',
+      covers: ['app/rowing_display.js:updateGhost'],
+      async run(t) {
+        const sim = await t.boot({ seed: 11 });
+        await t.helpers.loggedIn(sim);
+        await t.helpers.connected(sim);
+        await carpQuest(sim);
+        await rowAndSave(sim, 3.3, 20);
+
+        // The same pace again: the ghost stays beside the boat, in the
+        // middle of the picture, until its run is over.
+        await nextSession(sim);
+        const frames = erg.ergSession({ seconds: 30, effort: at(3.3) });
+        const seen = [];
+        for (const frame of frames) {
+          await sim.row([frame], {});
+          seen.push(sim.internals().ghostOn());
+        }
+        t.check(seen.some((a) => a === 1), 'it is fully there during its run');
+        t.check(seen.some((a) => a > 0 && a < 1), 'it is seen fading, not switched off');
+        t.eq(seen[seen.length - 1], 0, 'and it is gone once its run is over');
+      }
+    },
+    {
       name: 'ghost/a-server-that-fails-gives-no-ghost-and-no-error',
       covers: ['app/controller.js:loadGhost', 'app/api.js:request'],
       async run(t) {

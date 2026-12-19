@@ -337,6 +337,9 @@ var RowingAnimation = (function() {
     // like it had forgotten him. Now he fades out, and the water keeps
     // his trace until the last of it is gone.
     var GHOST_FADE_M = 0.6;
+    // The same when its run comes to an end while it is still in the picture:
+    // it fades over its last seconds instead of vanishing where it is.
+    var GHOST_END_FADE_S = 2;
     // The picture when it has no size yet: a phone held sideways.
     var GHOST_ASPECT = 2.2;
     // How fast the ghost may travel on the screen, in units a second. The
@@ -911,7 +914,8 @@ var RowingAnimation = (function() {
       var edge = sceneHalfWidth() + GHOST_BOAT_HALF;
       var alpha = 0;
       if (Ghost.isVisible(ghostProfile, elapsed, gap, GHOST_MAX_GAP_M)) {
-        alpha = clamp01((edge - Math.abs(ghostShown)) / GHOST_FADE_M);
+        alpha = clamp01((edge - Math.abs(ghostShown)) / GHOST_FADE_M) *
+                clamp01((ghostProfile.duration - elapsed) / GHOST_END_FADE_S);
       }
       if (alpha > 0) {
         ghostOn = alpha;
