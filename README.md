@@ -428,7 +428,6 @@ XEBEX air rowers use a non-standard 20-byte FTMS payload where 16-bit values are
 - [x] Automated tests: `tests/*.test.js` (Node, no deps) + `tests/e2e/` (Playwright)
 - [x] Local dev stack (`dev/docker-compose.yml`) for rehearsing schema changes before prod
 - [x] Game layer: score, chain and elevation in the HUD, persisted server-side
-      ([docs/GAMIFICATION.md](docs/GAMIFICATION.md))
 - [x] The scene answers the chain: faster world, longer trail, a tier-up swell
 - [x] The game calibrated on a faithful simulator (`dev/sim_session.js`,
       `dev/calibrate.js`): the chain rewards intensity, not duration
@@ -448,9 +447,7 @@ XEBEX air rowers use a non-standard 20-byte FTMS payload where 16-bit values are
 - [x] The koi: a pacer that swims ahead at the rower's cruising speed -
       speed up to close in, and each one landed makes the next faster: a
       game of rhythm, and worth points - the collectible the game was missing
-      ([docs/GAMIFICATION.md](docs/GAMIFICATION.md))
 - [x] The concept of the game layer, in one reading, after lots 1 to 5
-      ([docs/CONCEPT.md](docs/CONCEPT.md))
 - [x] The game layer becomes optional: three ways to row — just row,
       coached, or the run — chosen on the screen that waits for the first
       stroke; the voice and the game never at the same time
