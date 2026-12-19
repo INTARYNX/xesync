@@ -44,6 +44,9 @@ function loadScene() {
   vm.createContext(sandbox);
   const file = path.join(__dirname, '..', 'app', 'rowing_display.js');
   vm.runInContext(fs.readFileSync(file, 'utf8'), sandbox, { filename: file });
+  // About how the ghost moves towards its place: without the gentle start,
+  // which is tested with its place (ghost_scale.test.js).
+  sandbox.RowingAnimation._internals.setGhostStart(0);
   return { scene: sandbox.RowingAnimation, internals: sandbox.RowingAnimation._internals, clock };
 }
 

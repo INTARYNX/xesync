@@ -591,6 +591,24 @@ var RunScore = (function () {
     return push(state, { type: 'fish_dived', t: state.lastTickT, name: f.name });
   }
 
+  // How hard this koi is to land, for her colour only - it is worth no more
+  // and asks nothing: 0 easy, 0.5 middling, 1 hard. She surfaces as one of
+  // the three, by the third of the margin she drew (the less she takes off
+  // the rower's average, the harder). When she slows down for a tired rower
+  // the value follows her speed down, so the colour changes as gently as she
+  // does. It stays what it was once she is landed or gone, while the scene is
+  // still showing her leave.
+  function fishTough(state) {
+    var f = state.fish;
+    if (!(f.startSpeed > 0)) return 0.5;
+    var band = (state.tuning.fishMarginMax - state.tuning.fishMarginMin) / 3;
+    if (!(band > 0)) return 0.5;
+    var third = clamp(Math.floor((state.tuning.fishMarginMax - f.margin) / band), 0, 2);
+    // What she has given away since, as a share of the rower's average.
+    var eased = (1 - f.speed / f.startSpeed) * (1 - f.margin);
+    return clamp((third - eased / band) / 2, 0, 1);
+  }
+
   // What the scene and the HUD need to know about the koi. The view only
   // draws; it never decides.
   //   present  there is a koi on the water
@@ -601,6 +619,7 @@ var RunScore = (function () {
   //   hold     how near she is within the screen, 0..1: how warm the koi in the
   //            scene is (0 until she is at her station)
   //   count    how many koi this session has landed so far
+  //   tough    how hard she is, 0..1 (see fishTough): her colour
   //   ring     the HUD's ring, signed, against the distance she started at: 0 there,
   //            up to 1 as the boat closes in (full at the catch), and the other way -
   //            down to -1 - as she pulls away. It is how she is seen while she is out
@@ -628,6 +647,7 @@ var RunScore = (function () {
       count: f.count || 0,
       hold: f.present ? clamp(1 - lead, 0, 1) : (f.landed ? 1 : 0),
       ring: ring,
+      tough: fishTough(state),
       calibration: calibration
     };
   }

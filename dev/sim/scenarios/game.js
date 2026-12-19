@@ -564,43 +564,21 @@ module.exports = {
       }
     },
     {
-      name: 'game/the-livery-follows-the-number-of-sessions',
-      covers: ['app/costume.js:livery', 'app/costume.js:biome', 'app/costume.js:outfit', 'app/daily_course.js:forDate'],
+      name: 'game/the-boat-and-the-land-follow-the-season',
+      covers: ['app/costume.js:season', 'app/costume.js:livery', 'app/costume.js:biome', 'app/costume.js:outfit', 'app/daily_course.js:forDate'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         const C = sim.ctx.Costume;
 
-        // The livery is earned by coming back, not by being better.
-        t.eq(C.livery(0).key, 'club', 'the first livery is the boat own colours');
-        t.eq(C.livery(4).key, 'club', 'and it stays for a while');
-        t.eq(C.livery(5).key, 'stripe', 'five sessions earn the racing stripe');
-        t.eq(C.livery(15).key, 'dawn', 'fifteen earn the dawn varnish');
-        t.eq(C.livery(40).key, 'night', 'forty the night varnish');
-        t.eq(C.livery(100).key, 'gold', 'a hundred the golden hull');
-        t.eq(C.livery(1000).key, 'gold', 'and no more than that');
-
-        // The count only ever goes up, so the livery only moves forward.
-        let last = -1;
-        for (let n = 0; n <= 120; n++) {
-          const index = C.LIVERIES.indexOf(C.LIVERIES.find((l) => l.key === C.livery(n).key));
-          t.check(index >= last, n + ' sessions: the livery never goes back');
-          last = index;
+        // Whole months: December to February is winter, and so on.
+        const wanted = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer',
+          'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'];
+        for (let month = 0; month < 12; month++) {
+          const day = new Date(2026, month, 15);
+          t.eq(C.season(day), wanted[month], 'month ' + (month + 1));
+          t.eq(C.livery(day).key, wanted[month], 'the boat of month ' + (month + 1));
+          t.eq(C.biome(day).key, wanted[month], 'and its land');
         }
-
-        // The land changes with the boat: one list of thresholds to keep
-        // straight.
-        t.eq(C.biome(0).key, 'conifers', 'the first land is the one the scene always had');
-        t.eq(C.biome(5).key, 'clearing', 'and it moves with the livery');
-        t.eq(C.biome(15).key, 'autumn', 'and again');
-        t.eq(C.biome(40).key, 'snow', 'and again');
-        t.eq(C.biome(100).key, 'gold', 'and again');
-        for (const n of [0, 5, 15, 40, 100]) {
-          t.eq(C.biome(n).key === C.biome(n).key, true, n + ': the land follows the livery');
-        }
-
-        // A count that is not a count is no count.
-        t.eq(C.livery(-1).key, 'club', 'a negative count earns nothing');
-        t.eq(C.livery('seven').key, 'club', 'and neither does a word');
 
         // The theme of the day: the same hour, the same weather, for
         // everyone rowing at that moment.
@@ -616,86 +594,38 @@ module.exports = {
       }
     },
     {
-      name: 'game/the-scene-is-plain-when-the-dressing-is-off',
-      covers: ['app/controller.js:applyCostume', 'app/costume.js:plain', 'app/rowing_display.js:setCostume'],
+      name: 'game/without-the-game-the-season-stays-and-the-grade-goes',
+      covers: ['app/controller.js:applyCostume', 'app/costume.js:outfit', 'app/rowing_display.js:setCostume'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
         await t.helpers.connected(sim);
         await guided(sim);
 
-        // GUIDED: the boat wears what it wore before there was a dressing.
+        // GUIDED: the boat of the season, and no weather over the frame.
         await sim.row(erg.ergSession({ seconds: 6 }), {});
+        const wanted = sim.ctx.Costume.livery(new sim.ctx.Date()).hull[0];
         const hull = sim.gl.uniforms.u_hullA;
-        t.eq(hull[0], 0.75, 'the hull is the club green');
-        t.eq(hull[1], 0.92, 'the club green');
-        t.eq(hull[2], 0.70, 'the club green');
+        for (let n = 0; n < 3; n++) t.eq(hull[n], wanted[n], 'the hull is the season\'s');
         const tint = sim.gl.uniforms.u_tint;
         t.eq(tint[0], 1, 'and there is no grade over the frame');
         t.eq(tint[1], 1, 'no grade');
         t.eq(tint[2], 1, 'no grade');
-        t.eq(sim.ctx.Costume.plain().livery.key, 'club', 'the plain scene is the club livery');
-        t.eq(sim.ctx.Costume.plain().biome.key, 'conifers', 'and the first land');
       }
     },
     {
-      name: 'game/the-livery-changes-with-the-history-and-sweeps-the-light',
-      covers: ['app/controller.js:setSessionCount', 'app/controller.js:applyCostume', 'app/costume.js:changed', 'app/rowing_display.js:setCostume'],
+      name: 'game/the-season-is-worn-from-the-start',
+      covers: ['app/controller.js:applyCostume', 'app/costume.js:changed', 'app/rowing_display.js:defaultCostume'],
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         await t.helpers.loggedIn(sim);
         await t.helpers.connected(sim);
         await carpQuest(sim);
 
-        // Five runs of the past: the boat has earned the racing stripe.
-        for (let i = 0; i < 5; i++) {
-          const row = await pastRun(sim, 'past_' + i, { distance: 240, duration: 60 });
-          t.eq(row.status, 'success', 'the run ' + i + ' is on the server');
-        }
-
-        // The next session: the count comes from the server, the livery
-        // changes, and a sweep of light runs along the hull.
-        await nextSession(sim);
-        await sim.row(erg.ergSession({ seconds: 3 }), {});
-        t.eq(sim.localStorage.getItem('xesync.sessionCount.v2.' + USER + '@' + sim.ctx.XESYNC_CONFIG.apiBaseUrl), '5',
-          'the phone keeps the count of the sessions');
-        const hull = sim.gl.uniforms.u_hullA;
-        t.eq(hull[0], 0.95, 'the hull is the racing stripe now');
-        t.eq(hull[1], 0.95, 'the racing stripe');
-        t.eq(hull[2], 0.93, 'the racing stripe');
-        const sweep = sim.internals().liverySweep();
-        t.check(sweep > 0, 'and the light swept along the hull (' + sweep.toFixed(2) + ')');
-        t.eq(sim.gl.uniforms.u_livery[0], sweep, 'the shader was told');
-
-        // The sweep is a moment, not a state.
-        await sim.advance(3000);
-        t.eq(sim.internals().liverySweep(), 0, 'and it is over');
-      }
-    },
-    {
-      name: 'game/the-count-of-sessions-is-kept-on-the-phone',
-      covers: ['app/controller.js:loadCachedSessionCount', 'app/controller.js:saveCachedSessionCount'],
-      async run(t) {
-        const sim = await t.boot({ seed: 3 });
-        await t.helpers.loggedIn(sim);
-        await t.helpers.connected(sim);
-        await carpQuest(sim);
-        for (let i = 0; i < 5; i++) await pastRun(sim, 'past_' + i, { distance: 240, duration: 60 });
-
-        // The server knows how many sessions the rower has done.
-        await nextSession(sim);
         await sim.row(erg.ergSession({ seconds: 2 }), {});
-        const key = 'xesync.sessionCount.v2.' + USER + '@' + sim.ctx.XESYNC_CONFIG.apiBaseUrl;
-        t.eq(sim.localStorage.getItem(key), '5', 'the count is kept on the phone');
-
-        // A session without a network still wears the right livery.
-        sim.server.fault(LIST, { mode: 'network' });
-        await nextSession(sim);
-        await sim.row(erg.ergSession({ seconds: 2 }), {});
-        const hull = sim.gl.uniforms.u_hullA;
-        t.eq(hull[0], 0.95, 'the boat still wears the racing stripe');
-        t.eq(hull[1], 0.95, 'the racing stripe');
-        t.eq(hull[2], 0.93, 'the racing stripe');
+        const now = new sim.ctx.Date();
+        t.eq(sim.internals().costumeKey(), sim.ctx.Costume.season(now), 'the boat wears the season');
+        t.eq(sim.internals().liverySweep(), 0, 'and nothing sweeps: it did not change');
       }
     },
     {
@@ -1102,9 +1032,11 @@ module.exports = {
       async run(t) {
         const sim = await t.boot({ seed: 3 });
         const C = sim.ctx.Costume;
-        t.eq(C.changed(C.livery(5), C.livery(5)), false, 'the same livery twice is not a change');
-        t.eq(C.changed(C.livery(5), C.livery(20)), true, 'another livery is a change');
-        t.eq(C.changed(null, C.livery(5)), false, 'and a first session has nothing to show');
+        const july = C.livery(new Date(2026, 6, 15));
+        const october = C.livery(new Date(2026, 9, 15));
+        t.eq(C.changed(july, july), false, 'the same livery twice is not a change');
+        t.eq(C.changed(july, october), true, 'another livery is a change');
+        t.eq(C.changed(null, july), false, 'and a first session has nothing to show');
       }
     },
     {

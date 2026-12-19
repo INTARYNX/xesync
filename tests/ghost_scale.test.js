@@ -26,7 +26,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-function loadScene() {
+function loadScene(keepStart) {
   const clock = { ms: 0 };
   const sandbox = {
     window: { parent: { postMessage() {} } },
@@ -41,7 +41,11 @@ function loadScene() {
   vm.createContext(sandbox);
   const file = path.join(__dirname, '..', 'app', 'rowing_display.js');
   vm.runInContext(fs.readFileSync(file, 'utf8'), sandbox, { filename: file });
-  return { scene: sandbox.RowingAnimation, internals: sandbox.RowingAnimation._internals, clock };
+  // These tests are about where the ghost is drawn for a given gap. The gentle
+  // start, which holds it near the boat for the first seconds, has its own.
+  const internals = sandbox.RowingAnimation._internals;
+  if (!keepStart) internals.setGhostStart(0);
+  return { scene: sandbox.RowingAnimation, internals, clock };
 }
 
 // A ghost that covers 4 m a second, from 0 to 600 s.
@@ -145,4 +149,23 @@ test('the gap still moves with the frames, at the new scale', () => {
   s.clock.ms = 11500;
   s.internals.updateGhost();
   assert.ok(Math.abs(s.internals.ghostOffset() - atFrame) < 1e-9, 'both at 4 m/s: the gap holds');
+});
+
+// A recorded run is at speed from its first second, a rower is not: the ghost
+// starts beside the boat and the gap opens to its true size.
+function startOffsetAt(seconds) {
+  const s = loadScene(true);
+  s.scene.setGhostProfile(PROFILE);
+  s.clock.ms = seconds * 1000;
+  // The rower is 6 m behind the ghost, whatever the moment.
+  s.scene.setConsoleSpeedAndSpm(1, 24, 4 * seconds - 6, seconds);
+  s.internals.updateGhost();
+  return s.internals.ghostOffset();
+}
+
+test('the ghost starts beside the boat and draws away gently', () => {
+  const full = offsetFor(6).offset;
+  assert.ok(startOffsetAt(2) < full * 0.05, 'at 2 s it is still alongside');
+  assert.ok(startOffsetAt(15) > full * 0.3 && startOffsetAt(15) < full * 0.7, 'half way at 15 s');
+  assert.ok(Math.abs(startOffsetAt(30) - full) < 1e-9, 'the true gap from 30 s on');
 });

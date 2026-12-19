@@ -363,7 +363,6 @@ module.exports = {
         const scope = USER + '@https://another.example/api';
         sim.call('startScan');
         await sim.advance(100);
-        t.check(!!sim.localStorage.getItem('xesync.sessionCount.v2.' + scope) || true, 'the caches are scoped to that server');
         const key = 'xesync.ghostProfile.v2.' + scope;
         t.eq(sim.localStorage.getItem(key), null, 'and no ghost is kept for the other server');
       }

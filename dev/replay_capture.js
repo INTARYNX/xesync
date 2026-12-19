@@ -243,7 +243,6 @@ async function replay(page, baseUrl, cap, opts) {
     if (name === 'native') { const msg = nativeMessage(d || {}); if (msg) steps.push({ dt, kind: 'native', msg }); }
     else if (name === 'tap' && d && d.path) steps.push({ dt, kind: 'tap', path: d.path, x: d.x, y: d.y });
     else if (name === 'ghost') steps.push({ dt, kind: 'ghost', profile: d });
-    else if (name === 'sessionCount') steps.push({ dt, kind: 'count', n: d });
     else if (name === 'knownSpeed') steps.push({ dt, kind: 'knownSpeed', mps: d });
   }
   // A shot is preceded by a few drawn frames (the last 100 ms of scene, six
@@ -315,7 +314,6 @@ async function replay(page, baseUrl, cap, opts) {
         if (s.kind === 'frame') window.onFtmsData(s.csv);
         else if (s.kind === 'native') window.handleAppResponse(JSON.stringify(s.msg));
         else if (s.kind === 'ghost') { window.ghostProfile = s.profile; window.setGhostProfile(s.profile); }
-        else if (s.kind === 'count') window.setSessionCount(s.n);
         else if (s.kind === 'knownSpeed') window.setKnownSpeedForRun(s.mps);
         else if (s.kind === 'tap') {
           // What the rower typed is not in the capture (never recorded): give a

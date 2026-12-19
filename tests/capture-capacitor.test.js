@@ -86,7 +86,7 @@ async function boot({ token = 'tok', ping = async () => {}, logCapture, store = 
     RunScore: {
       createRun() { return { score: 0, multiplier: 1, heat: 0, liftSpm: 0, events: [] }; },
       reset(s) { return s; }, tick() { return null; }, summarize() { return null; },
-      setFishEnabled() {}, fishState() { return { present: false, hold: 0, landed: false }; }
+      setFishEnabled() {}, setKnownSpeed() {}, fishState() { return { present: false, hold: 0, landed: false }; }
     },
     RunView: { mount() {}, render() {}, reset() {}, setVisible() {}, setFish() {} },
     DailyCourse: { forDate() { return null; } },
@@ -191,14 +191,14 @@ test('a native message is recorded without what is secret or large', async () =>
     { action: 'connectResult', success: false, error: 'timeout' });
 });
 
-test('what the scene is dressed with that the rower did not send is recorded: ghost and session count', async () => {
+test('what the scene is dressed with that the rower did not send is recorded: ghost and known speed', async () => {
   const h = await boot();
   // The scene's setters are stubs in this sandbox; the capture wraps whatever is there.
   assert.equal(typeof h.context.setGhostProfile, 'undefined', 'no scene here: nothing to wrap, and no failure');
-  h.context.setSessionCount(7);
+  h.context.setKnownSpeedForRun(3.2);
   await h.fire(5000);
   const events = h.logged.flatMap((l) => l.body.events);
-  assert.deepEqual(events.filter((e) => e[1] === 'sessionCount').map((e) => e[2]), [7]);
+  assert.deepEqual(events.filter((e) => e[1] === 'knownSpeed').map((e) => e[2]), [3.2]);
 });
 
 test('with no session yet the chunk waits, and goes the moment there is one', async () => {

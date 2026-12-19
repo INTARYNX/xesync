@@ -206,7 +206,7 @@ test.describe('rowing session (debug simulator)', () => {
     });
   });
 
-  test('the boat wears the livery the history earned', async ({ page }) => {
+  test('the boat and the land wear the season', async ({ page }) => {
     test.setTimeout(45000);
     await boot(page);
     await connectWithGame(page);
@@ -214,42 +214,17 @@ test.describe('rowing session (debug simulator)', () => {
     // run starts, not before.
     await page.waitForFunction(() => window.runState && window.runState.totalSeconds > 0, null, { timeout: 15000 });
 
-    // Nobody behind the account yet: the club livery, the colours the
-    // boat always had.
-    const before = await page.evaluate(() => {
+    const seen = await page.evaluate(() => {
       const c = window.RowingAnimation._internals.costume();
-      return c ? { livery: c.livery.key, biome: c.biome.key, theme: c.theme.key } : null;
-    });
-    assert.ok(before, 'the scene should be dressed');
-    assert.equal(before.livery, 'club');
-    assert.equal(before.biome, 'conifers');
-
-    // The theme is the hour's, the same for everyone rowing now.
-    const theme = await page.evaluate(() => {
-      const c = window.RowingAnimation._internals.costume();
-      const today = window.DailyCourse.forDate(new Date());
-      return { worn: c.theme.key, expected: window.Costume.theme(today).key };
-    });
-    assert.equal(theme.worn, theme.expected);
-
-    // Five sessions later, the boat wears the racing stripe - and says
-    // so with light, not with words.
-    const after = await page.evaluate(() => {
-      window.setSessionCount(5);
-      const c = window.RowingAnimation._internals.costume();
+      const now = new Date();
       return {
-        livery: c.livery.key,
-        biome: c.biome.key,
-        sweep: window.RowingAnimation._internals.liverySweep()
+        worn: c ? [c.livery.key, c.biome.key, c.theme.key] : null,
+        expected: [window.Costume.season(now), window.Costume.season(now),
+                   window.Costume.theme(window.DailyCourse.forDate(now)).key]
       };
     });
-    assert.equal(after.livery, 'stripe',
-      'the livery follows the number of sessions done');
-    // The land moves with the boat: a new boat is also a new place.
-    assert.equal(after.biome, 'clearing',
-      'the land follows the same progression as the livery');
-    assert.ok(after.sweep > 0,
-      'a new livery runs a sweep of light along the hull');
+    // The season's boat and land, and the theme of the hour.
+    assert.deepEqual(seen.worn, seen.expected);
   });
 
   test('the ghost of the best run is placed in the scene', async ({ page }) => {
@@ -266,6 +241,9 @@ test.describe('rowing session (debug simulator)', () => {
       }
       const profile = window.Ghost.buildProfile(samples);
       window.setGhostProfile(profile);
+      // This is about the place the gap says, a few seconds into a session:
+      // the gentle start, which holds it near the boat, has its own test.
+      window.RowingAnimation._internals.setGhostStart(0);
       return {
         ok: !!profile,
         points: profile ? profile.points.length : 0,

@@ -38,6 +38,11 @@ var Ghost = (function () {
   // game kept saying nothing about it. What a run needs is only that it can
   // be replayed: a distance, a duration, a pace.
 
+  // A run that does not start at zero carries what the machine already
+  // showed when it began (sessions from before the app took that off). Past
+  // this many metres at the first sample, it is taken off the replay.
+  var LEFTOVER_M = 30;
+
   // How many seconds between two points of the profile. The samples
   // come at about 1 Hz; the scene only needs the shape of the curve.
   var PROFILE_STEP_S = 2;
@@ -53,6 +58,11 @@ var Ghost = (function () {
   }
 
 
+  // The speed of a run is its distance over its time. The summary's
+  // average pace is a mean of the readings and can be far off: 2:11 for
+  // 60 m rowed in 20 s.
+  function speedOf(w) { return w.distance_m / w.duration_sec; }
+
   // The best run to race against: the fastest one, whatever its length.
   // Ties go to the most recent, because a ghost you just rowed is the one
   // you can still beat.
@@ -63,8 +73,8 @@ var Ghost = (function () {
       var w = workouts[i];
       if (!isCandidate(w)) continue;
       if (!best ||
-          w.avg_pace_sec < best.avg_pace_sec ||
-          (w.avg_pace_sec === best.avg_pace_sec &&
+          speedOf(w) > speedOf(best) ||
+          (speedOf(w) === speedOf(best) &&
            String(w.workout_date || '') > String(best.workout_date || ''))) {
         best = w;
       }
@@ -110,6 +120,11 @@ var Ghost = (function () {
       raw.push(f);
     }
     if (raw.length < 2) return null;
+
+    var leftover = raw[0].d;
+    if (leftover > LEFTOVER_M) {
+      for (var n = 0; n < raw.length; n++) raw[n].d -= leftover;
+    }
 
     // The phase at every sample, integrated from the stroke rate.
     var phase = 0;

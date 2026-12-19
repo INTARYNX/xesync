@@ -127,21 +127,6 @@ test('a best run from the server is raced, and kept under the rower\'s own key',
   assert.equal(h.data.has('xesync.ghostProfile.v1'), false, 'never under the phone-wide key again');
 });
 
-test('the session count that dresses the boat is the rower\'s own too', async () => {
-  const h = await boot({ username: 'bob', store: { [`xesync.sessionCount.v2.alice@${SERVER}`]: '30' } });
-  await h.start();
-  assert.equal(h.context.sessionCount, 0, 'bob\'s boat is not dressed with alice\'s history');
-
-  // With no network the cache is what the boat is dressed from; the server's
-  // own count replaces it as soon as it answers (a server that says 0 is believed).
-  const g = await boot({
-    username: 'alice', store: { [`xesync.sessionCount.v2.alice@${SERVER}`]: '30' },
-    list: async () => { throw new Error('offline'); }
-  });
-  await g.start();
-  assert.equal(g.context.sessionCount, 30, 'alice\'s own count is kept');
-});
-
 test('the previous account\'s ghost does not stay in memory when someone else logs in', async () => {
   const h = await boot({ username: 'alice', store: { [key('alice')]: JSON.stringify(PROFILE(4008)) }, list: async () => { throw new Error('offline'); } });
   await h.start();

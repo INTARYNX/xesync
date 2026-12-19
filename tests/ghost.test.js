@@ -30,12 +30,27 @@ test('the best run is the fastest one, whatever its length', () => {
   // here (1000 m, four minutes) kept a rower who rows 780 m from ever
   // having a ghost at all.
   const workouts = [
-    { workout_id: 'a', distance_m: 5000, duration_sec: 1200, avg_pace_sec: 110 },
+    { workout_id: 'a', distance_m: 5000, duration_sec: 1250, avg_pace_sec: 110 },
     { workout_id: 'b', distance_m: 5200, duration_sec: 1250, avg_pace_sec: 105 },
-    { workout_id: 'c', distance_m: 100, duration_sec: 40, avg_pace_sec: 90 }
+    { workout_id: 'c', distance_m: 100, duration_sec: 22, avg_pace_sec: 110 }
   ];
   const best = Ghost.bestRun(workouts);
   assert.equal(best.workout_id, 'c', 'the fastest run is the ghost, short or not');
+});
+
+test('the fastest run is read from its distance and time, not from its average pace', () => {
+  const best = Ghost.bestRun([
+    // 60 m in 20 s, filed as 2:11 per 500 m: it is really 2:47.
+    { workout_id: 'sprint', distance_m: 60, duration_sec: 20, avg_pace_sec: 131 },
+    { workout_id: 'run', distance_m: 779, duration_sec: 238, avg_pace_sec: 152 }
+  ]);
+  assert.equal(best.workout_id, 'run');
+});
+
+test('a run that did not start at zero metres is replayed from zero', () => {
+  const profile = Ghost.buildProfile(serverSamples([[0, 1212, 20], [10, 1240, 22], [20, 1270, 22]]));
+  assert.equal(Ghost.distanceAt(profile, 0), 0);
+  assert.equal(profile.distance, 58);
 });
 
 test('a run that cannot be replayed is not a ghost', () => {

@@ -124,6 +124,7 @@ async function drawFrames(page, frames, size) {
       gl.uniform1f(u('u_koiY'), koi.y !== undefined ? koi.y : BOAT_Y);
       gl.uniform1f(u('u_koiScale'), koi.scale !== undefined ? koi.scale : 0.75);
       gl.uniform1f(u('u_koiHold'), koi.hold !== undefined ? koi.hold : 1.0);
+      gl.uniform1f(u('u_koiTough'), koi.tough !== undefined ? koi.tough : 0.5);
       gl.uniform1f(u('u_koiFade'), 1.0);
       gl.uniform1f(u('u_koiYaw'), 0.0);
       gl.uniform1f(u('u_koiSwim'), 1.4);
@@ -260,9 +261,24 @@ test('the koi warms towards gold as the hold fills', async ({ page }) => {
   expect(between.count).toBeGreaterThan(20);
 });
 
-test('the koi\'s markings go from red to gold with the hold', async () => {
-  // The colours themselves, in the shader: the kohaku markings warm
-  // from a cold red to a gold as the chain is held and she is landed.
+test('each of the three koi has its own colours', async ({ page }) => {
+  // Easy, middling, hard: the same fish in the same place, told apart by
+  // colour alone.
+  const frames = await drawFrames(page, [
+    { name: 'easy', koi: { on: true, hold: 0.2, tough: 0 } },
+    { name: 'middling', koi: { on: true, hold: 0.2, tough: 0.5 } },
+    { name: 'hard', koi: { on: true, hold: 0.2, tough: 1 } }
+  ]);
+  expect(frames.error).toBeUndefined();
+  expect(diff(frames.easy, frames.middling).count).toBeGreaterThan(20);
+  expect(diff(frames.middling, frames.hard).count).toBeGreaterThan(20);
+  expect(diff(frames.easy, frames.hard).count).toBeGreaterThan(20);
+});
+
+test('the koi\'s markings warm towards gold with the hold, and keep their colour', async () => {
+  // The colours themselves, in the shader: the markings - red, or blue for
+  // an easy koi - warm only a little towards gold as she is landed, so that
+  // what colour she is can still be read at the catch.
   // The pixel test above proves the hold changes her; this one says
   // what it changes her into.
   const html = fs.readFileSync(path.join(ROOT, 'app', 'rowing_display.html'), 'utf8');
@@ -272,7 +288,7 @@ test('the koi\'s markings go from red to gold with the hold', async () => {
   expect(koi).toContain('vec3(0.90, 0.24, 0.13)');
   expect(koi).toContain('vec3(1.00, 0.70, 0.26)');
   // And the hold is what chooses between them.
-  expect(koi).toMatch(/koiRed\s*=\s*mix\([^;]*clamp\(hold \* 0\.8/);
+  expect(koi).toMatch(/koiRed\s*=\s*mix\([^;]*clamp\(hold \* 0\.2/);
 });
 
 test('the boat and its oar are in front of the koi', async ({ page }) => {

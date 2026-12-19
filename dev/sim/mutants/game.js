@@ -92,18 +92,18 @@ module.exports = [
     replace: "return dateKey(date) + '-' + pad2(date.getUTCHours());"
   },
   {
-    id: 'costume-livery-arrives-one-session-late',
+    id: 'costume-season-turns-a-month-late',
     file: 'app/costume.js',
-    note: 'the racing stripe comes on at the sixth session instead of the fifth: the livery is earned one session late',
-    find: 'if (n >= LIVERIES[i].at) found = LIVERIES[i];',
-    replace: 'if (n > LIVERIES[i].at) found = LIVERIES[i];'
+    note: 'the seasons are a month out: in December the boat is still in autumn colours',
+    find: 'return Math.floor(((month + 10) % 12) / 3);',
+    replace: 'return Math.floor(((month + 9) % 12) / 3);'
   },
   {
     id: 'costume-land-falls-out-of-step',
     file: 'app/costume.js',
-    note: 'the land changes one session later than the boat: at five sessions the boat wears the racing stripe but the hills are still the conifers',
-    find: 'if (n >= LIVERIES[i].at) index = i;',
-    replace: 'if (n > LIVERIES[i].at) index = i;'
+    note: 'the land is a season behind the boat: a winter boat among autumn hills',
+    find: 'function biome(date) { return copyBiome(BIOMES[seasonIndex(date)]); }',
+    replace: 'function biome(date) { return copyBiome(BIOMES[(seasonIndex(date) + 3) % 4]); }'
   },
   {
     id: 'costume-sweep-when-nothing-changed',

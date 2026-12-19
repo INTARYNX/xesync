@@ -105,21 +105,18 @@ var ghostLoadSeq = 0;
 
 // --- The dressing ----------------------------------------------------
 //
-// What the boat wears is read off the rower's history: how many
-// sessions they have done (see costume.js). The count is cached on the
-// phone, so a session started without a network still wears the right
-// livery, and the server's count replaces it as soon as it answers.
-var sessionCount = 0;
+// The boat, the kit and the land follow the real season (see costume.js), in
+// every mode. The grade of the hour is the game's own.
 var currentLivery = null;
 
 // What the phone keeps for a rower is that rower's own: scoped by the account
 // AND the server it logged in to. The keys used to be one for the whole
-// phone, so a ghost to race or a livery earned on one account dressed the
+// phone, so a ghost to race from one account was raced on the
 // next - a session on a new account raced a stranger's best run (seen on a
 // real session: a 20-minute, 4 km ghost for an account with no workout).
 // The account as a storage key: the server treats a name in any case as the
 // same account, so the phone must too - a login typed in capitals must find
-// the ghost, the count and the settings of the same rower.
+// the ghost and the settings of the same rower.
 function accountKey() { return (ui.username || 'guest').toLowerCase(); }
 // The scope a key is written under: the account, and the server it belongs to.
 function cacheScopeOf(name) {
@@ -154,29 +151,15 @@ function dropLegacyCaches() {
   } catch (e) {}
 }
 
-function sessionCountKey(name) { return 'xesync.sessionCount.v2.' + cacheScopeOf(name || accountKey()); }
-
-function loadCachedSessionCount() {
-  dropLegacyCaches();
-  try {
-    var raw = parseInt(readAccountKey(sessionCountKey), 10);
-    return (isFinite(raw) && raw > 0) ? raw : 0;
-  } catch (e) { return 0; }
-}
-
-function saveCachedSessionCount(n) {
-  try { localStorage.setItem(sessionCountKey(), String(n)); } catch (e) {}
-}
-
-// Put the outfit on the scene: the livery the history has earned, and
-// the theme of the hour. Returns whether the livery changed - the one
-// thing the game announces by itself.
-function applyCostume(count, course) {
+// Put the outfit on the scene: the season's, and in the game the theme of
+// the hour.
+// Returns whether the livery changed - the one thing the game announces
+// by itself.
+function applyCostume(course) {
   if (typeof Costume === 'undefined') return false;
-  // With the dressing off, the scene wears what it wore before there
-  // was a dressing: the boat's own colours, the first land, no grade.
+  // With the game off, the season stays and the frame is not graded.
   var dressed = gameFeatures().dressing;
-  var outfit = dressed ? Costume.outfit(count, course) : Costume.plain();
+  var outfit = Costume.outfit(new Date(), dressed ? course : null);
   var previous = currentLivery;
   currentLivery = outfit.livery;
   if (typeof setCostume === 'function') setCostume(outfit);
@@ -189,16 +172,6 @@ function applyCostume(count, course) {
     });
   }
   return changed;
-}
-
-// The count of sessions done, from the server.
-function setSessionCount(n) {
-  if (typeof n !== 'number' || !isFinite(n) || n < 0) return;
-  var count = Math.floor(n);
-  if (count === sessionCount) return;
-  sessionCount = count;
-  saveCachedSessionCount(count);
-  applyCostume(sessionCount, dailyCourse);
 }
 
 // The speed the rower is known to hold, in metres a second: what the koi
@@ -1013,13 +986,6 @@ function observeApp() {
       return setGhost.apply(this, arguments);
     };
   }
-  var setCount = globalThis.setSessionCount;
-  if (typeof setCount === 'function') {
-    globalThis.setSessionCount = function (n) {
-      capMark('sessionCount', n);
-      return setCount.apply(this, arguments);
-    };
-  }
   // And the speed the koi swims from: it comes from the account's own runs,
   // so a replay has to be given the one the recording holds.
   var setKnown = globalThis.setKnownSpeedForRun;
@@ -1277,8 +1243,8 @@ function applyGameModes() {
     loadGhost();
   }
 
-  // The dressing: the livery, the kit, the theme of the hour, the land.
-  applyCostume(sessionCount, dailyCourse);
+  // The dressing: the season's boat, kit and land, the theme of the hour.
+  applyCostume(dailyCourse);
 }
 
 // The speed the rower is known to hold, in metres a second: all the
@@ -1318,10 +1284,7 @@ function loadGhost() {
     .then(function (rows) {
       if (!stillWanted()) return null;
       var list = rows || [];
-      // The same list tells the boat how many sessions the rower has
-      // done, which is what the livery is read from.
-      setSessionCount(list.length);
-      // And it tells the koi what the rower is known to hold.
+      // It tells the koi what the rower is known to hold.
       setKnownSpeedForRun(knownSpeedFrom(list));
       var best = Ghost.bestRun(list);
       if (!best) { forgetGhost(); return null; }
@@ -1370,10 +1333,6 @@ window.onFtmsSessionStart = function () {
     setSceneDay(dailyCourse.dayIndex);
   }
 
-  // The dressing: the livery the history has earned, and the theme of
-  // the hour. The cached count goes on straight away, so a session
-  // without a network still wears the right livery.
-  sessionCount = loadCachedSessionCount();
   currentLivery = null;
 
   // And the ghost of the best run. The cached one is put in place

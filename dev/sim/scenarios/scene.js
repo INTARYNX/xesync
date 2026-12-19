@@ -203,19 +203,21 @@ module.exports = {
       covers: ['app/rowing_display.js:dressScene', 'app/rowing_display.js:defaultCostume'],
       async run(t) {
         const sim = await sceneUp(t);
-        const hullA = sim.gl.uniforms.u_hullA;
-        const hullB = sim.gl.uniforms.u_hullB;
+        const now = new sim.ctx.Date();
+        const livery = sim.ctx.Costume.livery(now);
+        const biome = sim.ctx.Costume.biome(now);
+        const g = sim.gl.uniforms;
 
-        t.near(hullA[0], 0.75, 1e-6, 'the boat wears the club colours');
-        t.near(hullA[1], 0.92, 1e-6, '...on its back');
-        t.near(hullA[2], 0.70, 1e-6, '...and its sides');
-        t.near(hullB[0], 0.30, 1e-6, 'and the other half of the hull');
-        t.near(hullB[2], 0.30, 1e-6, '...in the club green');
-        t.near(sim.gl.uniforms.u_shirt[0], 0.85, 1e-6, 'the rower wears the club jersey');
-        t.near(sim.gl.uniforms.u_shorts[1], 0.15, 1e-6, 'and the club shorts');
-        t.near(sim.gl.uniforms.u_cap[2], 0.55, 1e-6, 'and the club cap');
-        t.near(sim.gl.uniforms.u_treeDensity[0], 0.30, 1e-6, 'the land keeps its own trees');
-        t.near(sim.gl.uniforms.u_tint[0], 1, 1e-6, 'and the hour has no grade over the picture');
+        for (let n = 0; n < 3; n++) {
+          t.near(g.u_hullA[n], livery.hull[0][n], 1e-6, 'the boat wears the season');
+          t.near(g.u_hullB[n], livery.hull[1][n], 1e-6, 'on both halves of the hull');
+          t.near(g.u_shirt[n], livery.shirt[n], 1e-6, 'the rower wears its jersey');
+          t.near(g.u_shorts[n], livery.shorts[n], 1e-6, 'and its shorts');
+          t.near(g.u_cap[n], livery.cap[n], 1e-6, 'and its cap');
+          t.near(g.u_ridgeFar[n], biome.ridgeFar[n], 1e-6, 'and the land is the season\'s');
+        }
+        t.near(g.u_treeDensity[0], biome.density, 1e-6, 'with its trees');
+        t.near(g.u_tint[0], 1, 1e-6, 'and the hour has no grade over the picture');
       }
     },
     {
@@ -669,15 +671,19 @@ module.exports = {
       async run(t) {
         const sim = await sceneUp(t);
         await sim.advance(100);
-        t.eq(sim.internals().costumeKey(), 'club', 'the boat starts in the club colours');
+        const today = sim.ctx.Costume.season(new sim.ctx.Date());
+        t.eq(sim.internals().costumeKey(), today, 'the boat starts in the season\'s colours');
 
-        sim.call('setCostume', sim.ctx.Costume.outfit(100, null));
+        // Another season than today's, whenever the test runs.
+        const other = today === 'autumn' ? new Date(2026, 6, 15) : new Date(2026, 9, 15);
+        const next = sim.ctx.Costume.livery(other);
+        sim.call('setCostume', sim.ctx.Costume.outfit(other, null));
         await sim.advance(50);
 
-        t.eq(sim.internals().costumeKey(), 'gold', 'and can wear another one');
+        t.eq(sim.internals().costumeKey(), next.key, 'and can wear another one');
         t.check(sim.internals().liverySweep() > 0, 'the light sweeps along the hull');
         t.check(u(sim, 'u_livery') > 0, 'and the shader is told about it');
-        t.near(sim.gl.uniforms.u_hullA[0], 1.0, 1e-6, 'and the boat has the new colours');
+        t.near(sim.gl.uniforms.u_hullA[0], next.hull[0][0], 1e-6, 'and the boat has the new colours');
 
         await sim.advance(3000);
         t.eq(u(sim, 'u_livery'), 0, 'the sweep is over');
@@ -691,10 +697,11 @@ module.exports = {
         const sim = await sceneUp(t);
         await sim.advance(100);
 
-        sim.call('setCostume', sim.ctx.Costume.outfit(0, null));
+        const now = new sim.ctx.Date();
+        sim.call('setCostume', sim.ctx.Costume.outfit(now, null));
         await sim.advance(50);
 
-        t.eq(sim.internals().costumeKey(), 'club', 'the boat keeps its livery');
+        t.eq(sim.internals().costumeKey(), sim.ctx.Costume.season(now), 'the boat keeps its livery');
         t.eq(sim.internals().liverySweep(), 0, 'and the light does not sweep for nothing');
         t.eq(u(sim, 'u_livery'), 0, 'the shader is told nothing happened');
       }
@@ -712,7 +719,7 @@ module.exports = {
         sim.call('setCostume', undefined);
         await sim.advance(50);
 
-        t.eq(sim.internals().costumeKey(), 'club', 'the scene keeps the outfit it had');
+        t.eq(sim.internals().costumeKey(), sim.ctx.Costume.season(new sim.ctx.Date()), 'the scene keeps the outfit it had');
         t.eq(sim.gl.uniforms.u_hullA.join(','), hull.join(','), 'and the colours of the boat');
         t.eq(sim.internals().liverySweep(), 0, 'and no sweep happens');
       }
@@ -724,7 +731,7 @@ module.exports = {
         const sim = await sceneUp(t);
         const tint = sim.ctx.Costume.theme({ dayIndex: 1 }).tint;
 
-        sim.call('setCostume', sim.ctx.Costume.outfit(0, { dayIndex: 1 }));
+        sim.call('setCostume', sim.ctx.Costume.outfit(new Date(), { dayIndex: 1 }));
         await sim.advance(100);
 
         t.near(sim.gl.uniforms.u_tint[0], tint[0], 1e-6, 'the grade of the hour is sent to the shader');
@@ -733,13 +740,14 @@ module.exports = {
       }
     },
     {
-      name: 'scene/the-land-follows-the-livery-of-the-boat',
+      name: 'scene/the-land-follows-the-season-too',
       covers: ['app/rowing_display.js:setCostume', 'app/rowing_display.js:dressScene'],
       async run(t) {
         const sim = await sceneUp(t);
-        const biome = sim.ctx.Costume.biome(100);
+        const day = new Date(2026, 9, 15);
+        const biome = sim.ctx.Costume.biome(day);
 
-        sim.call('setCostume', sim.ctx.Costume.outfit(100, null));
+        sim.call('setCostume', sim.ctx.Costume.outfit(day, null));
         await sim.advance(100);
 
         t.near(sim.gl.uniforms.u_ridgeFar[0], biome.ridgeFar[0], 1e-6, 'the far ridge has its own colour');
@@ -1021,6 +1029,7 @@ module.exports = {
       covers: ['app/rowing_display.js:setGhostProfile', 'app/rowing_display.js:updateGhost'],
       async run(t) {
         const sim = await sceneUp(t);
+        sim.ctx.RowingAnimation._internals.setGhostStart(0);   // the gentle start has its own test
         await sim.advance(100);
 
         sim.call('setGhostProfile', ghostProfile());
@@ -1456,16 +1465,10 @@ module.exports = {
         await sim.advance(100);
 
         const worn = sim.internals().costume();
-        t.eq(worn.livery.key, 'club', 'the scene says what the boat wears');
-        t.eq(worn.biome.key, 'conifers', 'and what the land looks like');
-        t.eq(worn.livery.name, undefined,
-          'and the colours it starts in are its own, not the ones of the costume module');
+        const season = sim.ctx.Costume.season(new sim.ctx.Date());
+        t.eq(worn.livery.key, season, 'the scene says what the boat wears');
+        t.eq(worn.biome.key, season, 'and what the land looks like');
         t.check(worn.theme.tint.length === 3, 'and it has a grade over the picture');
-
-        sim.call('setCostume', sim.ctx.Costume.outfit(0, null));
-        await sim.advance(50);
-        t.eq(sim.internals().costume().livery.name, 'the club colours',
-          'until the app dresses it with the outfit of the costume module');
       }
     },
     {
@@ -1653,6 +1656,7 @@ module.exports = {
       covers: ['app/rowing_display.js:updateGhost', 'app/rowing_display.js:ghostOffsetFor'],
       async run(t) {
         const sim = await sceneUp(t);
+        sim.ctx.RowingAnimation._internals.setGhostStart(0);   // the gentle start has its own test
         await sim.advance(100);
 
         // A ghost that stays where it is: the gap is exactly what the
@@ -1674,6 +1678,7 @@ module.exports = {
       covers: ['app/rowing_display.js:updateGhost'],
       async run(t) {
         const sim = await sceneUp(t);
+        sim.ctx.RowingAnimation._internals.setGhostStart(0);   // the gentle start has its own test
         await sim.advance(100);
 
         // A ghost that rows at three metres a second from the same start:
@@ -1695,6 +1700,7 @@ module.exports = {
       covers: ['app/rowing_display.js:updateGhost'],
       async run(t) {
         const sim = await sceneUp(t);
+        sim.ctx.RowingAnimation._internals.setGhostStart(0);   // the gentle start has its own test
         await sim.advance(100);
 
         // A ghost that stays at ten metres; the player is level with it.

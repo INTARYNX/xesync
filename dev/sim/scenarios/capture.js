@@ -1025,25 +1025,6 @@ module.exports = {
       }
     },
     {
-      name: 'capture/the-number-of-sessions-the-rower-has-done-is-recorded',
-      covers: ['app/controller.js:loadGhost', 'app/controller.js:setSessionCount', 'app/capture.js:mark'],
-      async run(t) {
-        const sim = await captureBuild(t);
-        await t.helpers.loggedIn(sim);
-        await t.helpers.connected(sim);
-        // Le jeu n'est allume qu'en CARP QUEST : c'est lui qui va chercher
-        // le fantome et le nombre de seances.
-        sim.click('#game-panel-rows .gi-row[data-mode="run"]');
-        await sim.advance(200);
-        await t.helpers.row(sim, { seconds: 3 });
-        await sim.advance(6000);
-
-        const counts = named(sim, 'sessionCount');
-        t.eq(counts.length, 2, 'the number of sessions is recorded, both times it was looked up');
-        for (const c of counts) t.eq(c[2], 0, 'and it is zero on a fresh account');
-      }
-    },
-    {
       name: 'capture/the-rower-who-loses-the-connection-is-recorded',
       covers: ['app/controller.js:onDisconnected', 'app/controller.js:onConnectResult', 'app/capture.js:mark'],
       async run(t) {

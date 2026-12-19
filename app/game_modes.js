@@ -6,7 +6,7 @@
 //
 //   ZEN - the measures, the water, and nothing else. No voice, no game:
 //         the scene stays as it is, the hills stay round, the boat
-//         wears the colours it had before there was a dressing. This is
+//         wears the colours of the season, as in every mode. This is
 //         the calm mode the app already had, named the way a rower
 //         names it: no voice, no game, just the water.
 //

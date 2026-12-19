@@ -38,8 +38,13 @@ waits.
 | **GUIDED** (default) | Encouragements, milestones and short challenges. |
 | **CARP QUEST** | A game that says nothing: a score, a chain that makes the world move, the ghost of your best run, and a koi to catch. |
 
-In CARP QUEST the boat and the rower also change colours as you come back,
-session after session. The sky follows the date and the hour, in every mode.
+In all three modes the boat, the rower and the land follow the real season. The
+sky follows the date and the hour, in every mode.
+
+The koi is there to motivate, never to force. Her colour says how hard she is
+to catch compared with your own average: blue is easy, red is middling, black
+is hard. If you tire she slows down, and her colour eases with her. Every koi
+is worth the same.
 
 ### After the session
 
@@ -57,7 +62,8 @@ the phone and sent after your next login.
 ## New in 3.0
 
 - The three ways to row, chosen before the first stroke
-- CARP QUEST: score, chain, the koi, the ghost of your best run, boat colours
+- CARP QUEST: score, chain, the koi and her three colours, the ghost of your best run
+- The boat, the rower and the land wear the colours of the season, in all three modes
 - Score and koi in the history
 - Clearer messages when Bluetooth or the network fails
 - Show the password while typing it; ask for a new confirmation mail

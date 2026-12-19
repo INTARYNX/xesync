@@ -1,14 +1,10 @@
 // =====================================================================
 // costume.test.js - the dressing of the game.
 //
-// The livery is earned by coming back, not by being better than anyone,
-// so the rules worth pinning are: it only ever moves forward, everyone
-// reaches the same hulls at the same pace, and the boat's colours never
-// change what a session is worth.
-//
-// The other thing worth pinning is that the first livery is the boat's
-// own colours: the scene must look exactly as it did before there was a
-// dressing at all.
+// The boat, the rower and the land follow the real season, so the rules
+// worth pinning are: the date alone decides (nothing to earn, nothing to
+// lose), the boat and the land are always in the same season, and the
+// colours never change what a session is worth.
 //
 //   node --test tests/
 // =====================================================================
@@ -23,130 +19,69 @@ function at(y, m, d, h) {
   return new Date(y, m - 1, d, h || 12, 0, 0, 0);
 }
 
-// The colours the scene used before the dressing existed. If these
-// change, every boat in the app changes with them.
-const ORIGINAL = {
-  hullTop: [0.75, 0.92, 0.70],
-  hullBottom: [0.30, 0.50, 0.30],
-  shirt: [0.85, 0.20, 0.15],
-  shorts: [0.15, 0.15, 0.18],
-  cap: [0.10, 0.25, 0.55]
-};
+const SEASON_OF_MONTH = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer',
+  'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'];
 
-test('the first livery is the boat as it was', () => {
-  const lv = Costume.livery(0);
-  assert.equal(lv.key, 'club');
-  assert.deepEqual(lv.hull[0], ORIGINAL.hullTop);
-  assert.deepEqual(lv.hull[1], ORIGINAL.hullBottom);
-  assert.deepEqual(lv.shirt, ORIGINAL.shirt);
-  assert.deepEqual(lv.shorts, ORIGINAL.shorts);
-  assert.deepEqual(lv.cap, ORIGINAL.cap);
-});
+// One day in the middle of each season, in the order of Costume.SEASONS.
+const DAYS = [at(2026, 4, 15), at(2026, 7, 15), at(2026, 10, 15), at(2027, 1, 15)];
 
-test('the livery changes at the thresholds, and only there', () => {
-  const key = (n) => Costume.livery(n).key;
-  assert.equal(key(0), 'club');
-  assert.equal(key(4), 'club');
-  assert.equal(key(5), 'stripe');
-  assert.equal(key(14), 'stripe');
-  assert.equal(key(15), 'dawn');
-  assert.equal(key(39), 'dawn');
-  assert.equal(key(40), 'night');
-  assert.equal(key(99), 'night');
-  assert.equal(key(100), 'gold');
-  assert.equal(key(1000), 'gold');
-});
-
-test('the livery only ever moves forward', () => {
-  // The count can only grow, but the rule must hold even if it does
-  // not: there is no way to lose a livery.
-  let last = '';
-  for (let n = 0; n <= 200; n++) {
-    const key = Costume.livery(n).key;
-    const index = Costume.LIVERIES.findIndex((l) => l.key === key);
-    const previous = Costume.LIVERIES.findIndex((l) => l.key === last);
-    assert.ok(index >= previous, `livery went backwards at ${n} sessions`);
-    last = key;
+test('the season follows the month', () => {
+  for (let m = 1; m <= 12; m++) {
+    assert.equal(Costume.season(at(2026, m, 15)), SEASON_OF_MONTH[m - 1], `month ${m}`);
   }
-  // And a smaller count never gives a richer livery.
-  assert.equal(Costume.livery(3).key, Costume.livery(3).key);
-  assert.ok(Costume.LIVERIES.findIndex((l) => l.key === Costume.livery(3).key) <=
-            Costume.LIVERIES.findIndex((l) => l.key === Costume.livery(50).key));
 });
 
-test('a count that makes no sense is treated as none', () => {
-  for (const bad of [-1, NaN, Infinity, undefined, null, 'x']) {
-    assert.equal(Costume.livery(bad).key, 'club');
+test('the season turns on the first day of the month, at midnight', () => {
+  assert.equal(Costume.season(new Date(2026, 1, 28, 23, 59, 59)), 'winter');
+  assert.equal(Costume.season(new Date(2026, 2, 1, 0, 0, 0)), 'spring');
+  assert.equal(Costume.season(new Date(2026, 10, 30, 23, 59, 59)), 'autumn');
+  assert.equal(Costume.season(new Date(2026, 11, 1, 0, 0, 0)), 'winter');
+  // And the new year changes nothing.
+  assert.equal(Costume.season(new Date(2026, 11, 31)), Costume.season(new Date(2027, 0, 1)));
+});
+
+test('the boat and the land are always in the same season', () => {
+  for (let m = 1; m <= 12; m++) {
+    const day = at(2026, m, 15);
+    assert.equal(Costume.livery(day).key, Costume.season(day));
+    assert.equal(Costume.biome(day).key, Costume.season(day));
   }
+});
+
+test('a date that makes no sense is treated as today', () => {
+  const today = Costume.season(new Date());
+  for (const bad of [new Date('x'), undefined, null, 'x', 42]) {
+    assert.equal(Costume.season(bad), today);
+  }
+});
+
+test('the four seasons do not look alike', () => {
+  const boats = DAYS.map((d) => JSON.stringify(Costume.livery(d).hull));
+  const lands = DAYS.map((d) => JSON.stringify(Costume.biome(d).ridgeFar));
+  assert.equal(new Set(boats).size, 4);
+  assert.equal(new Set(lands).size, 4);
 });
 
 test('the livery is a copy: the catalogue cannot be changed from outside', () => {
-  const lv = Costume.livery(5);
+  const lv = Costume.livery(DAYS[1]);
   lv.hull[0][0] = 0.99;
   lv.shirt[0] = 0.99;
-  const again = Costume.livery(5);
+  const again = Costume.livery(DAYS[1]);
   assert.notEqual(again.hull[0][0], 0.99);
   assert.notEqual(again.shirt[0], 0.99);
 });
 
-test('the land starts as the scene has always drawn it', () => {
-  const bm = Costume.biome(0);
-  assert.equal(bm.key, 'conifers');
-  assert.deepEqual(bm.ridgeFar, [0.78, 0.55, 0.65]);
-  assert.deepEqual(bm.ridgeNear, [0.22, 0.18, 0.30]);
-  assert.deepEqual(bm.tree, [0.19, 0.16, 0.28]);
-});
-
-test('the land changes when the boat changes', () => {
-  // One list of thresholds, two things that follow it: the livery and
-  // the biome. A new boat is also a new place.
-  const key = (n) => Costume.biome(n).key;
-  assert.equal(key(0), 'conifers');
-  assert.equal(key(4), 'conifers');
-  assert.equal(key(5), 'clearing');
-  assert.equal(key(14), 'clearing');
-  assert.equal(key(15), 'autumn');
-  assert.equal(key(39), 'autumn');
-  assert.equal(key(40), 'snow');
-  assert.equal(key(99), 'snow');
-  assert.equal(key(100), 'gold');
-  assert.equal(key(1000), 'gold');
-
-  // And they never drift apart.
-  for (const n of [0, 1, 4, 5, 9, 15, 30, 40, 77, 100, 250]) {
-    assert.equal(Costume.biome(n).key, Costume.biome(n).key);
-    const liveryIndex = Costume.LIVERIES.findIndex((l) => l.key === Costume.livery(n).key);
-    const biomeIndex = Costume.BIOMES.findIndex((b) => b.key === Costume.biome(n).key);
-    assert.equal(biomeIndex, liveryIndex,
-      `at ${n} sessions the boat and the land must be at the same step`);
-  }
-});
-
-test('the land only ever moves forward', () => {
-  let last = '';
-  for (let n = 0; n <= 200; n++) {
-    const key = Costume.biome(n).key;
-    const index = Costume.BIOMES.findIndex((b) => b.key === key);
-    const previous = Costume.BIOMES.findIndex((b) => b.key === last);
-    assert.ok(index >= previous, `the biome went backwards at ${n} sessions`);
-    last = key;
-  }
-});
-
-test('the forest is thicker in some places than in others', () => {
-  // The density is part of the place: a clearing is thinner than a
-  // forest. The first biome keeps the density the scene always had.
-  assert.equal(Costume.biome(0).density, 0.30);
+test('the forest is thicker in some seasons than in others', () => {
   for (const b of Costume.BIOMES) {
     assert.ok(typeof b.density === 'number');
     assert.ok(b.density >= 0 && b.density < 1);
   }
   // And the biome carries it.
-  assert.equal(Costume.biome(40).density, Costume.BIOMES[3].density);
+  assert.equal(Costume.biome(DAYS[3]).density, Costume.BIOMES[3].density);
 });
 
 test('the land carries three colours, and only three', () => {
-  const bm = Costume.biome(15);
+  const bm = Costume.biome(DAYS[2]);
   assert.equal(bm.ridgeFar.length, 3);
   assert.equal(bm.ridgeNear.length, 3);
   assert.equal(bm.tree.length, 3);
@@ -194,8 +129,9 @@ test('a day with no course still gets a theme', () => {
 });
 
 test('the outfit carries everything the scene needs', () => {
-  const outfit = Costume.outfit(15, { dayIndex: 4 });
-  assert.equal(outfit.livery.key, 'dawn');
+  const outfit = Costume.outfit(DAYS[2], { dayIndex: 4 });
+  assert.equal(outfit.livery.key, 'autumn');
+  assert.equal(outfit.biome.key, 'autumn');
   assert.equal(outfit.theme.key, Costume.theme({ dayIndex: 4 }).key);
   // The shader reads six colours and a progress value.
   assert.equal(outfit.livery.hull.length, 2);
@@ -209,18 +145,6 @@ test('the outfit carries everything the scene needs', () => {
   }
 });
 
-test('with the dressing off, the scene is the one before the dressing', () => {
-  const plain = Costume.plain();
-  // The boat's own colours, the first land, and no grade over the frame.
-  assert.equal(plain.livery.key, 'club');
-  assert.equal(plain.biome.key, 'conifers');
-  assert.deepEqual(plain.theme.tint, [1, 1, 1], 'no grade at all');
-  assert.deepEqual(plain.livery.hull[0], ORIGINAL.hullTop);
-  // And it does not depend on the history or the hour: the same scene,
-  // whatever the rower has done.
-  assert.deepEqual(Costume.plain(), Costume.plain());
-});
-
 test('the game says when the livery changed, and only then', () => {
   assert.equal(Costume.changed({ key: 'club' }, { key: 'club' }), false);
   assert.equal(Costume.changed({ key: 'club' }, { key: 'stripe' }), true);
@@ -232,15 +156,9 @@ test('the game says when the livery changed, and only then', () => {
 test('every livery looks like a boat and a rower', () => {
   for (const l of Costume.LIVERIES) {
     assert.ok(l.key && l.name, 'a livery needs a key and a name');
-    assert.ok(typeof l.at === 'number' && l.at >= 0);
     assert.equal(l.hull.length, 2);
     for (const c of [l.shirt, l.shorts, l.cap, l.hull[0], l.hull[1]]) {
       assert.equal(c.length, 3);
     }
-  }
-  // The thresholds are strictly increasing, so each livery is reached
-  // at its own moment.
-  for (let i = 1; i < Costume.LIVERIES.length; i++) {
-    assert.ok(Costume.LIVERIES[i].at > Costume.LIVERIES[i - 1].at);
   }
 });

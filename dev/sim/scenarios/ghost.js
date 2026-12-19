@@ -29,13 +29,12 @@ const PX = 406;
 const JUMP_PX = 8;
 
 // What the phone keeps is scoped by the account AND by the server it
-// logged in to: a ghost to race or a livery earned on one account must
-// not dress the next.
+// logged in to: a ghost to race on one account must not show on the
+// next.
 function scope(sim) {
   return (sim.ui().username || 'guest') + '@' + sim.ctx.XESYNC_CONFIG.apiBaseUrl;
 }
 function ghostKey(sim) { return 'xesync.ghostProfile.v2.' + scope(sim); }
-function countKey(sim) { return 'xesync.sessionCount.v2.' + scope(sim); }
 
 // CARP QUEST: the only mode with a ghost on the water.
 async function carpQuest(sim) {
@@ -396,7 +395,6 @@ module.exports = {
         t.check(!!sim.localStorage.getItem(mine), 'the phone keeps the profile of the best run');
         t.includes(mine, USER, 'the key says whose it is');
         t.includes(mine, sim.ctx.XESYNC_CONFIG.apiBaseUrl, 'and which server it came from');
-        t.check(!!sim.localStorage.getItem(countKey(sim)), 'the phone keeps the count of the sessions too');
 
         // Another account on the same phone: not this rower's ghost.
         const other = 'xesync.ghostProfile.v2.bob@' + sim.ctx.XESYNC_CONFIG.apiBaseUrl;
@@ -431,7 +429,7 @@ module.exports = {
     },
     {
       name: 'ghost/the-old-phone-wide-keys-are-dropped',
-      covers: ['app/controller.js:dropLegacyCaches', 'app/controller.js:loadCachedSessionCount'],
+      covers: ['app/controller.js:dropLegacyCaches'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
         await t.helpers.loggedIn(sim);
@@ -520,6 +518,7 @@ module.exports = {
       covers: ['app/rowing_display.js:updateGhost'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
+        sim.ctx.RowingAnimation._internals.setGhostStart(0);   // the gentle start has its own test
         await t.helpers.loggedIn(sim);
         await t.helpers.connected(sim);
         await carpQuest(sim);
@@ -573,6 +572,7 @@ module.exports = {
       covers: ['app/ghost.js:isVisible', 'app/ghost.js:gapMetres', 'app/rowing_display.js:updateGhost'],
       async run(t) {
         const sim = await t.boot({ seed: 11 });
+        sim.ctx.RowingAnimation._internals.setGhostStart(0);   // the gentle start has its own test
         await t.helpers.loggedIn(sim);
         await t.helpers.connected(sim);
         await carpQuest(sim);

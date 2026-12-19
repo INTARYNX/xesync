@@ -577,3 +577,36 @@ test('when the session is paused the koi lets go, wherever it is', () => {
   assert.equal(evt && evt.type, 'fish_dived');
   assert.equal(state.fish.present, false);
 });
+
+// The colour of the koi says how hard she is: 0 easy, 0.5 middling, 1 hard.
+const DRAWN = { fishMarginMin: 0.06, fishMarginMax: 0.14 };
+
+test('a koi surfaces as easy, middling or hard, by what she takes off the average', () => {
+  const state = knownRun(4, DRAWN);
+  assert.equal(RunScore.fishState(state).tough, 0.5, 'no koi yet: the middle');
+  row(state, I.FISH_FIRST_S, 24, 4);
+  const f = state.fish;
+  [[0.065, 1], [0.10, 0.5], [0.135, 0]].forEach(([margin, tough]) => {
+    f.margin = margin;
+    f.speed = f.startSpeed = 4 * (1 - margin);
+    assert.equal(RunScore.fishState(state).tough, tough, 'margin ' + margin);
+  });
+});
+
+test('a hard koi that eases off for a tired rower turns colour gently, down to easy', () => {
+  const state = knownRun(4, DRAWN);
+  row(state, I.FISH_FIRST_S, 24, 4);
+  const f = state.fish;
+  f.margin = 0.065;
+  f.speed = f.startSpeed = 4 * (1 - f.margin);
+  let last = RunScore.fishState(state).tough;
+  assert.equal(last, 1);
+  for (let s = 0; s < 40 && f.present; s++) {
+    row(state, 1, 22, 3.3);
+    const now = RunScore.fishState(state).tough;
+    assert.ok(now <= last, 'never harder again');
+    assert.ok(last - now < 0.35, 'no jump: ' + last.toFixed(2) + ' to ' + now.toFixed(2));
+    last = now;
+  }
+  assert.equal(last, 0, 'she ends easy');
+});

@@ -51,6 +51,8 @@ var RowingAnimation = (function() {
     // being landed; the scene swims it, and says nothing.
     var fishOn = 0;
     var fishHold = 0;
+    // How hard she is, 0 easy .. 1 hard (see fishTough): the shader colours her.
+    var fishTough = 0.5;
     // How far she is from the boat, as a share of where she surfaced: 1 at her
     // station, 0 caught, more than 1 while she pulls away.
     var fishLead = 1;
@@ -301,6 +303,7 @@ var RowingAnimation = (function() {
         gl.uniform1f(uniforms.u_koiY, koiY);
         gl.uniform1f(uniforms.u_koiScale, koiScaleNow());
         gl.uniform1f(uniforms.u_koiHold, hold);
+        gl.uniform1f(uniforms.u_koiTough, fishTough);
         gl.uniform1f(uniforms.u_koiFade, fade);
         gl.uniform1f(uniforms.u_koiYaw, Math.sin(swim * 0.42) * 0.08);
         gl.uniform1f(uniforms.u_koiSwim, swim);
@@ -340,6 +343,11 @@ var RowingAnimation = (function() {
     // The same when its run comes to an end while it is still in the picture:
     // it fades over its last seconds instead of vanishing where it is.
     var GHOST_END_FADE_S = 2;
+    // The start: a rower gets up to speed, a recorded run is at speed from
+    // its first second. The ghost starts beside the boat, and the gap between
+    // them opens to its true size over these seconds.
+    var GHOST_START_S = 30;
+    var ghostStartS = GHOST_START_S;    // the tests of the drawing set it to 0
     // The picture when it has no size yet: a phone held sideways.
     var GHOST_ASPECT = 2.2;
     // How fast the ghost may travel on the screen, in units a second. The
@@ -386,7 +394,7 @@ var RowingAnimation = (function() {
       return aspect / 2;
     }
     // The dressing. The livery of the boat and the kit of the rower
-    // come from costume.js, which reads them off the rower's history;
+    // come from costume.js, which reads them off the date;
     // the theme is the grade of the hour. The scene only wears them.
     //
     // The scene is dressed as soon as it loads, not when the GL program
@@ -449,11 +457,11 @@ var RowingAnimation = (function() {
 
     function clamp01(x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
 
-    // The outfit the scene starts in: the club livery and no grade over
-    // the frame. The controller replaces it as soon as it knows the
-    // rower's history and the hour's weather.
+    // The outfit the scene starts in: the season's, and no grade over the
+    // frame - the controller adds the hour's when the game is on. Without
+    // costume.js (the standalone page), the boat's own colours.
     function defaultCostume() {
-        if (typeof Costume !== 'undefined') return Costume.outfit(0, null);
+        if (typeof Costume !== 'undefined') return Costume.outfit(new Date(), null);
         return {
             livery: { key: 'club', hull: [[0.75, 0.92, 0.70], [0.30, 0.50, 0.30]],
                       shirt: [0.85, 0.20, 0.15], shorts: [0.15, 0.15, 0.18],
@@ -887,7 +895,8 @@ var RowingAnimation = (function() {
       // a run goes on. If the rower stops, the gap opens - and at the true
       // distance, the ghost goes on rowing and leaves the picture.
       var gap = Ghost.gapMetres(ghostProfile, elapsed, distance);
-      var target = ghostOffsetFor(gap);
+      var opening = ghostStartS > 0 ? smoothstep01(0, ghostStartS, elapsed) : 1;
+      var target = ghostOffsetFor(gap * opening);
       // How far the picture reaches: the ghost is out of it once its own
       // hull has passed the edge.
       var half = sceneHalfWidth() + GHOST_BOAT_HALF;
@@ -1267,6 +1276,7 @@ var RowingAnimation = (function() {
             u_koiY:      gl.getUniformLocation(prog, 'u_koiY'),
             u_koiScale:  gl.getUniformLocation(prog, 'u_koiScale'),
             u_koiHold:   gl.getUniformLocation(prog, 'u_koiHold'),
+            u_koiTough:  gl.getUniformLocation(prog, 'u_koiTough'),
             u_koiFade:   gl.getUniformLocation(prog, 'u_koiFade'),
             u_koiYaw:    gl.getUniformLocation(prog, 'u_koiYaw'),
             u_koiSwim:   gl.getUniformLocation(prog, 'u_koiSwim'),
@@ -1391,6 +1401,7 @@ var RowingAnimation = (function() {
         setFish: function(st) {
             var present = !!(st && st.present);
             var landed = !!(st && st.landed);
+            if (st && typeof st.tough === 'number' && isFinite(st.tough)) fishTough = clamp01(st.tough);
             fishHold = (st && typeof st.hold === 'number' && isFinite(st.hold))
                 ? clamp01(st.hold)
                 : 0;
@@ -1498,6 +1509,7 @@ var RowingAnimation = (function() {
             costumeKey: function () { return costumeKey; },
             liverySweep: function () { return liverySweep; },
             updateGhost: updateGhost,
+            setGhostStart: function (s) { ghostStartS = s; },
             sessionElapsed: function () { return sessionElapsed; },
             currentDistance: function () { return currentDistance; },
             CHAIN_TIME_SCALE: CHAIN_TIME_SCALE,
