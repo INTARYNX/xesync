@@ -42,7 +42,7 @@
     s.textContent = w[1];
     b.appendChild(im);
     b.appendChild(s);
-    b.addEventListener('click', function () { choose(w[0]); });
+    b.addEventListener('click', function () { pageUp = true; choose(w[0]); });
     waters.appendChild(b);
   });
 
@@ -62,18 +62,24 @@
     loading.classList.toggle('on', on);
   }
   // What is there at once, in every browser: a picture, then a short film of
-  // the same scene. The live one takes over where the film is.
-  var shown = '';
+  // the same scene. The live one takes over where the film is. The film weighs
+  // more than the rest of the page: it is asked for once the page has loaded,
+  // and only while the water is on screen.
+  var shown = '', filmed = '', pageUp = false;
   function showLoop() {
     var name = picture(chosen);
     if (shown !== name) {
       shown = name;
       poster.src = name + '.webp' + DRAWN;
       loop.classList.remove('on');
-      busy(true);
-      if (quiet()) loop.removeAttribute('src'); else loop.src = name + '.mp4' + DRAWN;
+      if (quiet()) busy(true);
     }
-    if (!quiet() && inView && !document.hidden) {
+    if (pageUp && !quiet() && inView && !document.hidden) {
+      if (filmed !== name) {
+        filmed = name;
+        busy(true);
+        loop.src = name + '.mp4' + DRAWN;
+      }
       var p = loop.play();
       if (p) p.catch(function () {});
     } else loop.pause();
@@ -198,5 +204,13 @@
   mark(false);
   showLoop();
   turnWord();
-  setTimeout(prepare, 4000);      // the film never came
+  var started = false;
+  function start() {
+    if (started) return;
+    started = pageUp = true;
+    if (!live) showLoop();
+    setTimeout(prepare, 4000);    // the film never came
+  }
+  if (document.readyState === 'complete') start(); else window.addEventListener('load', start);
+  setTimeout(start, 5000);        // something else on the page hangs
 })();
