@@ -37,6 +37,7 @@ function makeGL(canvas) {
     getShaderInfoLog() { return ''; },
     createProgram() { const p = { shaders: [], linked: false }; state.programs.push(p); return p; },
     attachShader(p, s) { p.shaders.push(s); },
+    getAttachedShaders(p) { return p.shaders.slice(); },
     linkProgram(p) { p.linked = true; },
     getProgramParameter() { return true; },
     getProgramInfoLog() { return ''; },
@@ -51,6 +52,7 @@ function makeGL(canvas) {
     viewport(x, y, wd, ht) { state.viewport = [x, y, wd, ht]; },
     uniform1f(loc, v) { record(locNames.get(loc) || '?', [v]); },
     uniform3f(loc, a, b, c) { record(locNames.get(loc) || '?', [a, b, c]); },
+    uniform4f(loc, a, b, c, d) { record(locNames.get(loc) || '?', [a, b, c, d]); },
     drawArrays() { state.draws++; }
   };
   // What the simulation reads back: the numbers, not the functions.

@@ -101,6 +101,8 @@
   <div id="screen-rowing" class="screen" style="position:relative;">
     <!-- The colours of the season first: the scene wears them from the start. -->
     <script src="costume.js"></script>
+    <script src="decors_glsl.js"></script>
+    <script src="decors.js"></script>
     <!-- ROWING_DISPLAY -->
     <div id="loading-overlay" class="rowing-overlay visible">
       <div class="big-label">LOADING...</div>
@@ -114,17 +116,20 @@
   <!-- ── START MENU (the screen that waits for the first stroke) ───────────
        The session always starts cold - the score, the chain and the lift
        all begin at zero - so the rower is asked not to row yet. This is
-       also where the three ways to row are chosen: three big rows, because
-       the phone is on the rower's console and not in the hand. Nothing else
+       also where the scenery is chosen (a strip of pictures to slide) and the
+       three ways to row: three big rows, because the phone is on the rower's
+       console and not in the hand. Nothing else
        is on screen: the scene and the measures wait for the real start. -->
   <div id="screen-ready" class="screen">
     <div id="game-panel" class="game-panel">
       <!-- The two things to do, in order. -->
       <div class="gi-head">
-        <div class="gi-step"><span class="gi-num">1</span>PICK A MODE</div>
+        <div class="gi-step"><span class="gi-num">1</span>PICK A SCENE AND A MODE</div>
         <div class="gi-arrow" aria-hidden="true">&rarr;</div>
-        <div class="gi-step"><span class="gi-num">2</span>THEN START ROWING</div>
+        <div class="gi-step"><span class="gi-num">2</span>START ROWING</div>
       </div>
+      <!-- The scenery: the picture in the middle is the chosen one. -->
+      <div id="decor-strip" class="ds-strip" aria-label="scenery"></div>
       <div id="game-panel-rows" class="gi-rows"></div>
       <!-- The rower started before choosing: the session has not started. -->
       <div id="game-too-early" class="gi-too-early" role="alert">
@@ -188,6 +193,7 @@
   <script src="ghost.js"></script>
   <script src="game_modes.js"></script>
   <script src="game_modes_view.js"></script>
+  <script src="decors_view.js"></script>
   <script src="run_view.js"></script>
   <script src="controller.js"></script>
   <script src="debug_sim.js"></script>

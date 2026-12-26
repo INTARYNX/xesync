@@ -29,15 +29,8 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..', '..');
 const DOSSIER = path.join(ROOT, 'decors');
 
-// Les ancres : le texte exact qui borde chaque morceau dans le shader de l'app.
-const ANCRES = {
-  tao: 'const float TAU = 6.2831853;',
-  main: '    void main(){',
-  fond: '      // ============ BACKGROUND ============',
-  rameur: '      // ============ ROWER ANIMATION ============',
-  meteo: '      // A shower late in the morning',
-  fin: '      // The theme of the hour, laid over the frame'
-};
+// La coupe et le collage sont ceux de l'app : app/decors.js.
+const Decors = require('../../app/decors.js');
 
 function lireApp() {
   const html = fs.readFileSync(path.join(ROOT, 'app', 'rowing_display.html'), 'utf8');
@@ -49,50 +42,11 @@ function lireApp() {
   return { vs: norm(vs[1]), fs: norm(fsSrc[1]) };
 }
 
-function position(src, ancre, nom) {
-  const i = src.indexOf(ancre);
-  if (i < 0) throw new Error('ancre introuvable (' + nom + ') : ' + ancre);
-  return i;
-}
-
-// Les morceaux du shader de l'app, dans l'ordre du fichier.
+// Les morceaux du shader de l'app.
 function morceaux() {
   const app = lireApp();
-  const src = app.fs;
-  const iTao = position(src, ANCRES.tao, 'TAU');
-  const iMain = position(src, ANCRES.main, 'main');
-  const iFond = position(src, ANCRES.fond, 'fond');
-  const iRameur = position(src, ANCRES.rameur, 'rameur');
-  const iMeteo = position(src, ANCRES.meteo, 'meteo');
-  const iFin = position(src, ANCRES.fin, 'fin');
-  if (!(iTao < iMain && iMain < iFond && iFond < iRameur && iRameur < iMeteo && iMeteo < iFin)) {
-    throw new Error("les ancres ne sont pas dans l'ordre attendu");
-  }
-  return {
-    vs: app.vs,
-    prelude: src.slice(0, iTao + ANCRES.tao.length) + '\n',
-    tete: src.slice(iMain, iFond),
-    queue: src.slice(iRameur, iMeteo),
-    fin: src.slice(iFin)
-  };
+  return Object.assign({ vs: app.vs }, Decors.cut(app.fs));
 }
-
-const APPEL_FOND = [
-  '      // ============ LE DECOR (ciel et terre au-dessus de la ligne d\'eau, eau en dessous) ============',
-  '      if (y > horizon) {',
-  '        col = decorSky(P, u, y, horizon, flow, aspect);',
-  '      } else {',
-  '        col = decorWater(P, u, y, horizon, flow, aspect);',
-  '      }',
-  ''
-].join('\n');
-
-const APPEL_DEVANT = [
-  '',
-  '      // ============ LE DECOR, DEVANT LE BATEAU (meteo, lumieres, brume) ============',
-  '      col = decorOver(col, P, u, y, horizon, flow);',
-  ''
-].join('\n');
 
 function listerDecors() {
   return fs.readdirSync(DOSSIER)
@@ -105,18 +59,10 @@ function assembler(nom) {
   const communs = fs.readFileSync(path.join(DOSSIER, 'communs.glsl'), 'utf8');
   const decor = fs.readFileSync(path.join(DOSSIER, nom), 'utf8');
   const aides = fs.readFileSync(path.join(DOSSIER, 'aides.glsl'), 'utf8');
-  const debut = [
-    m.prelude,
-    '    // ================= BOITE A OUTILS DU DECOR (decors/communs.glsl) =================',
-    communs,
-    '    // ================= AIDES (decors/aides.glsl) =================',
-    aides,
-    '    // ================= DECOR : ' + nom + ' ================='
-  ].join('\n');
-  const shader = [debut, decor, m.tete, APPEL_FOND, m.queue, APPEL_DEVANT, m.fin].join('\n');
+  const shader = Decors.join(m, communs, aides, decor);
   // Ou se trouve le decor dans le shader assemble : une erreur de
   // compilation donne un numero de ligne, on veut la ligne du fichier.
-  const ligneDebut = debut.split('\n').length + 1;
+  const ligneDebut = [m.prelude, communs, aides].join('\n').split('\n').length + 1;
   const ligneFin = ligneDebut + decor.split('\n').length - 1;
   return { vs: m.vs, fs: shader, nom, ligneDebut, ligneFin };
 }
@@ -143,7 +89,7 @@ function expliquerErreur(message, res) {
   return details.length ? details.join('\n') : message;
 }
 
-module.exports = { assembler, listerDecors, morceaux, lireApp, expliquerErreur, ANCRES, DOSSIER, ROOT };
+module.exports = { assembler, listerDecors, morceaux, lireApp, expliquerErreur, DOSSIER, ROOT };
 
 if (require.main === module) {
   const nom = process.argv[2];

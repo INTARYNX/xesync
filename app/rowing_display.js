@@ -473,6 +473,72 @@ var RowingAnimation = (function() {
         };
     }
 
+    // --- The scenery ---------------------------------------------------
+    //
+    // decors.js holds the sceneries; the controller says which one with
+    // setDecor(). Without it (the standalone page) the scene is the river
+    // of rowing_display.html, and it is also what is drawn if a phone
+    // refuses the shader of a scenery: never a black screen.
+    var decorKey = null;
+    // A scenery chosen while the scene runs is compiled aside, and takes
+    // the place of the current one when it is ready: { prog, key }.
+    var nextProgram = null;
+    // The scenery the current program draws. Building one can hold the
+    // screen for a while, so it waits until the rower has stopped sliding
+    // from one picture to the next.
+    var programKey = null;
+    var decorChosenAt = 0;
+    var DECOR_REST_S = 0.7;
+    var parallelExt = null;
+    // The season worn by FOUR SEASONS: the real one at the start, the next
+    // one every 30 minutes of the session (Decors.seasonAt).
+    var seasonWorn = -1;
+
+    function followsSeasons() {
+        var d = typeof Decors !== 'undefined' && typeof Costume !== 'undefined' &&
+                decorKey ? Decors.find(decorKey) : null;
+        return !!(d && d.seasons);
+    }
+    function seasonNow() {
+        var start = Math.max(0, Costume.SEASONS.indexOf(costume.livery.key));
+        // The session clock comes once a second: carried on in between.
+        var since = havePacket
+            ? clamp01((performance.now() / 1000 - packetAt) / EXTRAPOLATE_MAX_S) * EXTRAPOLATE_MAX_S
+            : 0;
+        return Decors.seasonAt(start, sessionElapsed + since);
+    }
+    // The boat changes with the season, half way through the change, and a
+    // sweep of light says so - as for any change of livery.
+    function followSeason() {
+        if (!followsSeasons()) { seasonWorn = -1; return; }
+        var index = seasonNow().index;
+        if (seasonWorn >= 0 && index !== seasonWorn && sessionElapsed >= Decors.SEASON_S) {
+            liverySweepT = 1;
+            liverySweep = 1;
+        }
+        seasonWorn = index;
+    }
+    function mix3(a, b, k) {
+        return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+    }
+    // What the scene wears right now: the outfit it was given, or the one
+    // of the season FOUR SEASONS has reached.
+    function wornOutfit() {
+        if (!followsSeasons()) return { livery: costume.livery, biome: costume.biome, weights: null };
+        var s = seasonNow();
+        var a = Costume.BIOMES[s.from], b = Costume.BIOMES[s.to];
+        return {
+            livery: Costume.LIVERIES[s.index],
+            biome: {
+                ridgeFar: mix3(a.ridgeFar, b.ridgeFar, s.k),
+                ridgeNear: mix3(a.ridgeNear, b.ridgeNear, s.k),
+                tree: mix3(a.tree, b.tree, s.k),
+                density: a.density + (b.density - a.density) * s.k
+            },
+            weights: Decors.seasonWeights(s)
+        };
+    }
+
     // Put the outfit on the GPU: the colours of the livery, the colours
     // of the land, and the theme's grade. Called when the program is
     // linked - a WebGL uniform starts at zero, and a tint of zero would
@@ -480,8 +546,9 @@ var RowingAnimation = (function() {
     // and cannot go stale.
     function dressScene() {
         if (!gl || !uniforms || !costume) return;
-        var lv = costume.livery;
-        var bm = costume.biome;
+        var worn = wornOutfit();
+        var lv = worn.livery;
+        var bm = worn.biome;
         var th = costume.theme;
         gl.uniform3f(uniforms.uHullA,  lv.hull[0][0], lv.hull[0][1], lv.hull[0][2]);
         gl.uniform3f(uniforms.uHullB,  lv.hull[1][0], lv.hull[1][1], lv.hull[1][2]);
@@ -494,6 +561,9 @@ var RowingAnimation = (function() {
             gl.uniform3f(uniforms.uRidgeNear, bm.ridgeNear[0], bm.ridgeNear[1], bm.ridgeNear[2]);
             gl.uniform3f(uniforms.uTree,      bm.tree[0], bm.tree[1], bm.tree[2]);
             gl.uniform1f(uniforms.uTreeDensity, typeof bm.density === 'number' ? bm.density : 0.3);
+        }
+        if (worn.weights) {
+            gl.uniform4f(uniforms.uSaison, worn.weights[0], worn.weights[1], worn.weights[2], worn.weights[3]);
         }
     }
 
@@ -823,16 +893,6 @@ var RowingAnimation = (function() {
 
     var tracker = createPhaseTracker();
 
-    function compile(type, src) {
-        var sh = gl.createShader(type);
-        gl.shaderSource(sh, src);
-        gl.compileShader(sh);
-        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-            console.error('Shader compile error:', gl.getShaderInfoLog(sh));
-        }
-        return sh;
-    }
-
     // Sizes a canvas's backing buffer to its CSS box at the current
     // device pixel ratio. The one canvas of the scene (glCanvas) has
     // to be sized this way, or the picture is drawn at the wrong scale.
@@ -943,6 +1003,7 @@ var RowingAnimation = (function() {
     // on the water. Returns the phase to draw.
     function advanceScene(now, dt) {
         updateGhost();
+        followSeason();
 
         // The scene's own clock. It runs faster while the chain is up, so
         // the water moves, the day turns and the weather changes more
@@ -1030,6 +1091,7 @@ var RowingAnimation = (function() {
     }
 
     function frame() {
+        swapProgramWhenReady();
         resize();
         var now = performance.now() / 1000;
         var dt = now - lastT;
@@ -1203,61 +1265,86 @@ var RowingAnimation = (function() {
         rafId = requestAnimationFrame(framePhases);
     }
 
-    function initRowing() {
-        if (rafId) {
-            cancelAnimationFrame(rafId);
-            rafId = null;
+    // Starts building the program of a scenery (null: the app's own river)
+    // and does not wait for it: asking for the result is what waits.
+    function startProgram(key) {
+        var source = document.getElementById('fs').textContent;
+        if (key && typeof Decors !== 'undefined') {
+            try {
+                source = Decors.assemble(source, key) || source;
+            } catch (e) {
+                console.error('Scenery not assembled:', e.message);
+            }
         }
-
-        if (renderMode() === 'phases') {
-            initPhases();
-            return;
+        var prog = gl.createProgram();
+        var sources = [[gl.VERTEX_SHADER, document.getElementById('vs').textContent],
+                       [gl.FRAGMENT_SHADER, source]];
+        for (var i = 0; i < 2; i++) {
+            var sh = gl.createShader(sources[i][0]);
+            gl.shaderSource(sh, sources[i][1]);
+            gl.compileShader(sh);
+            gl.attachShader(prog, sh);
+            // Released with the program: a linked program keeps what it needs.
+            gl.deleteShader(sh);
         }
-
-        // Let the previous scene's program and buffer go: every reconnect
-        // built new ones and kept the old ones alive.
-        if (gl) {
-            try { if (glProgram) gl.deleteProgram(glProgram); } catch (e) {}
-            try { if (glBuffer) gl.deleteBuffer(glBuffer); } catch (e) {}
-        }
-        glProgram = null;
-        glBuffer = null;
-
-        var canvas = document.getElementById('glCanvas');
-        gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-        if (!gl) {
-            document.getElementById('wrapper').innerHTML =
-                '<p style="color:#fff;padding:20px">WebGL not supported</p>';
-            return;
-        }
-
-        glProgram = gl.createProgram();
-        var prog = glProgram;
-        var vs = compile(gl.VERTEX_SHADER,
-            document.getElementById('vs').textContent);
-        var fs = compile(gl.FRAGMENT_SHADER,
-            document.getElementById('fs').textContent);
-        gl.attachShader(prog, vs);
-        gl.attachShader(prog, fs);
+        // The same place in every program, so changing the program does not
+        // have to set the buffer again.
+        gl.bindAttribLocation(prog, 0, 'a_pos');
         gl.linkProgram(prog);
-        // Once linked the program keeps what it needs: the shader objects
-        // themselves can be released.
-        try { gl.deleteShader(vs); gl.deleteShader(fs); } catch (e) {}
+        return prog;
+    }
+
+    // This phone cannot draw that scenery: say why, and draw the river.
+    function refuseScenery(prog) {
+        reportProgram(prog);
+        gl.deleteProgram(prog);
+        decorKey = null;
+        var river = startProgram(null);
+        reportProgram(river);
+        return river;
+    }
+
+    // What went wrong with a program, if anything did.
+    function reportProgram(prog) {
+        if (gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+        (gl.getAttachedShaders(prog) || []).forEach(function (sh) {
+            if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+                console.error('Shader compile error:', gl.getShaderInfoLog(sh));
+            }
+        });
+        console.error('Shader link error:', gl.getProgramInfoLog(prog));
+    }
+
+    // A scenery chosen on the start menu: compiled while the current one
+    // goes on being drawn, then swapped in.
+    function swapProgramWhenReady() {
+        if (nextProgram && nextProgram.key !== decorKey) {
+            gl.deleteProgram(nextProgram.prog);     // changed their mind
+            nextProgram = null;
+        }
+        if (decorKey === programKey) return;
+        if (!nextProgram) {
+            if (performance.now() / 1000 - decorChosenAt < DECOR_REST_S) return;
+            nextProgram = { prog: startProgram(decorKey), key: decorKey };
+            return;
+        }
+        if (parallelExt) {
+            if (!gl.getProgramParameter(nextProgram.prog, parallelExt.COMPLETION_STATUS_KHR)) return;
+        }
+        var prog = nextProgram.prog;
+        var ready = gl.getProgramParameter(prog, gl.LINK_STATUS);
+        nextProgram = null;
+        if (!ready) prog = refuseScenery(prog);
+        var old = glProgram;
+        glProgram = prog;
+        programKey = decorKey;
         gl.useProgram(prog);
+        uniforms = locateUniforms(prog);
+        if (old) gl.deleteProgram(old);
+    }
 
-        glBuffer = gl.createBuffer();
-        var buf = glBuffer;
-        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
-            -1,-1,  1,-1,  -1, 1,
-            -1, 1,  1,-1,   1, 1
-        ]), gl.STATIC_DRAW);
-
-        var aPos = gl.getAttribLocation(prog, 'a_pos');
-        gl.enableVertexAttribArray(aPos);
-        gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
-
-        uniforms = {
+    function locateUniforms(prog) {
+        return {
             uTime:   gl.getUniformLocation(prog, 'u_time'),
             uDay:    gl.getUniformLocation(prog, 'u_day'),
             uSpeed:  gl.getUniformLocation(prog, 'u_speed'),
@@ -1291,8 +1378,63 @@ var RowingAnimation = (function() {
             uRidgeFar:   gl.getUniformLocation(prog, 'u_ridgeFar'),
             uRidgeNear:  gl.getUniformLocation(prog, 'u_ridgeNear'),
             uTree:       gl.getUniformLocation(prog, 'u_tree'),
-            uTreeDensity: gl.getUniformLocation(prog, 'u_treeDensity')
+            uTreeDensity: gl.getUniformLocation(prog, 'u_treeDensity'),
+            uSaison:     gl.getUniformLocation(prog, 'u_saison')
         };
+    }
+
+    function initRowing() {
+        if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+        }
+
+        if (renderMode() === 'phases') {
+            initPhases();
+            return;
+        }
+
+        // Let the previous scene's program and buffer go: every reconnect
+        // built new ones and kept the old ones alive.
+        if (gl) {
+            try { if (glProgram) gl.deleteProgram(glProgram); } catch (e) {}
+            try { if (glBuffer) gl.deleteBuffer(glBuffer); } catch (e) {}
+        }
+        if (gl && nextProgram) {
+            try { gl.deleteProgram(nextProgram.prog); } catch (e) {}
+        }
+        nextProgram = null;
+        glProgram = null;
+        glBuffer = null;
+
+        var canvas = document.getElementById('glCanvas');
+        gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+        if (!gl) {
+            document.getElementById('wrapper').innerHTML =
+                '<p style="color:#fff;padding:20px">WebGL not supported</p>';
+            return;
+        }
+
+        parallelExt = gl.getExtension('KHR_parallel_shader_compile');
+        var prog = startProgram(decorKey);
+        if (!decorKey) reportProgram(prog);
+        else if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) prog = refuseScenery(prog);
+        glProgram = prog;
+        programKey = decorKey;
+        gl.useProgram(prog);
+
+        glBuffer = gl.createBuffer();
+        var buf = glBuffer;
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+            -1,-1,  1,-1,  -1, 1,
+            -1, 1,  1,-1,   1, 1
+        ]), gl.STATIC_DRAW);
+
+        gl.enableVertexAttribArray(0);        // a_pos, see startProgram
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+        uniforms = locateUniforms(prog);
 
         // The scene never waits to be dressed: it shows the boat as it
         // always was, and changes when the history says so.
@@ -1455,6 +1597,14 @@ var RowingAnimation = (function() {
                 liverySweep = 1;
             }
         },
+        // The scenery (see decors.js). Before initRowing() it is only noted;
+        // while the scene runs, frame() builds it aside and swaps it in.
+        setDecor: function(key) {
+            if (typeof Decors === 'undefined' || !Decors.find(key) || key === decorKey) return;
+            decorKey = key;
+            decorChosenAt = performance.now() / 1000;
+            seasonWorn = -1;
+        },
         // Exposed for tests: the scene's half of the game layer, so a
         // test can check that the chain really reaches the renderer.
         _internals: {
@@ -1506,6 +1656,10 @@ var RowingAnimation = (function() {
             BOAT_LIFT: BOAT_LIFT,
             FISH_RISE_DEPTH: FISH_RISE_DEPTH,
             costume: function () { return costume; },
+            decor: function () { return decorKey; },
+            decorPending: function () { return decorKey !== programKey; },
+            wornOutfit: wornOutfit,
+            followSeason: followSeason,
             costumeKey: function () { return costumeKey; },
             liverySweep: function () { return liverySweep; },
             updateGhost: updateGhost,
@@ -1553,4 +1707,5 @@ var pulseChain = RowingAnimation.pulseChain;
 var setSceneDay = RowingAnimation.setSceneDay;
 var setGhostProfile = RowingAnimation.setGhostProfile;
 var setCostume = RowingAnimation.setCostume;
+var setDecor = RowingAnimation.setDecor;
 var setFish = RowingAnimation.setFish;

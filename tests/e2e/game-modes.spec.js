@@ -33,7 +33,7 @@ test.describe('the three ways to row', () => {
     await expect(page.locator('#screen-ready.active')).toBeVisible();
     await expect(page.locator('#game-panel')).toBeVisible();
     await expect(page.locator('.gi-step')).toHaveCount(2);
-    await expect(page.locator('.gi-step').first()).toContainText('PICK A MODE');
+    await expect(page.locator('.gi-step').first()).toContainText('PICK A SCENE AND A MODE');
     await expect(page.locator('.gi-step').nth(1)).toContainText('START ROWING');
 
     // Three choices, and one of them is the one.
@@ -45,7 +45,7 @@ test.describe('the three ways to row', () => {
     await expect(page.locator('#screen-rowing.active')).toHaveCount(0);
   });
 
-  test('the menu is three big rows, one under the other, on a phone sideways', async ({ page }) => {
+  test('the menu is three big tiles, side by side, on a phone sideways', async ({ page }) => {
     test.setTimeout(40000);
     // A phone sideways, on the rower's console: the app is landscape-locked, and
     // this is the screen that is read from there and tapped with a thumb.
@@ -59,17 +59,23 @@ test.describe('the three ways to row', () => {
     const boxes = [];
     for (let i = 0; i < 3; i++) boxes.push(await tiles.nth(i).boundingBox());
 
-    // Big enough to hit without aiming: as wide as the screen, and tall.
+    // Big enough to hit without aiming.
     for (const b of boxes) {
       expect(b.height).toBeGreaterThan(70);
-      expect(b.width).toBeGreaterThan(700);
+      expect(b.width).toBeGreaterThan(200);
     }
 
-    // One under the other, in the order they are offered - not side by side.
-    expect(Math.abs(boxes[0].x - boxes[1].x)).toBeLessThan(2);
-    expect(Math.abs(boxes[1].x - boxes[2].x)).toBeLessThan(2);
-    expect(boxes[0].y).toBeLessThan(boxes[1].y);
-    expect(boxes[1].y).toBeLessThan(boxes[2].y);
+    // Side by side, in the order they are offered: the sceneries are above.
+    expect(Math.abs(boxes[0].y - boxes[1].y)).toBeLessThan(2);
+    expect(Math.abs(boxes[1].y - boxes[2].y)).toBeLessThan(2);
+    expect(boxes[0].x).toBeLessThan(boxes[1].x);
+    expect(boxes[1].x).toBeLessThan(boxes[2].x);
+
+    // What each mode does is read whole: no line is cut by its tile.
+    for (let i = 0; i < 3; i++) {
+      const hint = await tiles.nth(i).locator('.gi-hint').boundingBox();
+      expect(hint.y + hint.height).toBeLessThanOrEqual(boxes[i].y + boxes[i].height);
+    }
 
     // And the whole menu fits on the screen: there is nothing to scroll.
     const overflow = await page.evaluate(() => {
@@ -249,7 +255,10 @@ test.describe('the three ways to row', () => {
           const hb = r.querySelector('.gi-hint').getBoundingClientRect();
           const lb = r.querySelector('.gi-label').getBoundingClientRect();
           return { label: px(r.querySelector('.gi-label')), hint: px(r.querySelector('.gi-hint')),
-                   bottom: b.bottom, hintFits: hb.top >= b.top - 1 && hb.bottom <= b.bottom + 1, labelFits: lb.right <= r.querySelector('.gi-hint').getBoundingClientRect().left + 1 };
+                   bottom: b.bottom, hintFits: hb.top >= b.top - 1 && hb.bottom <= b.bottom + 1, labelFits: lb.bottom <= hb.top + 1 || lb.right <= hb.left + 1,
+                   nameWhole: (() => { const g = document.createRange(); g.selectNodeContents(r.querySelector('.gi-label'));
+                     const mark = r.querySelector('.gi-mark').getBoundingClientRect();
+                     return g.getBoundingClientRect().right <= (mark.width ? mark.left : b.right - 4); })() };
         });
         const steps = [...document.querySelectorAll('.gi-step')].map(px);
         const stepsRight = Math.max(...[...document.querySelectorAll('.gi-head > *')].map((e) => e.getBoundingClientRect().right));
@@ -261,6 +270,7 @@ test.describe('the three ways to row', () => {
         expect(r.hint, `an explanation is at least ${hint} px ${where}`).toBeGreaterThanOrEqual(hint);
         expect(r.hintFits, `the explanation fits its row ${where}`).toBe(true);
         expect(r.labelFits, `the name does not run into the explanation ${where}`).toBe(true);
+        expect(r.nameWhole, `the name is whole ${where}`).toBe(true);
         expect(r.bottom, `the rows are on the screen ${where}`).toBeLessThanOrEqual(m.innerH);
       }
       for (const s of m.steps) expect(s, `the two steps are at least ${step} px ${where}`).toBeGreaterThanOrEqual(step);

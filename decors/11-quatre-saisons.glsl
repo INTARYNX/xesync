@@ -7,10 +7,11 @@
 // memes collines rondes, les memes moulins, les memes villages, le meme
 // ciel chaud, et une vraie campagne qui change avec la saison.
 //
-// L'app dit deja la saison au shader (costume.js) : les couleurs de la
-// terre (u_ridgeFar, u_ridgeNear, u_tree) et la part plantee
-// (u_treeDensity). C'est elle, differente pour chaque saison, qui sert a
-// la reconnaitre : voir saisons(), plus bas.
+// L'app dit la saison au shader : les couleurs de la terre (u_ridgeFar,
+// u_ridgeNear, u_tree, voir costume.js) et u_saison, la part de chacune.
+// Entre deux saisons (app/decors.js), les couleurs se melangent ; la pluie,
+// la neige, les petales et les arbres s'effacent, puis ceux de la saison
+// suivante arrivent : voir nette().
 //
 // Printemps : vergers en fleurs, herbe tendre, colza.
 //             Averse et arc-en-ciel. La nuit, des etoiles filantes.
@@ -24,14 +25,13 @@
 // =====================================================================
 
     // La part de chaque saison (x printemps, y ete, z automne, w hiver).
-    // Densites de costume.js : automne 0.28, printemps 0.40, ete 0.48,
-    // hiver 0.58. Si elles changent la-bas, changer les seuils ici.
-    vec4 saisons() {
-      float d = u_treeDensity;
-      if (d > 0.53) return vec4(0.0, 0.0, 0.0, 1.0);
-      if (d > 0.44) return vec4(0.0, 1.0, 0.0, 0.0);
-      if (d > 0.34) return vec4(1.0, 0.0, 0.0, 0.0);
-      return vec4(0.0, 0.0, 1.0, 0.0);
+    // Leur somme fait 1.
+    uniform vec4 u_saison;
+    vec4 saisons() { return u_saison; }
+
+    // 1 au coeur d'une saison, 0 a mi-chemin entre deux.
+    float nette(vec4 s) {
+      return clamp(max(max(s.x, s.y), max(s.z, s.w)) * 2.0 - 1.0, 0.0, 1.0);
     }
     vec3 selon(vec4 s, vec3 printemps, vec3 ete, vec3 automne, vec3 hiver) {
       return printemps * s.x + ete * s.y + automne * s.z + hiver * s.w;
@@ -80,8 +80,8 @@
     // que les branches, soulignees de neige. Des sapins s'y
     // melent en ete et en hiver, quand la couleur du feuillage leur va.
     vec3 arbreSaisons(vec2 p, float h, float k) {
-      bool hiver = u_treeDensity > 0.53;
-      if (k > (hiver ? 0.45 : (u_treeDensity > 0.44 ? 0.72 : 2.0))) return sapin(p, h * 1.05);
+      bool hiver = u_saison.w > 0.5;
+      if (k > (hiver ? 0.45 : (u_saison.y > 0.5 ? 0.72 : 2.0))) return sapin(p, h * 1.05);
       p.x *= fract(k * 7.0) < 0.5 ? 1.0 : -1.0;
       vec2 q = p / h;
       float tronc = softEdge(0.040 - 0.018 * q.y - abs(q.x - 0.03 * q.y), 0.012) * step(q.y, hiver ? 0.92 : 0.60);
@@ -195,10 +195,11 @@
 
     // Le mauvais temps de chaque saison : son heure et sa force.
     float tempsSaisons(float tt, vec4 s) {
-      if (s.x > 0.5) return meteo(tt, 0.24, 0.44, 0.75);
-      if (s.y > 0.5) return meteo(tt, 0.26, 0.42, 0.60);
-      if (s.z > 0.5) return meteo(tt, 0.16, 0.50, 0.75);
-      return meteo(tt, 0.12, 0.48, 0.75);
+      float n = nette(s);
+      if (s.x > 0.5) return n * meteo(tt, 0.24, 0.44, 0.75);
+      if (s.y > 0.5) return n * meteo(tt, 0.26, 0.42, 0.60);
+      if (s.z > 0.5) return n * meteo(tt, 0.16, 0.50, 0.75);
+      return n * meteo(tt, 0.12, 0.48, 0.75);
     }
     float auroreHiver(float tt, vec4 s) {
       return s.w * smoothstep(0.69, 0.77, tt) * (1.0 - smoothstep(0.88, 0.94, tt)) * (0.55 + 0.80 * u_chain);
@@ -223,7 +224,7 @@
         vec3 haut = couleurHeure(tt, vec3(0.58, 0.42, 0.66), hautJ, vec3(0.44, 0.22, 0.50), vec3(0.05, 0.05, 0.18));
         vec3 milieu = couleurHeure(tt, vec3(1.00, 0.64, 0.54), milieuJ, vec3(1.00, 0.42, 0.34), vec3(0.13, 0.10, 0.27));
         col = cielDegrade(haut, milieu, bas, sy);
-        if (s.y > 0.5) col = voieLactee(col, P, sy, tt, vec3(0.66, 0.66, 1.00), 0.90);
+        if (s.y > 0.5) col = voieLactee(col, P, sy, tt, vec3(0.66, 0.66, 1.00), 0.90 * nette(s));
         col = etoiles(col, P, sy, tt, 0.9);
         if (s.x + s.z > 0.5) col = filantes(col, P, horizon, tt, 0.40);
         col = soleil(col, P, horizon, tt, 0.060, vec3(1.0, 0.58, 0.32), vec3(1.0, 0.95, 0.80));
@@ -246,7 +247,7 @@
             float bat = sin(TAU * (u_time / 300.0 * 420.0 + rang * 0.17));
             float corps = softEdge(0.0065 - abs(p.x) - abs(p.y) * 4.0, 0.0010);
             float aile = softEdge(0.0011 - abs(p.x + 0.001), 0.0008) * step(abs(p.y - 0.004 * bat), 0.0050);
-            col = mix(col, vec3(0.20, 0.13, 0.20) * mix(1.0, 0.5, nightK(tt)), max(corps, aile) * 0.9);
+            col = mix(col, vec3(0.20, 0.13, 0.20) * mix(1.0, 0.5, nightK(tt)), max(corps, aile) * 0.9 * nette(s));
           }
         }
       }
@@ -272,7 +273,7 @@
         else {
           vec2 a = ailes(hP, hKind);
           c = mix(vec3(0.93, 0.88, 0.79), vec3(0.45, 0.30, 0.24), step(0.97, hP.y)) * (1.0 - 0.18 * softEdge(hP.x, 0.05)) * lum;
-          if (s.w > 0.5) c = mix(c, vec3(0.95, 0.97, 1.0) * lum, step(1.08, hP.y));
+          c = mix(c, vec3(0.95, 0.97, 1.0) * lum, step(1.08, hP.y) * s.w);
           c = mix(c, mix(c * 0.4, vec3(1.0, 0.78, 0.42), lampes), fenetre(hP, vec2(0.0, 0.52), vec2(0.045, 0.07)));
           c = mix(c, vec3(0.97, 0.94, 0.87) * lum, a.y);
           c = mix(c, vec3(0.34, 0.22, 0.18) * lum, a.x);
@@ -281,6 +282,7 @@
       }
       vec3 part;
       ARBRES(sc, 15.0, 0.80, 0.074, 0.46, aspect, y, SOL, FORME)
+      part *= smoothstep(0.0, 0.25, nette(s));
       if (part.x + part.y + part.z > 0.0) {
         vec3 feuilleO = selon(s, vec3(0.86, 0.50, 0.62), vec3(0.17, 0.36, 0.17), vec3(0.66, 0.24, 0.10), vec3(0.09, 0.20, 0.21));
         vec3 feuilleC = selon(s, vec3(1.00, 0.85, 0.89), vec3(0.43, 0.61, 0.25), vec3(0.98, 0.62, 0.20), vec3(0.93, 0.96, 1.00));
@@ -327,7 +329,7 @@
         float yc = (id.y + 0.5) / 32.0;
         float nappe = smoothstep(0.48, 0.70, noise(vec2(id.x * 0.11, yc * 7.0 + 40.0)));
         float libre = 1.0 - 0.80 * smoothstep(0.42, 0.50, yc) * (1.0 - smoothstep(0.70, 0.76, yc));
-        if (h < (0.03 + 0.36 * nappe) * libre) {
+        if (h < (0.03 + 0.36 * nappe) * libre * nette(s)) {
           vec2 f = fract(g) - 0.5 - (vec2(fract(h * 131.0), fract(h * 257.0)) - 0.5) * 0.45;
           float r = length(f * vec2(1.0, 1.5));
           vec3 c = selon(s, vec3(1.00, 0.80, 0.86), vec3(0.0), mix(vec3(0.72, 0.26, 0.10), vec3(0.96, 0.66, 0.22), fract(h * 71.0)), vec3(0.90, 0.95, 1.00));
@@ -348,12 +350,12 @@
         return neige(col, P, force, vec2(-0.045, -0.050), 1.20, vec3(0.97, 0.98, 1.0) * eclairage(tt, NUIT));
       }
       if (s.x > 0.5) {
-        col = arcEnCiel(col, P, horizon, tt, meteo(tt, 0.28, 0.50, 0.75));
+        col = arcEnCiel(col, P, horizon, tt, meteo(tt, 0.28, 0.50, 0.75) * nette(s));
         return pluie(col, P, horizon, force * 0.75, 0.15, 0.90, 7.0, vec3(0.88, 0.92, 0.98));
       }
       if (s.y > 0.5) {
         // les lucioles, comme dans la scene d'origine, et l'orage
-        float lucioles = smoothstep(0.47, 0.55, tt) * (1.0 - smoothstep(0.80, 0.90, tt));
+        float lucioles = smoothstep(0.47, 0.55, tt) * (1.0 - smoothstep(0.80, 0.90, tt)) * nette(s);
         if (lucioles > 0.01 && y < 0.80) {
           float tf = u_time / 300.0;
           col += (motes(vec2(P.x - flow * 0.034, P.y), 8.0, 100.0, 0.0, 0.17 + 0.15 * u_chain, tf) * 0.90 +
@@ -371,7 +373,7 @@
         vec2 q = vec2(P.x * d - t * (0.80 - 0.15 * fi) + fi * 31.0, P.y * d + t * (0.36 - 0.06 * fi));
         q.y += 0.32 * sin(q.x * 1.4 + t * 0.4);
         float h = hash(floor(q) + 8.8);
-        if (h < 0.04 + 0.21 * vent) {
+        if (h < (0.04 + 0.21 * vent) * nette(s)) {
           vec2 f = fract(q) - 0.5 - (vec2(fract(h * 131.0), fract(h * 257.0)) - 0.5) * 0.5;
           float a = t * (1.1 + fract(h * 71.0)) + h * 50.0;
           float ca = cos(a), sa = sin(a);

@@ -159,6 +159,9 @@ function build(apiBaseUrl, outDir, homeUrl, renderMode, captureSession) {
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(outDir, asset));
   }
 
+  // The pictures of the sceneries, on the start menu.
+  fs.cpSync(path.join(APP, 'decors'), path.join(outDir, 'decors'), { recursive: true });
+
   // config.js, for home.html: the history screen is a page of its own,
   // and it needs the same apiBaseUrl the app was built with - the one
   // the stub server answers, never production.

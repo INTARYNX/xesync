@@ -222,18 +222,38 @@ module.exports = {
     },
     {
       name: 'scene/a-shader-that-does-not-compile-is-reported-and-the-scene-goes-on',
-      covers: ['app/rowing_display.js:compile'],
+      covers: ['app/rowing_display.js:startProgram', 'app/rowing_display.js:refuseScenery',
+               'app/rowing_display.js:reportProgram'],
       async run(t) {
         const sim = await t.boot();
+        // Nothing compiles on this phone: neither the scenery nor the river.
         sim.gl.getShaderParameter = () => false;
+        sim.gl.getProgramParameter = () => false;
 
         await t.helpers.loggedIn(sim);
         await t.helpers.connected(sim);
         await sim.advance(300);
 
         const errs = sim.console.error.filter((l) => l.indexOf('Shader compile error') !== -1);
-        t.eq(errs.length, 2, 'the scene reports both shaders it could not compile');
+        t.eq(errs.length, 4, 'both shaders are reported, for the scenery and then for the river');
         t.check(sim.gl.draws > 0, 'and keeps drawing all the same');
+      }
+    },
+    {
+      name: 'scene/a-scenery-the-phone-refuses-leaves-the-river',
+      covers: ['app/rowing_display.js:refuseScenery'],
+      async run(t) {
+        const sim = await t.boot();
+        // The scenery is the first program built; the river comes after.
+        sim.gl.getProgramParameter = (p) => p !== sim.gl.programs[0];
+
+        await t.helpers.loggedIn(sim);
+        await t.helpers.connected(sim);
+        await sim.advance(300);
+
+        t.check(sim.console.error.some((l) => l.indexOf('Shader link error') !== -1), 'the refusal is reported');
+        t.eq(sim.gl._state.program, sim.gl.programs[1], 'the river takes its place');
+        t.check(sim.gl.draws > 0, 'and it is drawn');
       }
     },
     {
@@ -1243,6 +1263,8 @@ module.exports = {
       covers: ['app/rowing_display.js:dressScene', 'app/rowing_display.js:setCostume'],
       async run(t) {
         const sim = await sceneUp(t);
+        // A scenery that wears the outfit it is given: FOUR SEASONS has its own land.
+        sim.call('setDecor', 'fjord');
         await sim.advance(100);
 
         sim.call('setCostume', {

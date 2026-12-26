@@ -36,6 +36,8 @@ Each file has one responsibility. Dependencies flow one way:
 | `daily_course.js` | The conditions of the day: the sky of the scene. | - |
 | `ghost.js` | Your best run, replayed beside you. | - |
 | `costume.js` | The boat's livery, the rower's kit, the theme of the hour. | - |
+| `decors.js`, `decors_view.js` | The sceneries: the list, the shader each one makes, the seasons that turn every 30 minutes, and the strip of pictures on the start menu. | - |
+| `decors_glsl.js`, `decors/` | The sceneries themselves and their pictures, written by `decors/outils/vers-app.js` from the root `decors/` folder. Never edited by hand. | - |
 
 ## The game layer
 

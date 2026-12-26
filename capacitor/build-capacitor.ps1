@@ -107,12 +107,16 @@ $sharedFiles = @(
     'ftms_integration.js', 'controller.js', 'debug_sim.js', 'config.js',
     'run_score.js', 'run_view.js', 'daily_course.js', 'ghost.js', 'costume.js',
     'game_modes.js', 'game_modes_view.js',
+    'decors_glsl.js', 'decors.js', 'decors_view.js',
     'rowing_display.css', 'rowing_display.js', 'dialog.css',
     'SpaceGrotesk-Regular.ttf'
 )
 foreach ($f in $sharedFiles) {
     Copy-Item (Join-Path (Join-Path $root 'app') $f) (Join-Path $www $f) -Force -ErrorAction Stop
 }
+
+# The pictures of the sceneries, on the start menu.
+Copy-Item (Join-Path $root 'app\decors') (Join-Path $www 'decors') -Recurse -Force -ErrorAction Stop
 
 # app.html -> www/index.html: Capacitor requires index.html as the native
 # shell's entry point (its `cap add android`/`cap sync` copy step hard-fails

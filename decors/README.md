@@ -5,7 +5,7 @@ prise comme reference. Chaque decor est un fichier `.glsl` separe, qui ne
 contient que sa partie : ciel, terre, eau, batiments, meteo. Le bateau, le
 rameur, la carpe, le fantome et la ligne d'eau restent ceux de l'app.
 
-Rien n'a ete modifie dans l'app : `app/rowing_display.html` est lu, jamais ecrit.
+Le rameur choisit son decor sur l'ecran de lancement (voir "Dans l'app").
 
 ## Les onze decors
 
@@ -53,9 +53,9 @@ chaque decor a sa maniere.
 Le mauvais temps ne vient pas tous les jours : `meteo()` tire au sort selon
 `u_day`.
 
-La saison du decor 11 est celle que l'app envoie deja (`app/costume.js`). Il
-la reconnait a `u_treeDensity` : si ces nombres changent dans `costume.js`,
-changer aussi les seuils de `saisons()`.
+Le decor 11 part de la saison reelle, et passe a la suivante toutes les 30
+minutes de seance, en 20 secondes (`app/decors.js`, `seasonAt`). L'uniform
+`u_saison` donne la part de chaque saison.
 
 ## Le contrat d'un decor
 
@@ -124,30 +124,22 @@ ete mesure sur un telephone.
 
 Ne pas mesurer en rendu logiciel : il calcule aussi ce qu'un `if` fait sauter.
 
-## Integrer un decor dans l'app
+## Dans l'app
 
-Plus tard, quand un decor sera choisi. Le shader de l'app se coupe en quatre
-morceaux (c'est ce que fait `assembler.js`) :
+Apres chaque modification d'un `.glsl` :
 
-1. le prelude : les uniforms et les outils de calcul, jusqu'a `TAU` ;
-2. la boite a outils : `decors/communs.glsl` puis `decors/aides.glsl` ;
-3. le decor : le contenu du fichier `.glsl` choisi ;
-4. le corps : la tete de `main()`, puis la queue (bateau, rameur, carpe,
-   fantome) et la fin.
+    node decors/outils/vers-app.js              # ecrit app/decors_glsl.js
+    node decors/outils/vers-app.js --vignettes  # et les images du menu
 
-Entre la tete et la queue, deux appels remplacent le bloc du decor actuel :
+`tests/decors.test.js` echoue si on l'oublie.
 
-    if (y > horizon) {
-      col = decorSky(P, u, y, horizon, flow, aspect);
-    } else {
-      col = decorWater(P, u, y, horizon, flow, aspect);
-    }
+- `app/decors.js` : la liste des decors (l'ordre et le nom a l'ecran), la
+  coupe du shader de l'app et la mise en place du decor, le tour des saisons.
+- `app/decors_view.js` : la bande de vignettes de l'ecran de lancement.
+- `app/rowing_display.js`, `setDecor` : prepare le decor et le met a la place
+  de l'autre. Si un telephone refuse un decor, la riviere d'origine reste.
 
-et, juste avant le bloc de la meteo :
-
-    col = decorOver(col, P, u, y, horizon, flow);
-
-Pour voir le shader complet d'un decor, sans toucher a l'app :
+Pour voir le shader complet d'un decor :
 
     node decors/outils/assembler.js 07-bayou.glsl
 

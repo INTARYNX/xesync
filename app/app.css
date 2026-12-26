@@ -480,6 +480,62 @@ body.with-bar .ftms-overlay { inset: 56px 0 0 0; }
   flex: 1;
 }
 
+/* The sceneries: a strip of pictures that slides sideways. The one in the
+   middle is the chosen one. The strip has no end: decors_view.js repeats
+   the pictures on both sides. */
+.ds-strip {
+  --ds-h: clamp(64px, 25vh, 170px);
+  --ds-w: calc(var(--ds-h) * 2.16);
+  flex: 0 0 auto;
+  display: flex;
+  gap: clamp(8px, 1.4vw, 14px);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.ds-strip::-webkit-scrollbar { display: none; }
+.ds-tile {
+  position: relative;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: var(--ds-w);
+  height: var(--ds-h);
+  padding: 0;
+  background: #111;
+  border: 2px solid #1a1a1a;
+  border-radius: 2px;
+  overflow: hidden;
+  opacity: 0.55;
+  cursor: pointer;
+  scroll-snap-align: center;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity .18s ease, border-color .18s ease;
+}
+.ds-tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ds-tile.selected { opacity: 1; border-color: #00A2E8; }
+.ds-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 2px 6px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  font-family: inherit;
+  font-size: clamp(13px, 4.6vh, 22px);
+  font-weight: bold;
+  letter-spacing: 0.04em;
+  text-align: center;
+  white-space: nowrap;
+}
+
 /* The two steps, in words big enough to read from the rower. */
 .gi-head {
   display: flex;
@@ -628,6 +684,29 @@ body.with-bar .ftms-overlay { inset: 56px 0 0 0; }
 }
 .gi-row.selected .gi-mark { border-color: var(--acc); background: var(--acc); }
 .gi-row.selected .gi-mark::after { opacity: 1; }
+
+/* A phone sideways: the strip takes the height the three rows had, so the
+   three ways to row stand side by side - without their drawings,
+   so the name and what it does keep a size that is read from the rower. */
+@media (max-height: 500px) {
+  .gi-step, .gi-arrow { font-size: clamp(15px, min(5.8vh, 2.9vw), 26px); letter-spacing: 0.04em; }
+  .gi-rows { flex-direction: row; }
+  .gi-row { min-width: 0; padding: clamp(4px, 1.6vh, 10px) clamp(8px, 1.4vw, 14px); }
+  .gi-icon { display: none; }
+  .gi-text { flex-direction: column; align-items: stretch; justify-content: flex-start; align-self: stretch; gap: clamp(3px, 1.2vh, 8px); }
+  .gi-label {
+    min-width: 0;
+    font-size: clamp(20px, min(9vh, 4.5vw), 40px);
+    line-height: 1.1;
+    letter-spacing: 0;
+  }
+  .gi-hint { flex: 0 1 auto; font-size: clamp(16px, min(6.2vh, 3vw), 28px); line-height: 1.12; }
+  /* No room for the tick beside CARP QUEST: the chosen one is outlined and
+     its name takes the accent. */
+  .gi-mark { display: none; }
+  .gi-row.selected { box-shadow: inset 0 0 0 2px var(--acc); background: #06202c; }
+  .gi-row.selected .gi-label { color: var(--acc); }
+}
 
 /* The rower started before choosing a mode: the session did not start, and
    the screen says so as big as it can - over the whole panel, tappable

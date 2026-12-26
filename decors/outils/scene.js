@@ -27,7 +27,7 @@ const UNIFORMS = [
   'u_koiOn', 'u_koiX', 'u_koiY', 'u_koiScale', 'u_koiHold', 'u_koiTough', 'u_koiFade',
   'u_koiYaw', 'u_koiSwim', 'u_koiBurst',
   'u_hullA', 'u_hullB', 'u_shirt', 'u_shorts', 'u_cap', 'u_tint', 'u_livery',
-  'u_ridgeFar', 'u_ridgeNear', 'u_tree', 'u_treeDensity'
+  'u_ridgeFar', 'u_ridgeNear', 'u_tree', 'u_treeDensity', 'u_saison'
 ];
 
 // Les saisons : la terre, le bateau et la tenue que l'app envoie au shader.
@@ -38,6 +38,7 @@ function habiller(e, saison) {
   const b = Costume.BIOMES[i];
   const l = Costume.LIVERIES[i];
   return Object.assign(e, {
+    saison: [0, 1, 2, 3].map((n) => (n === i ? 1 : 0)),
     ridgeFar: b.ridgeFar, ridgeNear: b.ridgeNear, tree: b.tree, treeDensity: b.density,
     hullA: l.hull[0], hullB: l.hull[1], shirt: l.shirt, shorts: l.shorts, cap: l.cap
   });
@@ -63,6 +64,7 @@ function etatDefaut(aspect) {
     hullA: CLUB.hullA, hullB: CLUB.hullB, shirt: CLUB.shirt, shorts: CLUB.shorts, cap: CLUB.cap,
     tint: [1, 1, 1], livery: 0,
     ridgeFar: TERRE.ridgeFar, ridgeNear: TERRE.ridgeNear, tree: TERRE.tree, treeDensity: 0.30,
+    saison: [0, 0, 1, 0],
     etiquette: null
   };
 }
@@ -262,6 +264,7 @@ function installerPage(opts) {
     v3('u_ridgeNear', e.ridgeNear);
     v3('u_tree', e.tree);
     f('u_treeDensity', e.treeDensity);
+    gl.uniform4f(U.u_saison, e.saison[0], e.saison[1], e.saison[2], e.saison[3]);
   }
 
   function dessiner(e) {

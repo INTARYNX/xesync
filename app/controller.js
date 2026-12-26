@@ -737,10 +737,13 @@ function enterRowing() {
   // to show the choice the rower made last time.
   loadGameMode();
   Coaching.setMode(gameFeatures().coaching ? 'coaching' : 'justRow');
+  // The scenery too: the scene is built with it.
+  loadDecor();
   initRowing();
   initFtmsTracking();
   // The card of switches, on that screen.
   if (typeof GameModesView !== 'undefined') GameModesView.showWaiting();
+  if (typeof DecorsView !== 'undefined') DecorsView.show(decorKey);
   // The card shows a selected mode (the one chosen last time): the choice is
   // made, so the first stroke starts the run. The screen is only there to
   // change it.
@@ -1058,7 +1061,8 @@ function captureMeta() {
     userAgent: navigator.userAgent,
     screen: { w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio || 1 },
     tzOffsetMin: new Date().getTimezoneOffset(),
-    gameMode: gameMode
+    gameMode: gameMode,
+    decor: decorKey
   };
 }
 
@@ -1185,6 +1189,31 @@ function saveGameMode() {
   if (typeof GameModes === 'undefined') return;
   try { localStorage.setItem(gameModeKey(), GameModes.serialize(gameMode)); } catch (e) {}
 }
+
+// -- The scenery ------------------------------------------------------
+//
+// Chosen on the start menu, above the three ways to row (see decors.js).
+// The phone's own preference, like the mode. It is only a picture: it
+// changes nothing to what a session is worth.
+var decorKey = (typeof Decors !== 'undefined') ? Decors.DEFAULT : null;
+
+function decorStorageKey(name) { return 'xesync.decor.' + (name || accountKey()); }
+function loadDecor() {
+  if (typeof Decors === 'undefined') return;
+  decorKey = Decors.parse(readAccountKey(decorStorageKey));
+  if (typeof setDecor === 'function') setDecor(decorKey);
+}
+function chooseDecor(key) {
+  if (typeof Decors === 'undefined' || !Decors.find(key)) return;
+  if (key !== decorKey) {
+    decorKey = key;
+    capMark('decor', key);
+    try { localStorage.setItem(decorStorageKey(), key); } catch (e) {}
+    if (typeof setDecor === 'function') setDecor(key);
+  }
+  if (typeof DecorsView !== 'undefined') DecorsView.render(decorKey);
+}
+
 // What is on, right now.
 function gameFeatures() {
   if (typeof GameModes === 'undefined') {
@@ -1348,7 +1377,7 @@ window.onFtmsSessionStart = function () {
   // Then the switches, last: they are what applies the chip, the par,
   // the ghost, the dressing and the koi to the session that is starting.
   applyGameModes();
-  capMark('session_start', { gameMode: gameMode, day: dailyCourse });
+  capMark('session_start', { gameMode: gameMode, day: dailyCourse, decor: decorKey });
 
   // The rower has started: the screen that waited for it has done its
   // job, and the session gets the screen it belongs to.
