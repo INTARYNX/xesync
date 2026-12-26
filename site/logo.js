@@ -13,7 +13,12 @@
 
   var canvas = document.getElementById('bg');
   if (canvas && canvas.getContext) {
-    var ctx = canvas.getContext('2d');
+    // Firefox shows this canvas through the same thread as the live scene, which
+    // is busy for seconds while the scene is prepared: the logo would stop. Said
+    // to be read often, it is drawn without the graphics card. Chrome does not
+    // need it, and is slower with it.
+    var firefox = 'mozInnerScreenX' in window;
+    var ctx = canvas.getContext('2d', firefox ? { willReadFrequently: true } : undefined);
 
     function viewportWidth() {
       // On some mobile browsers innerWidth can briefly retain the landscape
