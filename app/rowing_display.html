@@ -394,9 +394,18 @@
     // ellipse it used to be, which read as a blob. Signed distance,
     // negative inside; dir is +1 or -1, the way the rower faces.
     float capVisorSD(vec2 p, vec2 head, float dir, float us){
-      vec2 root = head + vec2(dir * 0.009, 0.0030) * us;
-      vec2 tip = head + vec2(dir * 0.028, 0.0002) * us;
-      return sdRoundCone(p, root, tip, 0.0034 * us, 0.0004 * us);
+      vec2 root = head + vec2(dir * 0.009, 0.0088) * us;
+      vec2 tip = head + vec2(dir * 0.038, 0.0042) * us;
+      return sdRoundCone(p, root, tip, 0.0034 * us, 0.0009 * us);
+    }
+    // The cap itself: the top of the head, down to a line that sits on the
+    // forehead, above the eye, and comes lower at the back. Cut level with
+    // the middle of the head, it read as a helmet fallen over his eyes.
+    float capCover(vec2 p, vec2 head, float dir, float us){
+      vec2 q = (p - head) / us;
+      float line = 0.0050 + 0.11 * dir * q.x;
+      return smoothstep(0.020 * us, 0.020 * us - 0.001, distance(p, head)) *
+             smoothstep(-0.0006, 0.0006, q.y - line);
     }
     // The rower's silhouette, as one signed distance: the same capsules
     // the figure is painted with (thigh, shin, the curved torso, arms,
@@ -1517,29 +1526,35 @@ const float TAU = 6.2831853;
           crest += train * broken * smoothstep(0.0, 0.25, b2) * exp(-b2 * 0.75) * 1.25;
         }
 
-        // The blades' rings. The drive ends where the blade comes out: a
-        // stroke's rings are that old, and the water has carried them that
-        // far (FLOW_RATE and driveFractionForSpm, in rowing_display.js).
+        // The blades' rings. A ring is born where and when the blade leaves
+        // the water, a little before the finish (exitPhase, on the pose
+        // track), out of the splash it makes there: a point first, that opens
+        // fast and then slows down. The water carries it away behind the boat
+        // (FLOW_RATE and driveFractionForSpm, in rowing_display.js).
         float rate = max(u_spm, 10.0) / 60.0;
         float drive = clamp(1.0 / 3.0 + (u_spm - 24.0) * 0.0085, 0.25, 0.5);
-        float since = phase >= finishPhase
-          ? (phase - finishPhase) / (1.0 - finishPhase) * (1.0 - drive)
-          : 1.0 - drive + phase / finishPhase * drive;
+        const float exitPhase = 0.272;
+        float since = phase < exitPhase
+          ? 1.0 - (exitPhase - phase) / finishPhase * drive
+          : (min(phase, finishPhase) - exitPhase) / finishPhase * drive +
+            max(phase - finishPhase, 0.0) / (1.0 - finishPhase) * (1.0 - drive);
         float rowing = smoothstep(8.0, 14.0, u_spm);
         for (int k = 0; k < 4; k++) {
           float age = (float(k) + since) / rate;
           float away = age * speedFactor * 0.10 * aspect / u_scale;
-          float radius = 0.020 + 0.017 * age;
-          vec2 q = vec2(back + 0.41 - away, side - 0.078);
+          float opened = 1.0 - exp(-age * 2.2);
+          float radius = 0.002 + 0.026 * opened + 0.013 * age;
+          vec2 q = vec2(back + 0.325 - away, side - 0.085);
           float lift = 0.30;
           if (side < 0.012) { q.y = side + 0.034; lift = 0.18; }
           q.y /= lift;
           float d = length(q);
-          float ring = (d - radius) / (0.010 + 0.003 * age);
-          float alive = exp(-age * 0.42) * smoothstep(0.0, 0.25, age) * rowing;
+          float ring = (d - radius) / (0.0035 + 0.0075 * opened + 0.003 * age);
+          float alive = exp(-age * 0.42) * smoothstep(0.0, 0.10, age) * rowing;
           crest += cos(ring * 2.6) * exp(-ring * ring * 0.30) * alive * 1.05;
           // Where it came out, the water still boils for a moment.
-          foam += smoothstep(0.022, 0.0, d) * smoothstep(0.35, 0.7, rough) * exp(-age * 1.8) * rowing * 0.7;
+          foam += smoothstep(0.012 + 0.016 * opened, 0.0, d) * smoothstep(0.25, 0.65, rough + 0.3 * exp(-age * 5.0)) *
+                  exp(-age * 2.2) * rowing;
         }
 
         // The light comes from the water itself, so the wake is bright at
@@ -2266,11 +2281,8 @@ const float TAU = 6.2831853;
         }
 
         // The cap and visor.
-        float gCapHeadR = 0.018 * u_scale;
         vec2 gCapFaceDir = vec2(sign(gHand.x - gShoulder.x), 0.0);
-        float gCapDist = distance(P, gHead);
-        float gCapR = gCapHeadR + 0.002 * u_scale;
-        float gCapMask = smoothstep(gCapR, gCapR - 0.001, gCapDist) * step(gHead.y, P.y);
+        float gCapMask = capCover(P, gHead, gCapFaceDir.x, u_scale);
         gCol = mix(gCol, gCapCol, gCapMask);
         float gVisor = capVisorSD(P, gHead, gCapFaceDir.x, u_scale);
         float gVisorMask = smoothstep(0.001, -0.001, gVisor);
@@ -2534,27 +2546,17 @@ const float TAU = 6.2831853;
       vec2 foreheadPos = head + faceDir * 0.008 * u_scale;
       float foreheadHi = headFill * smoothstep(0.005 * u_scale, 0.0, distance(P, foreheadPos));
       col = mix(col, vec3(1.0, 0.95, 0.88), foreheadHi * 0.4);
-      // Sunglasses, under the visor: the one detail that gives him a
-      // face at this size. A lens alone read as a dark blot - neither
-      // an eye nor glasses - so they have what makes glasses glasses:
-      // the arm running back to the ear. The lens wraps to the edge of
-      // his profile, with a glint on it; the ear is a dot of skin.
+      // One eye, under the visor, and the ear, a dot of skin. He wore
+      // sunglasses, but at this size they were a black bar across his face.
       vec2 lookDir = vec2(sign(faceDir.x), 0.0);
       vec2 earC = head - lookDir * 0.003 * u_scale + vec2(0.0, -0.0035 * u_scale);
       float earM = smoothstep(0.0036 * u_scale, 0.0026 * u_scale, distance(P, earC));
       col = mix(col, skinCol * 0.70, earM);
       col = mix(col, skinCol, earM * smoothstep(0.0024 * u_scale, 0.0012 * u_scale, distance(P, earC)));
-      vec2 glassC = head + lookDir * 0.0135 * u_scale + vec2(0.0, -0.0025 * u_scale);
-      float glass = sdRoundCone(P, glassC - lookDir * 0.0040 * u_scale, glassC + lookDir * 0.0030 * u_scale,
-                                0.0022 * u_scale, 0.0030 * u_scale);
-      float glassM = smoothstep(0.0006 * u_scale, -0.0006 * u_scale, glass) *
-                     smoothstep(headR + 0.0010 * u_scale, headR, headDist);
-      float templeD = sdSegment(P, glassC - lookDir * 0.0040 * u_scale,
-                                earC + vec2(0.0, 0.0012 * u_scale));
-      float templeM = smoothstep(0.0011 * u_scale, 0.0005 * u_scale, templeD);
-      col = mix(col, vec3(0.06, 0.05, 0.10), max(glassM, templeM));
-      col = mix(col, vec3(0.75, 0.90, 1.0),
-                glassM * smoothstep(0.0018 * u_scale, 0.0, distance(P, glassC + vec2(lookDir.x * 0.0015, 0.0010) * u_scale)) * 0.85);
+      vec2 eyeC = head + vec2(lookDir.x * 0.0110, -0.0012) * u_scale;
+      float eyeM = smoothstep(0.0028 * u_scale, 0.0017 * u_scale,
+                              length((P - eyeC) * vec2(1.25, 0.85)));
+      col = mix(col, vec3(0.10, 0.07, 0.10), eyeM);
 
       float oarWaterline = boatCenter.y - 0.085 * u_scale;
       bool aboveOarWater = y > oarWaterline;
@@ -2691,11 +2693,8 @@ const float TAU = 6.2831853;
         }
       }
 
-      float capHeadR = 0.018 * u_scale;
       vec2 capFaceDir = vec2(sign(hand.x - shoulder.x), 0.0);
-      float capDist = distance(P, head);
-      float capR = capHeadR + 0.002 * u_scale;
-      float capMask = smoothstep(capR, capR - 0.001, capDist) * step(head.y, P.y);
+      float capMask = capCover(P, head, capFaceDir.x, u_scale);
       col = mix(col, u_cap, capMask);
       float visor = capVisorSD(P, head, capFaceDir.x, u_scale);
       float visorMask = smoothstep(0.001, -0.001, visor);

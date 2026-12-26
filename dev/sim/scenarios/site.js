@@ -3,8 +3,9 @@
 // dev/sim/scenarios/site.js - what the site draws around its pages, and
 // the developer panel of the rowing page.
 //
-//   - site/site.js: the animated logo of the site, the viewer that opens
-//     a screenshot, and the sections that appear as they enter the screen;
+//   - site/logo.js: the animated logo of the site;
+//   - site/site.js: the viewer that opens a screenshot, and the sections
+//     that appear as they enter the screen;
 //   - rowing_display.html?koiDemo: the panel that drives the koi by hand,
 //     which also loads ghost.js on demand.
 //
@@ -55,7 +56,7 @@ const scenarios = [
   // ===================================================================
   {
     name: 'site/the-logo-draws-when-its-font-is-there',
-    covers: ['site/site.js:start', 'site/site.js:buildLogo', 'site/site.js:draw'],
+    covers: ['site/logo.js:start', 'site/logo.js:buildLogo', 'site/logo.js:draw'],
     async run(t) {
       const p = await open(t, 'site/index.html', { fonts: 'ok' });
       const canvas = p.document.getElementById('bg');
@@ -71,35 +72,33 @@ const scenarios = [
   },
   {
     name: 'site/the-logo-waits-a-little-when-its-font-cannot-be-checked',
-    covers: ['site/site.js:start'],
+    covers: ['site/logo.js:start'],
     async run(t) {
       const p = await open(t, 'site/index.html', { fonts: 'unchecked', wait: 0 });
       t.eq(drawn(p), 0, 'nothing is drawn while the font is not confirmed');
-      await p.advance(150);
+      await p.advance(350);
       t.check(drawn(p) > 0, 'then it starts all the same');
     }
   },
   {
     name: 'site/the-logo-starts-at-once-when-its-font-does-not-load',
-    covers: ['site/site.js:start'],
+    covers: ['site/logo.js:start'],
     async run(t) {
       const p = await open(t, 'site/index.html', { fonts: 'failed', wait: 0 });
       t.check(drawn(p) > 0, 'a missing font does not hold the page back');
     }
   },
   {
-    name: 'site/the-logo-starts-after-the-load-when-the-browser-has-no-fonts',
-    covers: ['site/site.js:start'],
+    name: 'site/the-logo-starts-at-once-when-the-browser-has-no-fonts',
+    covers: ['site/logo.js:start'],
     async run(t) {
       const p = await open(t, 'site/index.html', { wait: 0 });
-      t.eq(drawn(p), 0, 'nothing is drawn right after the load');
-      await p.advance(350);
-      t.check(drawn(p) > 0, 'it starts a moment later');
+      t.check(drawn(p) > 0, 'there is nothing to wait for');
     }
   },
   {
     name: 'site/the-logo-follows-the-width-of-the-screen',
-    covers: ['site/site.js:sizeCanvas', 'site/site.js:syncCanvasSize'],
+    covers: ['site/logo.js:sizeCanvas', 'site/logo.js:syncCanvasSize'],
     async run(t) {
       const p = await open(t, 'site/index.html', { fonts: 'ok' });
       const canvas = p.document.getElementById('bg');
@@ -119,7 +118,7 @@ const scenarios = [
   },
   {
     name: 'site/the-logo-stops-when-the-page-is-hidden',
-    covers: ['site/site.js:refreshAnimation', 'site/site.js:draw'],
+    covers: ['site/logo.js:refreshAnimation', 'site/logo.js:draw'],
     async run(t) {
       const p = await open(t, 'site/index.html', { fonts: 'ok' });
       const before = drawn(p);
@@ -138,7 +137,7 @@ const scenarios = [
   },
   {
     name: 'site/the-logo-stops-when-it-leaves-the-screen',
-    covers: ['site/site.js:IntersectionObserver', 'site/site.js:refreshAnimation'],
+    covers: ['site/logo.js:IntersectionObserver', 'site/logo.js:refreshAnimation'],
     async run(t) {
       const p = await open(t, 'site/index.html', { fonts: 'ok' });
       const canvas = p.document.getElementById('bg');
@@ -158,7 +157,7 @@ const scenarios = [
   },
   {
     name: 'site/the-logo-does-not-move-when-the-rower-asked-for-less-motion',
-    covers: ['site/site.js:draw', 'site/site.js:refreshAnimation'],
+    covers: ['site/logo.js:draw', 'site/logo.js:refreshAnimation'],
     async run(t) {
       const p = await open(t, 'site/index.html', { fonts: 'ok', reducedMotion: true });
       const first = drawn(p);
@@ -394,7 +393,7 @@ const scenarios = [
   },
   {
     name: 'site/the-canvas-follows-the-layout-viewport-when-the-phone-turns-back',
-    covers: ['site/site.js:viewportWidth', 'site/site.js:sizeCanvas'],
+    covers: ['site/site.js:viewportWidth', 'site/logo.js:sizeCanvas'],
     async run(t) {
       const p = await open(t, 'site/index.html', { fonts: 'ok' });
       const canvas = p.document.getElementById('bg');

@@ -64,7 +64,7 @@ var XEscene = (function () {
 
     function getJson(name) {
       if (!files[name]) {
-        files[name] = fetch('scene/' + name + '.json').then(function (r) {
+        files[name] = fetch('scene/' + name + '.json?v=10').then(function (r) {
           if (!r.ok) throw new Error(name + ': ' + r.status);
           return r.json();
         });

@@ -425,12 +425,19 @@ function makeWorld(opts) {
     try { opts.setup(world); } catch (e) { record(e, 'setup'); }
   }
 
-  // document.fonts, when a scenario wants the page to see one: 'ok' (the
-  // font loads and the page can check it), 'unchecked' (it loads but the
-  // page cannot confirm it) or 'failed' (it does not load). The page reads
+  // document.fonts and FontFace, when a scenario wants the page to see them:
+  // 'ok' (the font loads and the page can check it), 'unchecked' (the page
+  // never hears about it) or 'failed' (it does not load). The page reads
   // it while its scripts run, so it has to be there before them.
   if (opts.fonts) {
+    ctx.FontFace = class {
+      load() {
+        if (opts.fonts === 'failed') return Promise.reject(new Error('font not found'));
+        return opts.fonts === 'unchecked' ? new Promise(() => {}) : Promise.resolve(this);
+      }
+    };
     document.fonts = {
+      add() {},
       ready: Promise.resolve(),
       load: () => (opts.fonts === 'failed' ? Promise.reject(new Error('font not found')) : Promise.resolve([])),
       check: () => opts.fonts !== 'unchecked'
@@ -456,6 +463,8 @@ function makeWorld(opts) {
     const from = (s.el && s.el.__from) || opts.shell || 'page';
     let filename = from + '#inline-' + tagOf(source);
     if (s.src) {
+      // What follows a ? names a version, not another file: logo.js?v=2.
+      s.src = s.src.replace(/[?#].*$/, '');
       // A script that lives on another site is not fetched: the simulation
       // has no network for it. It is remembered, so a scenario can see what
       // the page asked for.

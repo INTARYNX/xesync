@@ -26,6 +26,8 @@
   var loading = document.getElementById('loading');
   var still = window.matchMedia('(prefers-reduced-motion: reduce)');
   var chosen = 'seasons', live = false, inView = true, scene = null;
+  // Raised when the pictures and films are drawn again, or browsers keep the old ones.
+  var DRAWN = '?v=10';
 
   function picture(key) { return 'scene/' + key + (key === 'seasons' ? '-' + SEASON : ''); }
 
@@ -33,7 +35,7 @@
     var b = document.createElement('button'), im = document.createElement('img'), s = document.createElement('span');
     b.type = 'button';
     b.dataset.water = w[0];
-    im.src = picture(w[0]) + '-small.webp';
+    im.src = picture(w[0]) + '-small.webp' + DRAWN;
     im.alt = '';
     im.width = 264;
     im.height = 122;
@@ -66,10 +68,10 @@
     var name = picture(chosen);
     if (shown !== name) {
       shown = name;
-      poster.src = name + '.webp';
+      poster.src = name + '.webp' + DRAWN;
       loop.classList.remove('on');
       busy(true);
-      if (quiet()) loop.removeAttribute('src'); else loop.src = name + '.mp4';
+      if (quiet()) loop.removeAttribute('src'); else loop.src = name + '.mp4' + DRAWN;
     }
     if (!quiet() && inView && !document.hidden) {
       var p = loop.play();
@@ -115,6 +117,7 @@
     live = false;
     canvas.classList.remove('on');
     helm.hidden = true;
+    helm.classList.add('gone');
     busy(false);
     showLoop();
     mark(false);
@@ -162,14 +165,38 @@
     if (prepared) return;
     prepared = true;
     setTimeout(function () {
-      if (quiet() || !window.fetch) return;
+      if (quiet() || !window.fetch) { helm.classList.add('gone'); return; }
       still.addEventListener('change', function () { if (still.matches) giveUp(); });
       scene = window.xeScene = XEscene.create(canvas, { onLost: giveUp, onFrame: followClock });
       choose(chosen);
     }, 700);
   }
 
+  // The last word of the title says what else the app is, once, and comes back
+  // to the first. The logo and the rower move already: it does not go on.
+  function turnWord() {
+    var word = document.getElementById('makes');
+    if (!word || still.matches) return;
+    var first = word.textContent, words = ['useful.', 'fun.', 'yours.', first];
+    (function next() {
+      setTimeout(function () {
+        // The place of the longest word is kept, so no line moves. Measured now:
+        // the font of the page has come.
+        if (word.textContent === first) {
+          word.style.minWidth = word.offsetWidth / parseFloat(getComputedStyle(word).fontSize) + 'em';
+        }
+        word.classList.add('away');
+        setTimeout(function () {
+          word.textContent = words.shift();
+          word.classList.remove('away');
+          if (words.length) next();
+        }, 300);
+      }, 2000);
+    })();
+  }
+
   mark(false);
   showLoop();
+  turnWord();
   setTimeout(prepare, 4000);      // the film never came
 })();

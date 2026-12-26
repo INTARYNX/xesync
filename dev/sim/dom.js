@@ -379,6 +379,13 @@ function makeDocument(opts) {
         dispatch(el, { type: 'close' });
       };
     }
+    if (el.tagName === 'video') {
+      // A film that is asked to play, and that no simulation ever shows.
+      el.paused = true;
+      el.currentTime = 0;
+      el.play = () => { el.paused = false; return Promise.resolve(); };
+      el.pause = () => { el.paused = true; };
+    }
     // -- the rest of the element API the pages use -------------------
     // What the pages ask an element for, the way a browser answers.
     el.getElementsByClassName = (cls) => descendants(el).filter((d) => d.nodeType === 1 && d.classList.contains(cls));
