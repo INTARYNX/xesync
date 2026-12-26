@@ -38,6 +38,12 @@ android {
         }
     }
     buildTypes {
+        // The test build is an app of its own: it installs beside the one from
+        // the Play Store, which is signed with another key and cannot be
+        // replaced without deleting what it keeps on the phone.
+        debug {
+            applicationIdSuffix ".test"
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

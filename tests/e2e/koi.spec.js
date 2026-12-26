@@ -322,10 +322,13 @@ test('the boat and its oar are in front of the koi', async ({ page }) => {
     return Math.abs(r - g) <= 3 && Math.abs(g - b) <= 3 && r >= 170 && r <= 250;
   }
   const row = BIG.w * 4;
+  // The wake's foam is grey too, and she does swim over it: it starts at the
+  // stern (0.55 boat units behind the middle), and the oar never goes there.
+  const stern = Math.ceil(BIG.w / 2 - 0.55 * 0.6 * BIG.h);
   let oars = 0, painted = 0;
   for (let i = 0; i < without.length; i += 4) {
     const r = without[i], g = without[i + 1], b = without[i + 2];
-    if (!oarColour(i)) continue;
+    if ((i / 4) % BIG.w <= stern + 2 || !oarColour(i)) continue;
     // Its core, not its edge: a pixel half oar and half water can pass
     // for grey (the colour test alone let one through, once the koi's
     // halo lit the water behind it). The shaft is a diagonal, so a core

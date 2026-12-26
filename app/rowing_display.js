@@ -7,6 +7,9 @@ var RowingAnimation = (function() {
     var animPhase = 0;
     var currentSpeed = 0;
     var currentSpm = 0;
+    // The rate the wake is drawn with: it follows currentSpm smoothly, or the
+    // blades' rings on the water would jump at every change of rate.
+    var wakeSpm = 0;
     var spriteScale = 0.6;
     var rafId = null;
     var loadingEl = null;
@@ -1082,6 +1085,7 @@ var RowingAnimation = (function() {
         if (flow < -FLOW_WRAP) flow += FLOW_WRAP;
         if (flow >  FLOW_WRAP) flow -= FLOW_WRAP;
 
+        wakeSpm = currentSpm > 0 ? wakeSpm + (currentSpm - wakeSpm) * Math.min(1.0, dt * 1.5) : 0;
         animPhase = tracker.advance(animPhase, dt, now, currentSpm);
         driveFraction += (driveFractionForSpm(currentSpm) - driveFraction) *
             Math.min(1.0, dt * DRIVE_EASE_RATE);
@@ -1113,7 +1117,7 @@ var RowingAnimation = (function() {
         gl.uniform1f(uniforms.uSharp,  sharpLevel * SHARP_MAX);
         gl.uniform1f(uniforms.uFlow,   flow);
         gl.uniform1f(uniforms.uPhase,  renderPhase);
-        gl.uniform1f(uniforms.uSpm,    currentSpm);
+        gl.uniform1f(uniforms.uSpm,    wakeSpm);
         gl.uniform1f(uniforms.uScale,  spriteScale * (1.0 + chainPulse * PULSE_SCALE));
         gl.uniform1f(uniforms.uAspect, gl.canvas.clientWidth / gl.canvas.clientHeight);
         gl.uniform1f(uniforms.uGhostX,     ghostOffset);

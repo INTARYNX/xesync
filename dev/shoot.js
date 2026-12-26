@@ -49,7 +49,7 @@ const path = require('node:path');
 
 const ROOT    = path.resolve(__dirname, '..');
 const ADB     = path.join(ROOT, 'capacitor', '.platform-tools-win', 'adb.exe');
-const APP_ID  = 'appinventor.ai_intarynx.XEsync';
+const APP_ID  = 'appinventor.ai_intarynx.XEsync.test';
 const REMOTE  = '/sdcard/xesync-shoot';
 const PORT    = 9222;
 

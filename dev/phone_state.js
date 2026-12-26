@@ -16,7 +16,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 
 const ADB = path.join(__dirname, '..', 'capacitor', '.platform-tools-win', 'adb.exe');
-const PKG = 'appinventor.ai_intarynx.XEsync';
+const PKG = 'appinventor.ai_intarynx.XEsync.test';
 const minutes = Number(process.argv[2] || 20);
 const shot = process.argv[3] || path.join(__dirname, '..', 'captures', 'screen_ghost_state.png');
 

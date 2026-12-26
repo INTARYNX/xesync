@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Debug builds only: the test app sits beside the one from the Play Store,
+     under its own name (see applicationIdSuffix in app/build.gradle). -->
+<resources>
+    <string name="app_name">XEsync TEST</string>
+    <string name="title_activity_main">XEsync TEST</string>
+</resources>

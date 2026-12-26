@@ -143,6 +143,18 @@ Pour voir le shader complet d'un decor :
 
     node decors/outils/assembler.js 07-bayou.glsl
 
+## Sur le site
+
+La page d'accueil (`site/index.html`) dessine les memes decors, avec le meme
+bateau. Apres chaque modification d'un `.glsl` ou du shader de l'app :
+
+    node decors/outils/vers-site.js             # ecrit site/scene/*.json
+    node decors/outils/vers-site.js --images    # et les images du site
+
+`site/scene.js` dessine en trois passes (decor, bateau, meteo) : Windows met
+quelques secondes a preparer trois petits shaders, et plus de 25 s a en preparer
+un gros. `tests/site_scene.test.js` echoue si le site n'est plus a jour.
+
 ## Les outils
 
     node decors/outils/extraire-reference.js   # regenere communs.glsl et 00-riviere-actuelle.glsl

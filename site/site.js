@@ -148,7 +148,8 @@
       var cx = canvas.width / 2 - drawW / 2;
       var topPad = width < 900 ? 80 : 100;
       var ty = topPad + (200 - drawH) / 2;
-      drawGraphs(topPad);
+      // On the home page the logo floats over the live scene, not over graphs.
+      if (!canvas.hasAttribute('data-plain')) drawGraphs(topPad);
 
       // Wave position (0..1) — same math as the original
       var wp = Math.sin(t * 0.4) * 0.5 + 0.5;

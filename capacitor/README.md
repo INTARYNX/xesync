@@ -58,10 +58,10 @@ another package name is another app, and every install and review is lost.
 
 `versionCode` in `android/app/build.gradle` must go up at every release.
 
-Installing a test build over the Play Store one fails
-(`INSTALL_FAILED_UPDATE_INCOMPATIBLE`: different signing key). Run
-`adb uninstall appinventor.ai_intarynx.XEsync` first — this deletes what is
-only on the phone (an unsent offline workout, for instance), not the account.
+A debug build is another app on the phone: `appinventor.ai_intarynx.XEsync.test`,
+shown as **XEsync TEST** (`applicationIdSuffix` in `build.gradle`). It installs
+beside the Play Store one and leaves it alone. Only release builds carry the
+real name.
 
 ## One-time setup
 
@@ -137,8 +137,8 @@ wrong when it takes that long.
 
 ```powershell
 capacitor\.platform-tools-win\adb.exe install -r bin\xesync-debug.apk
-capacitor\.platform-tools-win\adb.exe shell am force-stop appinventor.ai_intarynx.XEsync
-capacitor\.platform-tools-win\adb.exe shell monkey -p appinventor.ai_intarynx.XEsync -c android.intent.category.LAUNCHER 1
+capacitor\.platform-tools-win\adb.exe shell am force-stop appinventor.ai_intarynx.XEsync.test
+capacitor\.platform-tools-win\adb.exe shell monkey -p appinventor.ai_intarynx.XEsync.test -c android.intent.category.LAUNCHER 1
 ```
 
 (`.platform-tools-win/` is a local, gitignored copy of Android's

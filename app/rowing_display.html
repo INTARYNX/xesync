@@ -1475,21 +1475,83 @@ const float TAU = 6.2831853;
       }
 
       vec2 stern = boatCenter + vec2(-0.55 * u_scale, 0.0);
-      float wakeLength = mix(0.20, 0.80, traceFactor) * u_scale;
-      float wakeT = clamp((stern.x - P.x) / wakeLength, 0.0, 1.0);
-      float wakeMaxW = mix(0.015, 0.060, traceFactor);
-      float wakeHalfW = mix(0.006, wakeMaxW, wakeT) * u_scale;
-      float wakeDist = abs(y - stern.y);
-      float wakeShape = smoothstep(wakeHalfW, wakeHalfW * 0.3, wakeDist);
-      float wakeLong = step(P.x, stern.x) * (1.0 - wakeT * 0.5);
-      float bandPos = wakeDist / max(wakeHalfW, 0.0001);
-      float wakeBand = exp(-pow((bandPos - 0.85) * 8.0, 2.0));
-      float wakeNoise = fbm(vec2((u - flow * 0.3) * 30.0, y * 80.0 + u_time * 0.5));
-      float wakeFoam = wakeShape * wakeLong * (0.4 + 0.6 * wakeNoise);
-      float wakeEdges = wakeBand * wakeShape * wakeLong * 0.6;
-      float wakeIntensity = mix(0.6, 1.0, traceFactor);
-      col = mix(col, vec3(0.95, 0.97, 1.0), wakeFoam * 0.7 * wakeIntensity);
-      col = mix(col, vec3(1.0, 1.0, 1.0), wakeEdges * 0.9 * wakeIntensity);
+      // ============ THE WAKE ============
+      // What a racing shell really leaves: a thin line of broken water
+      // behind the stern, two low waves opening on each side of it, and the
+      // rings of the blades, one pair a stroke, left behind on the water.
+      // Everything is measured in boat units: `back` is the way behind the
+      // stern, `side` the way across (positive towards us). The water is
+      // seen at a low angle, so the far side opens less than the near one.
+      float back = (stern.x - P.x) / u_scale;
+      float side = (stern.y - y) / u_scale;
+      float wakeLen = mix(0.45, 1.70, traceFactor);
+      if (back > -1.05 && back < wakeLen + 0.3 && side > -0.13 && side < 0.22) {
+        // The water's own place: it goes by with the scenery.
+        float drift = (u - flow) * aspect / u_scale;
+        float wakeFade = 1.0 - smoothstep(0.25, 1.0, back / wakeLen);
+        float rough = fbm(vec2(drift * 9.0, side * 70.0));
+        float crest = 0.0;    // light on the water, below zero for a trough
+        float foam = 0.0;
+
+        // The broken water, right behind the hull.
+        if (back > -0.02) {
+          float b = max(back, 0.0);
+          float halfW = 0.0045 + 0.015 * sqrt(b);
+          float bend = (fbm(vec2(drift * 3.0, 7.0)) - 0.5) * 0.012 * min(b * 3.0, 1.0);
+          float core = smoothstep(halfW, halfW * 0.25, abs(side - bend - 0.002 * b));
+          foam = core * smoothstep(0.20 + 0.22 * min(b, 1.0), 0.62, rough + 0.22 * exp(-b * 6.0)) *
+                 exp(-b * 1.1) * smoothstep(-0.02, 0.01, back);
+        }
+
+        // The two waves, and the smaller ones they carry behind them. They
+        // leave the hull ahead of the stern.
+        float b2 = back + 0.42;
+        if (b2 > 0.0) {
+          float open = side > 0.0 ? 0.118 : 0.062;
+          float waver = (fbm(vec2(drift * 2.2, side > 0.0 ? 31.0 : 53.0)) - 0.5) * 0.020;
+          float edge = open * b2 * (1.0 + waver * 6.0) + 0.004;
+          float gap = (0.012 + 0.014 * b2) * (side > 0.0 ? 1.0 : 0.6);
+          float r = (edge - abs(side)) / gap;
+          float train = cos(r * TAU) * smoothstep(-0.55, 0.0, r) * exp(-max(r, 0.0) * 0.95);
+          float broken = smoothstep(0.15, 0.55, fbm(vec2(drift * 4.5 + side * 20.0, side * 26.0)));
+          crest += train * broken * smoothstep(0.0, 0.25, b2) * exp(-b2 * 0.75) * 1.25;
+        }
+
+        // The blades' rings. The drive ends where the blade comes out: a
+        // stroke's rings are that old, and the water has carried them that
+        // far (FLOW_RATE and driveFractionForSpm, in rowing_display.js).
+        float rate = max(u_spm, 10.0) / 60.0;
+        float drive = clamp(1.0 / 3.0 + (u_spm - 24.0) * 0.0085, 0.25, 0.5);
+        float since = phase >= finishPhase
+          ? (phase - finishPhase) / (1.0 - finishPhase) * (1.0 - drive)
+          : 1.0 - drive + phase / finishPhase * drive;
+        float rowing = smoothstep(8.0, 14.0, u_spm);
+        for (int k = 0; k < 4; k++) {
+          float age = (float(k) + since) / rate;
+          float away = age * speedFactor * 0.10 * aspect / u_scale;
+          float radius = 0.020 + 0.017 * age;
+          vec2 q = vec2(back + 0.41 - away, side - 0.078);
+          float lift = 0.30;
+          if (side < 0.012) { q.y = side + 0.034; lift = 0.18; }
+          q.y /= lift;
+          float d = length(q);
+          float ring = (d - radius) / (0.010 + 0.003 * age);
+          float alive = exp(-age * 0.42) * smoothstep(0.0, 0.25, age) * rowing;
+          crest += cos(ring * 2.6) * exp(-ring * ring * 0.30) * alive * 1.05;
+          // Where it came out, the water still boils for a moment.
+          foam += smoothstep(0.022, 0.0, d) * smoothstep(0.35, 0.7, rough) * exp(-age * 1.8) * rowing * 0.7;
+        }
+
+        // The light comes from the water itself, so the wake is bright at
+        // noon and stays quiet at night.
+        float lum = dot(col, vec3(0.30, 0.59, 0.11));
+        vec3 lit = min(col * 1.5 + vec3(0.09, 0.10, 0.11) + 0.20 * lum, vec3(1.0));
+        vec3 froth = mix(lit, vec3(0.93, 0.96, 1.0), 0.20 + 0.55 * lum);
+        float strength = mix(0.55, 1.0, traceFactor) * wakeFade;
+        col = mix(col, lit, clamp(crest, 0.0, 1.0) * strength);
+        col = mix(col, col * 0.70, clamp(-crest, 0.0, 1.0) * strength);
+        col = mix(col, froth, clamp(foam, 0.0, 1.0) * strength * 0.9);
+      }
 
       // Minnows jumping in the water - ambient background detail only,
       // on u_time's own clock, with no connection to the koi (drawn in
@@ -2507,7 +2569,7 @@ const float TAU = 6.2831853;
         if (bladeBelow > 0.5 && phase < finishPhase + 0.06) {
           float driveT = min(phase / finishPhase, 1.0) *
                          (1.0 - smoothstep(finishPhase, finishPhase + 0.06, phase));
-          float trailLen = mix(0.10, 0.60, traceFactor) * u_scale;
+          float trailLen = mix(0.06, 0.18, traceFactor) * u_scale;
           float trailAlong = P.x - crossPt.x;
           float trailPerp = abs(y - crossPt.y);
           if (trailAlong > 0.0 && trailAlong < trailLen && y < oarWaterline + 0.002) {
