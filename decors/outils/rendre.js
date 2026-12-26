@@ -18,7 +18,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('@playwright/test');
 const { assembler, listerDecors, expliquerErreur, DOSSIER } = require('./assembler');
-const { UNIFORMS, installerPage, planVideo, MOMENTS } = require('./scene');
+const { UNIFORMS, installerPage, planVideo, MOMENTS, SAISONS } = require('./scene');
 
 function arg(nom, defaut) {
   const i = process.argv.indexOf(nom);
@@ -67,10 +67,17 @@ function ecrire(flux, buf) {
   await page.goto('about:blank');
   await page.evaluate(installerPage, { uniforms: UNIFORMS });
 
-  let echecs = 0;
-  for (const fichier of decors) {
+  // Un decor qui suit les saisons (la ligne "// SAISONS" en tete du
+  // fichier) est rendu quatre fois, une par saison.
+  const rendus = decors.flatMap((fichier) => {
     const nom = nomDuDecor(fichier);
     const base = fichier.replace(/\.glsl$/, '');
+    const saisons = /^\/\/ SAISONS/m.test(fs.readFileSync(path.join(DOSSIER, fichier), 'utf8'));
+    if (!saisons) return [{ fichier, nom, base }];
+    return Object.keys(SAISONS).map((s) => ({ fichier, saison: s, nom: nom + ' - ' + SAISONS[s], base: base + '-' + SAISONS[s] }));
+  });
+  let echecs = 0;
+  for (const { fichier, saison, nom, base } of rendus) {
     const res = assembler(fichier);
     const debut = Date.now();
     try {
@@ -82,7 +89,7 @@ function ecrire(flux, buf) {
       continue;
     }
 
-    const images = planVideo(nom, LARGEUR / HAUTEUR, FPS);
+    const images = planVideo(nom, LARGEUR / HAUTEUR, FPS, saison);
     const video = path.join(SORTIE, base + '.mp4');
     const ff = ffmpeg(video);
     for (let i = 0; i < images.length; i += LOT) {
@@ -109,7 +116,7 @@ function ecrire(flux, buf) {
     }
 
     const secondes = ((Date.now() - debut) / 1000).toFixed(1);
-    console.log('ok     ' + fichier + ' -> ' + path.relative(process.cwd(), video) +
+    console.log('ok     ' + base + ' -> ' + path.relative(process.cwd(), video) +
       ' (' + images.length + ' images, ' + secondes + ' s)');
   }
 

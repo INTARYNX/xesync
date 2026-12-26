@@ -30,6 +30,19 @@ const UNIFORMS = [
   'u_ridgeFar', 'u_ridgeNear', 'u_tree', 'u_treeDensity'
 ];
 
+// Les saisons : la terre, le bateau et la tenue que l'app envoie au shader.
+const Costume = require('../../app/costume.js');
+const SAISONS = { spring: 'printemps', summer: 'ete', autumn: 'automne', winter: 'hiver' };
+function habiller(e, saison) {
+  const i = Costume.SEASONS.indexOf(saison);
+  const b = Costume.BIOMES[i];
+  const l = Costume.LIVERIES[i];
+  return Object.assign(e, {
+    ridgeFar: b.ridgeFar, ridgeNear: b.ridgeNear, tree: b.tree, treeDensity: b.density,
+    hullA: l.hull[0], hullB: l.hull[1], shirt: l.shirt, shorts: l.shorts, cap: l.cap
+  });
+}
+
 // La livree du club et la terre de la scene actuelle.
 const CLUB = {
   hullA: [0.75, 0.92, 0.70], hullB: [0.30, 0.50, 0.30],
@@ -81,20 +94,46 @@ function carpe(t, aspect, presence, avance, etat) {
   };
 }
 
-// Les trois moments d'une video : plein jour, crepuscule, nuit.
-// Le rameur rame a 24 coups par minute, le decor defile a son rythme
+// Les quatre moments d'une video : plein jour, mauvais temps, crepuscule,
+// nuit. Le rameur rame a 24 coups par minute, le decor defile a son rythme
 // reel, la chaine monte pendant le premier moment.
+//
+// Le temps qu'il fait depend du jour (u_day), par le meme tirage que le
+// shader (meteo(), dans aides.glsl) : on choisit un jour sec pour le plein
+// jour, et un jour de vrai mauvais temps pour le deuxieme moment.
+function tirage(x, y) {
+  // en simple precision, comme la carte graphique : sinon le tirage differe
+  const r = Math.fround;
+  const fract = (v) => r(v - Math.floor(v));
+  let a = fract(r(x * r(123.34)));
+  let b = fract(r(y * r(456.21)));
+  const k = r(r(a * r(a + r(45.32))) + r(b * r(b + r(45.32))));
+  a = r(a + k);
+  b = r(b + k);
+  return fract(r(a * b));
+}
+function jourOu(test) {
+  for (let j = 1; j < 200; j++) if (test(tirage(j, 61), tirage(j, 67))) return j;
+  return 3;
+}
+const JOUR_SEC = jourOu((present) => present > 0.85);
+const JOUR_METEO = jourOu((present, force) => present < 0.45 && force > 0.85);
+
 const MOMENTS = [
-  { cle: 'jour', nom: 'plein jour', debut: 90, duree: 5, chaine: (p) => 0.9 * p },
-  { cle: 'crepuscule', nom: 'crepuscule', debut: 150, duree: 5, chaine: () => 0.35 },
-  { cle: 'nuit', nom: 'nuit', debut: 240, duree: 5, chaine: () => 0.15, carpe: true }
+  { cle: 'jour', nom: 'plein jour', debut: 72, duree: 5, jour: JOUR_SEC, chaine: (p) => 0.9 * p },
+  { cle: 'meteo', nom: 'meteo', debut: 96, duree: 5, jour: JOUR_METEO, chaine: () => 0.15 },
+  { cle: 'crepuscule', nom: 'crepuscule', debut: 146, duree: 5, jour: JOUR_SEC, chaine: () => 0.35 },
+  { cle: 'nuit', nom: 'nuit', debut: 240, duree: 5, jour: 3, chaine: () => 0.15, carpe: true }
 ];
 
-function planVideo(nom, aspect, fps) {
+// saison : une saison de l'app ('spring'...), ou rien pour la tenue du club.
+function planVideo(nom, aspect, fps, saison) {
   const images = [];
   let flow = 0;
   let phase = 0;
+  images.debuts = [];
   for (const m of MOMENTS) {
+    images.debuts.push(images.length);
     const n = Math.round(m.duree * fps);
     for (let i = 0; i < n; i++) {
       const p = i / Math.max(1, n - 1);
@@ -105,6 +144,8 @@ function planVideo(nom, aspect, fps) {
       phase = (phase + 24 / 60 * dt) % 1;
       const e = etatDefaut(aspect);
       e.time = t;
+      e.day = m.jour;
+      if (saison) habiller(e, saison);
       e.flow = flow;
       e.phase = phase;
       e.chain = chain;
@@ -250,6 +291,18 @@ function installerPage(opts) {
     return liste.map((e) => S.rendre(e, format, qualite));
   };
 
+  // Le temps d'une image, en millisecondes. Lire un pixel oblige le
+  // navigateur a finir le dessin avant d'arreter le chronometre.
+  S.chrono = function (e, fois) {
+    const un = new Uint8Array(4);
+    const debut = performance.now();
+    for (let i = 0; i < fois; i++) {
+      dessiner(e);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, un);
+    }
+    return (performance.now() - debut) / fois;
+  };
+
   // Les pixels bruts d'une image, pour comparer deux shaders.
   S.pixels = function (e) {
     dessiner(e);
@@ -262,5 +315,5 @@ function installerPage(opts) {
 
 module.exports = {
   UNIFORMS, HORIZON, BOAT_LIFT, FLOW_RATE, CHAIN_SCROLL_SCALE, SHARP_MAX, KOI_SCALE,
-  CLUB, TERRE, MOMENTS, etatDefaut, carpe, planVideo, installerPage
+  SAISONS, habiller, CLUB, TERRE, MOMENTS, etatDefaut, carpe, planVideo, installerPage
 };

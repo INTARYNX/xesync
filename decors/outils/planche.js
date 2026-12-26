@@ -4,7 +4,7 @@
 //
 //   node decors/outils/planche.js
 //
-// Lit decors/videos/images/<nom>.png (les trois moments empiles) et
+// Lit decors/videos/images/<nom>.png (les quatre moments empiles) et
 // ecrit decors/videos/planche.png : quatre colonnes, un decor par case.
 // =====================================================================
 
@@ -12,6 +12,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('@playwright/test');
 const { listerDecors, DOSSIER } = require('./assembler');
+const { SAISONS } = require('./scene');
 
 const DOSSIER_IMAGES = path.join(DOSSIER, 'videos', 'images');
 const SORTIE = path.join(DOSSIER, 'videos', 'planche.png');
@@ -19,8 +20,10 @@ const COLONNES = 4;
 const LARGEUR_CASE = 460;
 
 (async () => {
+  // <nom>.png, ou <nom>-<saison>.png pour un decor qui suit les saisons
+  const suffixes = [''].concat(Object.values(SAISONS).map((v) => '-' + v));
   const fichiers = listerDecors()
-    .map((f) => f.replace(/\.glsl$/, '.png'))
+    .flatMap((f) => suffixes.map((x) => f.replace(/\.glsl$/, x + '.png')))
     .filter((f) => fs.existsSync(path.join(DOSSIER_IMAGES, f)));
   if (!fichiers.length) throw new Error('aucune image : lancer d\'abord images.js');
 

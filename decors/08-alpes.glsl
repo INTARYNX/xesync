@@ -2,209 +2,173 @@
 // =====================================================================
 // decors/08-alpes.glsl
 //
-// De grands sommets denteles, la neige qui prend le rose du soir, une
-// cascade sur la paroi du milieu, des pres verts, des sapins, des
-// chalets et une chapelle a bulbe. Un lac clair, qui reflete les cimes.
+// De grands sommets denteles, une cascade, des forets de sapins sur les
+// versants, des alpages vert vif, des chalets de bois et une chapelle a
+// bulbe. Un lac clair, qui reflete les cimes.
 //
-// La chaine : les sommets se redressent et montent, la neige s'embrase.
+// Meteo : la brume du matin, puis des flocons rares et lents, au soleil.
+// Nuit  : une pluie d'etoiles filantes, dans un ciel tres pur.
+// Chaine : les sommets se redressent et montent, la neige s'embrase.
 // =====================================================================
 
     // --- la terre --------------------------------------------------------
 
-    // Le sol du pre : la bande la plus proche.
-    #define SOL(x) (horizon + 0.012 + (peakProfile((x) * 30.0 + 1.0, 0.0) + \
-                    noise(vec2((x) * 8.0, 2.0)) * 0.5 - 0.25) * 0.008 * (1.0 + u_chain * 0.5))
+    #define SOL(x) (horizon + 0.011 + (sin((x) * 30.0 + 1.0) + noise1((x) * 8.0, 2.0) * 0.5) * 0.006)
 
-    // Un chalet : un mur de bois, un toit bas et large.
     float chaletAlpes(vec2 p) {
       float mur = softEdge(0.38 - abs(p.x), 0.035) * softEdge(0.42 - p.y, 0.035);
-      float toitHW = 0.54 * (0.74 - p.y) / 0.34;
-      float toit = softEdge(toitHW - abs(p.x), 0.035) *
-                   softEdge(p.y - 0.40, 0.035) * softEdge(0.74 - p.y, 0.035);
-      return max(mur, toit);
+      return max(mur, softEdge(1.55 * (0.76 - p.y) - abs(p.x), 0.035) * softEdge(p.y - 0.38, 0.035));
     }
-
-    // Une chapelle : une nef, un clocher a bulbe.
     float chapelleAlpes(vec2 p) {
       float nef = softEdge(0.32 - abs(p.x), 0.035) * softEdge(0.42 - p.y, 0.035);
-      float toitHW = 0.42 * (0.72 - p.y) / 0.30;
-      float toit = softEdge(toitHW - abs(p.x), 0.035) *
-                   softEdge(p.y - 0.40, 0.035) * softEdge(0.72 - p.y, 0.035);
-      vec2 t = p - vec2(0.30, 0.0);
-      float tour = softEdge(0.12 - abs(t.x), 0.035) * softEdge(0.92 - t.y, 0.035);
-      vec2 b = vec2(t.x / 0.17, (t.y - 1.04) / 0.16);
-      float bulbe = softEdge(1.0 - dot(b, b), 0.035) * softEdge(t.y - 0.90, 0.035);
-      float croix = softEdge(0.02 - abs(t.x), 0.02) * softEdge(t.y - 1.18, 0.02) * softEdge(1.34 - t.y, 0.02);
-      return max(max(nef, toit), max(max(tour, bulbe), croix));
+      float toit = softEdge(1.40 * (0.72 - p.y) - abs(p.x), 0.035) * softEdge(p.y - 0.40, 0.035);
+      float x = abs(p.x - 0.30);
+      float tour = softEdge(0.12 - x, 0.035) * softEdge(0.92 - p.y, 0.035);
+      vec2 b = vec2(x / 0.17, (p.y - 1.02) / 0.16);
+      float croix = softEdge(0.02 - x, 0.02) * softEdge(p.y - 1.12, 0.02) * softEdge(1.36 - p.y, 0.02);
+      return max(max(nef, toit), max(max(tour, softEdge(1.0 - dot(b, b), 0.08)), croix));
     }
+    #define BATIMENT(p, k) ((k) < 0.74 ? chaletAlpes(p) : chapelleAlpes(p))
+    #define FORME(p, h, k) sapin((p), (h))
 
-    #define BATIMENT(p, k) ((k) < 0.70 ? chaletAlpes(p) : chapelleAlpes(p))
-
-    // Un sapin : etroit, ses cotes se creusent.
-    #define ARBRE(d, h, k) ((k) < 0.88 \
-      ? (h) * pow(max(0.0, 1.0 - (d) / (0.5 * 0.50 * (h))), 1.30) \
-      : (h) * 1.25 * pow(max(0.0, 1.0 - (d) / (0.5 * 0.14 * (h))), 2.2))
-
-    // La crete d'un sommet : un profil de pics, un bruit de terrain, des
-    // aretes vives. La chaine les redresse et les monte.
-    float creteAlpes(float sc, float base, float amp, float freq, float phase) {
-      return base + (peakProfile(sc * freq + phase, u_sharp) +
-             noise(vec2(sc * 8.0, base * 5.0)) * 0.5 - 0.25 +
-             (noise(vec2(sc * 37.0, base * 3.0)) - 0.5) * 0.30) * amp * (1.0 + u_chain * 0.7);
+    // La crete d'un sommet : des aiguilles, plus hautes que larges.
+    float creteAlpes(float sc, float base, float amp, float freq, float rang) {
+      float pic = peakProfile(sc * freq + rang * 1.3, 0.70 + 0.30 * u_sharp);
+      return base + (pic + (brise(sc * 17.0, rang) - 0.5) * 1.3 + (brise(sc * 61.0, rang + 4.0) - 0.5) * 0.45) *
+             amp * (1.0 + u_chain * 0.5);
     }
+    #define CIME(X) (horizon + creteAlpes((X) - flow * 0.007, 0.168, 0.074, 9.0, 1.0))
 
-    // Un sommet : la crete, la roche, la neige au-dessus de la limite.
-    #define PIC(BASE, AMP, FREQ, PHASE, SPD, TEINTE, NEIGE) \
-      { \
-        float sc = u - flow * SPD; \
-        float crete = horizon + creteAlpes(sc, BASE, AMP, FREQ, PHASE); \
-        if (y < crete) { \
-          float t = clamp((crete - y) / (crete - horizon + 0.001), 0.0, 1.0); \
-          vec3 c = mix(TEINTE, TEINTE * 0.66, t); \
-          float limite = horizon + NEIGE + (noise(vec2(sc * 26.0, 3.0)) - 0.5) * 0.040; \
-          c = mix(c, cNeige, smoothstep(limite - 0.004, limite + 0.004, y)); \
-          col = mix(c, c * vec3(0.22, 0.28, 0.46), nuit); \
-        } \
+    vec3 relief(vec3 col, float u, float y, float horizon, float flow, vec3 lum, vec3 bas, float cime) {
+      // la neige prend la couleur du soir ; la chaine l'embrase
+      float feu = soirK(dayPhase()) * (0.45 + 0.45 * u_chain);
+      vec3 neigeC = mix(vec3(0.97, 0.98, 1.00), vec3(1.0, 0.70, 0.58), feu);
+      vec3 neigeO = mix(vec3(0.62, 0.72, 0.92), vec3(0.78, 0.50, 0.62), feu);
+
+      float s2 = u - flow * 0.021;
+      float c2 = horizon + 0.030 + (sin(s2 * 13.0 + 2.6) + noise1(s2 * 7.0, 5.0) - 0.5) * 0.017;
+      float s1 = u - flow * 0.013;
+      float c1 = horizon + creteAlpes(s1, 0.086, 0.050, 15.0, 3.0);
+      // les hauts sommets : du rocher gris, de la neige
+      if (y < cime + 0.002 && y > max(c1, c2) - 0.002) {
+        float s0 = u - flow * 0.007, prof = cime - y;
+        float jour = versants(s0, prof, 36.0);
+        vec3 c = mix(vec3(0.42, 0.48, 0.62), vec3(0.62, 0.66, 0.76), jour);
+        float limite = horizon + 0.100 + (brise(s0 * 105.0, 3.0) - 0.5) * 0.070;
+        c = mix(c, mix(neigeO, neigeC, jour), smoothstep(limite - 0.003, limite + 0.003, y));
+        col = mix(col, mix(c * lum, bas, 0.16 + 0.30 * smoothstep(0.11, 0.02, y - horizon)), bord(prof));
       }
+      // les parois du milieu : rocher en haut, foret en bas
+      if (y < c1 + 0.002 && y > c2 - 0.002) {
+        float prof = c1 - y;
+        float jour = versants(s1, prof, 48.0);
+        vec3 c = mix(vec3(0.32, 0.38, 0.46), vec3(0.52, 0.56, 0.60), jour);
+        float limN = horizon + 0.128 + (brise(s1 * 90.0, 6.0) - 0.5) * 0.040;
+        c = mix(c, mix(neigeO, neigeC, jour), smoothstep(limN - 0.003, limN + 0.003, y));
+        // la lisiere : des pointes de sapins
+        float limF = horizon + 0.052 + noise1(s1 * 16.0, 4.0) * 0.028 + abs(fract(s1 * 170.0) - 0.5) * 0.012;
+        c = mix(c, mix(vec3(0.13, 0.29, 0.25), vec3(0.23, 0.42, 0.30), jour), smoothstep(limF + 0.002, limF - 0.002, y));
+        // la cascade : un filet blanc, dans la foret
+        float x = (fract((s1 - 0.22) * 0.9 + 0.5) - 0.5) / 0.9 + 0.0004 * sin(y * 90.0);
+        if (abs(x) < 0.006) {
+          float filet = smoothstep(0.0036, 0.0010, abs(x)) * smoothstep(0.012, 0.022, prof);
+          c = mix(c, vec3(0.95, 0.98, 1.00), filet * (0.65 + 0.35 * noise1(y * 160.0 + horloge() * 3.0, 3.0)));
+        }
+        col = mix(col, mix(c * lum, bas, 0.06 + 0.24 * smoothstep(0.05, 0.0, y - horizon)), bord(prof));
+      }
+      // les alpages : une colline ronde, des prairies et des bosquets
+      if (y < c2 + 0.002) {
+        float bois = smoothstep(0.54, 0.60, noise(vec2(s2 * 34.0, (y - horizon) * 60.0)));
+        vec3 c = mix(vec3(0.34, 0.56, 0.24), vec3(0.54, 0.74, 0.32), smoothstep(0.045, 0.0, c2 - y));
+        c = mix(c, vec3(0.13, 0.31, 0.20), bois * 0.9);
+        col = mix(col, c * lum, bord(c2 - y));
+      }
+      return col;
+    }
+
+    vec3 basAlpes(float tt) {
+      return couleurHeure(tt, vec3(1.00, 0.86, 0.76), vec3(0.80, 0.91, 0.98), vec3(1.00, 0.70, 0.52), vec3(0.13, 0.19, 0.36));
+    }
+    const vec3 NUIT = vec3(0.24, 0.30, 0.48);
 
     // --- le ciel et la terre ---------------------------------------------
 
     vec3 decorSky(vec2 P, float u, float y, float horizon, float flow, float aspect) {
       float tt = dayPhase();
-      float nuit = nightK(tt);
       float sy = (y - horizon) / (1.0 - horizon);
+      vec3 lum = eclairage(tt, NUIT);
+      vec3 bas = basAlpes(tt);
+      float cime = CIME(u);
+      gCouvert = meteo(tt, 0.20, 0.46, 0.75) * 0.45;
+      vec3 col = bas;
 
-      vec3 haut = cielHaut(tt, vec3(0.36, 0.42, 0.72), vec3(0.20, 0.46, 0.84),
-                          vec3(0.26, 0.22, 0.52), vec3(0.02, 0.04, 0.14));
-      vec3 milieu = cielMilieu(tt, vec3(0.98, 0.72, 0.70), vec3(0.62, 0.78, 0.94),
-                               vec3(0.96, 0.48, 0.44), vec3(0.07, 0.11, 0.26));
-      vec3 bas = cielBas(tt, vec3(1.00, 0.86, 0.70), vec3(0.88, 0.94, 0.98),
-                         vec3(1.00, 0.68, 0.46), vec3(0.14, 0.20, 0.36));
-      vec3 col = cielDegrade(haut, milieu, bas, sy);
-
-      col = soleil(col, P, horizon, tt, 0.062, vec3(1.0, 0.66, 0.46), vec3(1.0, 0.97, 0.90));
-      col = etoiles(col, P, sy, tt, 1.0);
-      col = lune(col, P, tt, 0.032);
-
-      // quelques nuages accroches aux cimes
-      float n = nuages(u, sy, flow, 2.2, 0.56);
-      vec3 cNuage = mix(vec3(1.0, 0.97, 0.96), vec3(0.20, 0.24, 0.38), nuit);
-      col = mix(col, cNuage, n * 0.55);
-
-      // la neige prend la couleur du ciel : rose au soir, et la chaine
-      // l'embrase
-      vec3 cNeige = mix(vec3(0.95, 0.97, 1.00), bas, 0.30 + 0.25 * u_chain);
-
-      // les sommets, du plus lointain au plus proche
-      PIC(0.165, 0.090, 11.0, 0.0, 0.008, vec3(0.52, 0.60, 0.76), 0.090)
-      PIC(0.110, 0.075, 16.0, 1.2, 0.013, vec3(0.34, 0.42, 0.56), 0.120)
-      PIC(0.060, 0.045, 23.0, 2.6, 0.020, vec3(0.22, 0.32, 0.34), 0.170)
-
-      // la cascade : un filet blanc sur la paroi du milieu
-      {
-        float sc = u - flow * 0.013;
-        float crete = horizon + creteAlpes(sc, 0.110, 0.075, 16.0, 1.2);
-        float xw = (fract(sc * 0.8) - 0.5) / 0.8;
-        float filet = smoothstep(0.0055, 0.0020, abs(xw)) * step(y, crete - 0.012) *
-                      smoothstep(horizon + 0.004, horizon + 0.022, y);
-        filet *= 0.72 + 0.28 * noise(vec2(y * 150.0 + u_time * 2.5, 3.0));
-        col = mix(col, mix(vec3(0.96, 0.98, 1.00), vec3(0.30, 0.36, 0.52), nuit), filet * 0.92);
+      if (y > cime - 0.002) {
+        vec3 haut = couleurHeure(tt, vec3(0.40, 0.46, 0.76), vec3(0.12, 0.42, 0.82), vec3(0.28, 0.23, 0.54), vec3(0.01, 0.03, 0.12));
+        vec3 milieu = couleurHeure(tt, vec3(0.97, 0.75, 0.75), vec3(0.42, 0.70, 0.94), vec3(0.96, 0.50, 0.48), vec3(0.05, 0.09, 0.23));
+        col = cielDegrade(haut, milieu, bas, sy);
+        col = voieLactee(col, P, sy, tt, vec3(0.58, 0.70, 1.00), 0.55);
+        col = etoiles(col, P, sy, tt, 1.15);
+        col = filantes(col, P, horizon, tt, 0.85);
+        col = soleil(col, P, horizon, tt, 0.052, vec3(1.0, 0.62, 0.40), vec3(1.0, 0.97, 0.86));
+        col = lune(col, P, tt, 0.030, 0.14);
+        float n = nuages(u, sy, flow, 2.4, 0.55);
+        col = mix(col, teinteNuage(tt, vec3(1.0), bas, vec3(0.14, 0.18, 0.32)), n * 0.75);
+        col = couvrir(col, sy, vec3(0.76, 0.83, 0.90) * lum);
       }
+      col = relief(col, u, y, horizon, flow, lum, bas, cime);
 
-      // le pre : de l'herbe, des sapins, des chalets
-      float scPre = u - flow * 0.034;
-      float cretePre = SOL(scPre);
-      if (y < cretePre) {
-        vec3 c = mix(vec3(0.28, 0.52, 0.26), vec3(0.18, 0.38, 0.22),
-                     clamp((cretePre - y) / 0.02, 0.0, 1.0));
-        col = mix(c, c * vec3(0.24, 0.30, 0.44), nuit);
+      // le pre au bord du lac : de l'herbe, des sapins, des chalets
+      float sc = u - flow * 0.034;
+      float pre = SOL(sc);
+      if (y < pre + 0.002) {
+        col = mix(col, mix(vec3(0.46, 0.68, 0.28), vec3(0.20, 0.38, 0.20), clamp((pre - y) / 0.014, 0.0, 1.0)) * lum, bord(pre - y));
       }
-      RANGEE(scPre, 24.0, 0.65, 0.044, aspect, u, y, vec3(0.08, 0.22, 0.14), vec3(0.03, 0.07, 0.09), SOL, ARBRE)
-      float hCover = 0.0;
-      float hKind = 0.0;
-      HAMEAU(scPre, 5.0, 0.40, 0.032, aspect, u, y)
+      vec3 part;
+      ARBRES(sc, 26.0, 0.85, 0.048, 0.26, aspect, y, SOL, FORME)
+      col = mix(col, mix(vec3(0.05, 0.18, 0.13), vec3(0.14, 0.33, 0.20), part.z) * lum, part.y);
+      float hCover = 0.0, hKind = 0.0;
+      vec2 hP = vec2(0.0);
+      HAMEAU(sc, 5.0, 0.42, 0.032, aspect, u, y)
       if (hCover > 0.0) {
-        vec3 c = hKind < 0.70 ? vec3(0.46, 0.30, 0.18) : vec3(0.92, 0.90, 0.86);
-        c = mix(c, c * vec3(0.30, 0.32, 0.46), nuit);
+        vec3 c;
+        if (hKind < 0.74) {
+          vec3 mur = mix(vec3(0.93, 0.90, 0.83), vec3(0.56, 0.34, 0.19), step(0.16, hP.y));
+          c = facade(hP, mur, vec3(0.34, 0.21, 0.15), hP.y > 1.0 ? 0.0 : 0.44 + max(0.0, 0.30 - abs(hP.x) * 0.72) * 0.7, lum, lampesK(tt));
+        } else c = facade(hP, vec3(0.96, 0.95, 0.91), vec3(0.48, 0.22, 0.17), hP.x > 0.17 ? 0.90 : 0.42, lum, lampesK(tt));
         col = mix(col, c, hCover);
       }
-
-      // la brume du fond de la vallee
-      vec3 brume = mix(mix(bas, vec3(0.92, 0.96, 0.98), 0.3), vec3(0.10, 0.16, 0.26), nuit);
-      col = mix(col, brume, smoothstep(horizon + 0.04, horizon, y) * 0.34);
-      return col;
+      col = mix(col, bas, smoothstep(horizon + 0.03, horizon, y) * 0.12);
+      return col + balayage(u);
     }
 
     // --- l'eau : le lac --------------------------------------------------
 
     vec3 decorWater(vec2 P, float u, float y, float horizon, float flow, float aspect) {
       float tt = dayPhase();
-      float nuit = nightK(tt);
       float yw = y / horizon;
-      float depth = 1.0 - yw;
-      float yScale = mix(2.5, 12.0, smoothstep(0.0, 1.0, yw));
-      vec2 q = vec2((u - flow) * 4.0, yw * yScale);
-      float waves = vaguesEau(q, flow);
+      gCouvert = meteo(tt, 0.20, 0.46, 0.75) * 0.45;
+      float waves = vaguesEau(u, yw, flow);
+      vec3 lum = eclairage(tt, NUIT);
+      vec3 bas = basAlpes(tt);
 
-      // claire, bleu-vert, pale pres de la rive
-      vec3 proche = mix(vec3(0.05, 0.22, 0.27), vec3(0.02, 0.06, 0.10), nuit);
-      vec3 moyen = mix(vec3(0.13, 0.42, 0.48), vec3(0.05, 0.12, 0.18), nuit);
-      vec3 loin = mix(vec3(0.54, 0.76, 0.78), vec3(0.12, 0.22, 0.30), nuit);
-      vec3 base = mix(proche, moyen, smoothstep(0.0, 0.6, yw));
-      base = mix(base, loin, smoothstep(0.7, 1.0, yw));
-
-      // le miroir du sommet du milieu
-      float ry = horizon + (horizon - y) * 1.5 + (waves - 0.5) * 0.03;
-      float creteM = horizon + creteAlpes(u - flow * 0.013, 0.110, 0.075, 16.0, 1.2);
-      if (ry < creteM) {
-        vec3 c = vec3(0.26, 0.34, 0.46);
-        c = mix(c, vec3(0.95, 0.97, 1.00), smoothstep(horizon + 0.116, horizon + 0.124, ry) * 0.9);
-        c = mix(c, c * vec3(0.22, 0.28, 0.46), nuit);
-        base = mix(base, c, 0.55 * smoothstep(0.2, 1.0, yw));
+      vec3 col = fondEau(vec3(0.03, 0.24, 0.31), vec3(0.09, 0.46, 0.52), vec3(0.34, 0.68, 0.68), lum, bas, yw, 0.34);
+      vec2 m = pointMiroir(u, y, horizon, waves, 1.5);
+      if (m.y < horizon + 0.34) {
+        col = mix(col, relief(col, m.x, m.y, horizon, flow, lum, bas, CIME(m.x)), 0.62 * smoothstep(0.38, 0.95, yw));
       }
-
-      float crest = pow(waves, mix(1.5, 3.5, depth));
-      vec3 col = base + vec3(0.16, 0.24, 0.26) * crest * mix(0.3, 1.0, depth) * (1.0 - nuit * 0.6);
-
-      // les eclats de l'eau
-      vec2 glintG = vec2((u - flow) * 80.0, yw * 60.0);
-      vec2 glintF = fract(glintG) - 0.5;
-      float glintH = hash(floor(glintG) + 5.0);
-      vec2 glintPos = (vec2(fract(glintH * 31.0), fract(glintH * 57.0)) - 0.5) * 0.6;
-      float glintTw = 0.5 + 0.5 * sin(TAU * (u_time / 300.0 * (150.0 + floor(glintH * 150.0)) + glintH * 9.0));
-      float sparkle = smoothstep(0.20, 0.02, length((glintF - glintPos) * vec2(1.0, 2.4))) *
-                      step(0.86, glintH) * glintTw * depth;
-      col += mix(vec3(0.97, 0.98, 1.0), vec3(0.82, 0.90, 1.0), nuit) * sparkle * 0.7;
-
-      float h = sunHeightNow(tt);
-      float visible = smoothstep(horizon + 0.12, horizon + 0.22, horizon + 0.05 + max(h, -0.3) * 0.40);
-      if (visible > 0.01) {
-        float f = refletAstre(P, yw, mod(0.30 + tt * 0.6, 1.0), 0.10) *
-                  smoothstep(0.3, 0.7, waves) * visible;
-        col = mix(col, vec3(1.0, 0.95, 0.84), f * 0.65);
-      }
-      float mt = moonTime(tt);
-      if (mt > 0.0 && mt < 1.0) {
-        float mv = smoothstep(0.40, 0.75, sin(mt * 3.14159265));
-        float f = refletAstre(P, yw, moonPos(mt).x, 0.06) * smoothstep(0.3, 0.7, waves) * mv;
-        col = mix(col, vec3(0.86, 0.92, 1.0), f * 0.40);
-      }
-
-      vec3 brume = mix(vec3(0.88, 0.94, 0.96), vec3(0.10, 0.16, 0.26), nuit);
-      col = mix(col, brume, smoothstep(0.78, 1.0, yw) * 0.50);
-      return col;
+      return eclatEau(col, P, u, yw, horizon, flow, waves, tt, vec3(0.16, 0.23, 0.24), vec3(1.0, 0.94, 0.80), 0.14);
     }
 
-    // --- devant le bateau : la brume du petit matin -----------------------
+    // --- devant le bateau : la brume du matin, les flocons ------------------
 
     vec3 decorOver(vec3 col, vec2 P, float u, float y, float horizon, float flow) {
       float tt = dayPhase();
-      float nuit = nightK(tt);
-      // un banc de brume qui traine sur l'eau, le matin seulement
-      float matin = smoothstep(0.0, 0.06, tt) * (1.0 - smoothstep(0.16, 0.30, tt));
-      if (matin > 0.01) {
-        float banc = smoothstep(0.48, 0.85, fbm(vec2(u * 2.4 - u_time * 0.05, y * 10.0 + 2.0)));
-        col = mix(col, vec3(0.96, 0.97, 0.98), banc * smoothstep(0.58, 0.30, y) * 0.34 * matin);
+      vec3 lum = eclairage(tt, NUIT);
+      float matin = max(1.0 - smoothstep(0.12, 0.24, tt), smoothstep(0.96, 1.0, tt));
+      if (matin > 0.01 && y < horizon + 0.10) {
+        float banc = smoothstep(0.36, 0.80, fbm3(vec2((u - flow * 0.05) * 2.4 + horloge() * 0.02, y * 10.0 + 2.0)));
+        float ras = smoothstep(horizon + 0.10, horizon - 0.02, y) * smoothstep(0.25, 0.55, y);
+        col = mix(col, vec3(0.97, 0.98, 0.99) * lum, banc * ras * 0.58 * matin);
       }
-      return col;
+      return neige(col, P, meteo(tt, 0.20, 0.46, 0.75) * 0.55, vec2(0.018, -0.030), 1.45, vec3(0.99, 0.99, 1.0) * lum);
     }

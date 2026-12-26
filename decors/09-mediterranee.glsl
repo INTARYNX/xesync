@@ -2,206 +2,254 @@
 // =====================================================================
 // decors/09-mediterranee.glsl
 //
-// Des montagnes bleues au loin, une colline en terrasses, des cypres,
-// des maisons blanches, ocre et roses, un campanile, une villa. Une mer
-// profonde, tres bleue, qui etincelle. Le jour, des mouettes.
+// Des montagnes bleues, une colline en terrasses avec son village
+// blanc, des cypres et des pins parasols, un campanile, une villa. Une
+// mer profonde, tres bleue, des voiliers au large.
 //
-// La chaine : la mer se creuse, les terrasses se soulevent.
+// Meteo : une ondee d'ete, legere, en plein soleil, avec son
+//         arc-en-ciel. Les jours secs, un vol de mouettes.
+// Nuit  : un feu d'artifice sur le village, et ses reflets.
+// Chaine : la mer se creuse, le feu d'artifice s'emballe.
 // =====================================================================
 
     // --- la terre --------------------------------------------------------
 
-    // Le sol du rivage : la bande la plus proche.
-    #define SOL(x) (horizon + 0.010 + (peakProfile((x) * 26.0 + 0.5, 0.0) + \
-                    noise(vec2((x) * 8.0, 9.0)) * 0.5 - 0.25) * 0.007)
+    #define SOL(x) (horizon + 0.009 + (sin((x) * 26.0 + 0.5) + noise1((x) * 8.0, 9.0) * 0.5) * 0.005)
 
-    // Une maison : un mur, un toit de tuiles.
     float maisonMed(vec2 p) {
-      float mur = softEdge(0.34 - abs(p.x), 0.035) * softEdge(0.56 - p.y, 0.035);
-      float toitHW = 0.44 * (0.80 - p.y) / 0.24;
-      float toit = softEdge(toitHW - abs(p.x), 0.035) *
-                   softEdge(p.y - 0.54, 0.035) * softEdge(0.80 - p.y, 0.035);
-      return max(mur, toit);
+      float mur = softEdge(0.34 - abs(p.x), 0.035) * softEdge(0.58 - p.y, 0.035);
+      return max(mur, softEdge(1.70 * (0.80 - p.y) - abs(p.x), 0.035) * softEdge(p.y - 0.55, 0.035));
     }
-
-    // Un campanile : un fut, un toit a quatre pans, une croix.
     float campanileMed(vec2 p) {
-      float fut = softEdge(0.15 - abs(p.x), 0.035) * softEdge(1.05 - p.y, 0.035);
-      float toitHW = 0.20 * (1.32 - p.y) / 0.27;
-      float toit = softEdge(toitHW - abs(p.x), 0.035) *
-                   softEdge(p.y - 1.03, 0.035) * softEdge(1.32 - p.y, 0.035);
-      float croix = max(softEdge(0.02 - abs(p.x), 0.02) * softEdge(p.y - 1.30, 0.02) * softEdge(1.46 - p.y, 0.02),
-                        softEdge(0.07 - abs(p.x), 0.02) * softEdge(0.02 - abs(p.y - 1.40), 0.02));
+      float x = abs(p.x);
+      float fut = softEdge(0.15 - x, 0.035) * softEdge(1.05 - p.y, 0.035);
+      float toit = softEdge(0.76 * (1.32 - p.y) - x, 0.035) * softEdge(p.y - 1.03, 0.035);
+      float croix = softEdge(0.018 - x, 0.018) * softEdge(p.y - 1.28, 0.02) * softEdge(1.46 - p.y, 0.02);
       return max(max(fut, toit), croix);
     }
-
-    // Une villa : une maison, et une tour carree.
     float villaMed(vec2 p) {
-      float mur = softEdge(0.40 - abs(p.x), 0.035) * softEdge(0.46 - p.y, 0.035);
-      float toitHW = 0.48 * (0.66 - p.y) / 0.20;
-      float toit = softEdge(toitHW - abs(p.x), 0.035) *
-                   softEdge(p.y - 0.44, 0.035) * softEdge(0.66 - p.y, 0.035);
-      vec2 t = p - vec2(-0.22, 0.0);
-      float tour = softEdge(0.13 - abs(t.x), 0.035) * softEdge(0.92 - t.y, 0.035);
-      float toitTour = softEdge(0.18 * (1.14 - t.y) / 0.22 - abs(t.x), 0.035) *
-                       softEdge(t.y - 0.90, 0.035) * softEdge(1.14 - t.y, 0.035);
-      return max(max(mur, toit), max(tour, toitTour));
+      float mur = softEdge(0.42 - abs(p.x), 0.035) * softEdge(0.46 - p.y, 0.035);
+      float toit = softEdge(2.30 * (0.66 - p.y) - abs(p.x), 0.035) * softEdge(p.y - 0.44, 0.035);
+      float x = abs(p.x + 0.22);
+      float tour = softEdge(0.13 - x, 0.035) * softEdge(0.92 - p.y, 0.035);
+      return max(max(mur, toit), max(tour, softEdge(0.82 * (1.14 - p.y) - x, 0.035) * softEdge(p.y - 0.90, 0.035)));
+    }
+    #define BATIMENT(p, k) ((k) < 0.60 ? maisonMed(p) : ((k) < 0.78 ? campanileMed(p) : villaMed(p)))
+
+    // Un cypres en fuseau, ou un pin parasol.
+    vec3 arbreMed(vec2 p, float h, float k) {
+      vec2 q = p / h;
+      if (k < 0.62) {
+        float w = 0.115 * sin(PI * clamp(pow(clamp(q.y, 0.0, 1.0), 0.62), 0.0, 1.0));
+        float c = softEdge(w + (noise1(q.y * 26.0, 3.0) - 0.5) * 0.022 - abs(q.x), 0.012);
+        return vec3(0.0, c, c * smoothstep(0.02, -0.05, q.x));
+      }
+      q *= 1.35;
+      float tronc = softEdge(0.026 - abs(q.x - 0.05 * sin(q.y * 4.0)), 0.012) * step(q.y, 0.80);
+      vec2 a = (q - vec2(0.02, 0.84)) / vec2(0.40, 0.15);
+      float m = 1.0 - dot(a, a) - 0.9 * smoothstep(0.0, -0.8, a.y);
+      float c = softEdge(m + (noise(q * 16.0 + k * 40.0) - 0.5) * 0.5, 0.14);
+      return vec3(tronc, c, c * smoothstep(-0.1, 0.6, a.y));
+    }
+    #define FORME(p, h, k) arbreMed((p), (h), (k))
+
+    vec3 relief(vec3 col, float u, float y, float horizon, float flow, vec3 lum, vec3 bas, float lampes) {
+      if (y > horizon + 0.25) return col;
+      float s1 = u - flow * 0.016;
+      float vallon = sin(s1 * 11.0 + 2.0);
+      float c1 = horizon + 0.052 + (vallon + noise1(s1 * 8.0, 6.0) - 0.5) * 0.034;
+      float s0 = u - flow * 0.007;
+      float c0 = horizon + 0.094 + (peakProfile(s0 * 8.0 + 0.4, 0.25 + 0.75 * u_sharp) + brise(s0 * 14.0, 4.0) - 0.5 +
+                 (brise(s0 * 44.0, 6.0) - 0.5) * 0.25) * 0.046 * (1.0 + u_chain * 0.4);
+      if (y < c0 + 0.002 && y > c1 - 0.002) {
+        vec3 c = mix(vec3(0.42, 0.50, 0.74), vec3(0.58, 0.64, 0.82), versants(s0, c0 - y, 34.0));
+        col = mix(col, mix(c * lum, bas, 0.28 + 0.34 * smoothstep(0.09, 0.0, y - horizon)), bord(c0 - y));
+      }
+      // la colline : des terrasses de vigne, et un village accroche dessus
+      if (y < c1 + 0.002) {
+      float hy = y - horizon;
+      float village = smoothstep(0.35, 0.80, vallon);
+      vec2 g = vec2(s1 * 88.0, hy * 88.0);
+      g.x += hash(vec2(floor(g.y), 12.0)) * 0.7;
+      vec2 id = floor(g);
+      float h = hash(id + 3.0);
+        float pente = hy * 105.0 + s1 * 6.0;
+        vec3 c = mix(vec3(0.34, 0.50, 0.25), vec3(0.54, 0.64, 0.33), smoothstep(0.25, 0.60, fract(pente)));
+        c = mix(c, vec3(0.70, 0.62, 0.46), smoothstep(0.16, 0.04, fract(pente)) * 0.75);
+        c = mix(c, vec3(0.17, 0.33, 0.20), smoothstep(0.62, 0.70, noise(vec2(s1 * 75.0, hy * 95.0))) * 0.85);
+        c *= lum;
+        if (h < village * 0.80 && hy > 0.012 && c1 - y > 0.004) {
+          vec2 f = fract(g) - 0.5;
+          float mur = softEdge(0.38 - abs(f.x), 0.06) * softEdge(0.36 - abs(f.y + 0.06), 0.06);
+          vec3 teinte = fract(h * 91.0) < 0.55 ? vec3(0.98, 0.95, 0.90) : (fract(h * 91.0) < 0.80 ? vec3(0.95, 0.80, 0.58) : vec3(0.92, 0.68, 0.60));
+          vec3 m = mix(teinte, vec3(0.80, 0.40, 0.27), softEdge(f.y - 0.12, 0.05)) * mix(1.0, 0.84, step(0.08, f.x)) * lum;
+          m = mix(m, mix(m * 0.5, vec3(1.0, 0.80, 0.46), lampes), softEdge(0.09 - abs(f.x), 0.04) * softEdge(0.12 - abs(f.y + 0.14), 0.04) * step(0.35, fract(h * 53.0)));
+          c = mix(c, m, mur);
+        }
+        col = mix(col, mix(c, bas, 0.10), bord(c1 - y));
+      }
+      return col;
     }
 
-    #define BATIMENT(p, k) ((k) < 0.58 ? maisonMed(p) : ((k) < 0.78 ? campanileMed(p) : villaMed(p)))
+    vec3 basMed(float tt) {
+      return couleurHeure(tt, vec3(1.00, 0.87, 0.70), vec3(0.84, 0.93, 0.97), vec3(1.00, 0.70, 0.42), vec3(0.17, 0.19, 0.38));
+    }
+    const vec3 NUIT = vec3(0.26, 0.29, 0.49);
 
-    // Un cypres : une fusee etroite.
-    #define ARBRE(d, h, k) ((h) * sqrt(max(0.0, 1.0 - pow((d) / (0.5 * 0.30 * (h)), 2.0))))
+    // Un tir : la fusee monte, s'ouvre, et ses etincelles retombent.
+    // Rend la lumiere au point P. graine : un tir independant des autres.
+    vec3 bouquet(vec2 P, float horizon, float graine) {
+      float t = horloge() / 4.6 + graine * 0.37;
+      float tir = floor(t);
+      vec2 cle = vec2(tir, graine * 17.0 + 3.0);
+      if (hash(cle) > 0.62 + 0.38 * u_chain) return vec3(0.0);
+      float k = fract(t);
+      vec2 c = vec2(0.5 + (hash(cle + 5.0) - 0.5) * u_aspect * 0.62, horizon + 0.21 + 0.11 * hash(cle + 7.0));
+      vec2 d = P - c;
+      vec3 teinte = clamp(abs(fract(hash(cle + 9.0) + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+      teinte = mix(teinte, vec3(1.0, 0.88, 0.66), 0.48);
+      if (k < 0.22) {
+        float y = c.y - (0.22 - k) * (0.22 - k) * 4.5;
+        return vec3(1.0, 0.80, 0.50) * smoothstep(0.0028, 0.0, abs(d.x)) * smoothstep(0.035, 0.0, abs(P.y - y + 0.02)) * step(P.y, y) * 0.8;
+      }
+      k = (k - 0.22) / 0.78;
+      float rayon = 0.125 * (1.0 - pow(1.0 - k, 3.0));
+      d.y += 0.050 * k * k;
+      float r = length(d);
+      if (r > 0.17) return vec3(0.0);
+      vec3 l = teinte * smoothstep(0.17, 0.0, r) * (1.0 - k) * (1.0 - k) * 0.30;
+      // deux couronnes d'etincelles, avec leur queue
+      float a = atan(d.y, d.x) / TAU;
+      for (int i = 0; i < 2; i++) {
+        float fi = float(i);
+        float n = 22.0 - 8.0 * fi;
+        float ga = (a + 0.5) * n + fi * 0.5;
+        float id = floor(ga);
+        float rr = rayon * (1.0 - 0.42 * fi) * (0.84 + 0.22 * hash(vec2(id, tir + fi)));
+        float dx = abs(fract(ga) - 0.5) / n * TAU * r;
+        float queue = smoothstep(rr * (0.45 + 0.35 * k), rr, r) * step(r, rr);
+        float tete = smoothstep(0.0068, 0.0, length(vec2(dx, r - rr)));
+        l += (teinte * queue * smoothstep(0.0030, 0.0004, dx) * 0.90 + mix(teinte, vec3(1.0), 0.4) * tete * 1.4) * (1.0 - k * k) * (0.75 + 0.25 * sin(k * 60.0 + id * 7.0));
+      }
+      return l;
+    }
+    float heureFete(float tt) { return smoothstep(0.66, 0.70, tt) * (1.0 - smoothstep(0.88, 0.91, tt)); }
 
     // --- le ciel et la terre ---------------------------------------------
 
     vec3 decorSky(vec2 P, float u, float y, float horizon, float flow, float aspect) {
       float tt = dayPhase();
-      float nuit = nightK(tt);
       float sy = (y - horizon) / (1.0 - horizon);
+      vec3 lum = eclairage(tt, NUIT);
+      vec3 bas = basMed(tt);
+      float lampes = lampesK(tt);
+      gCouvert = meteo(tt, 0.26, 0.42, 0.60) * 0.25;
+      vec3 col = bas;
 
-      vec3 haut = cielHaut(tt, vec3(0.40, 0.44, 0.72), vec3(0.18, 0.46, 0.88),
-                          vec3(0.28, 0.20, 0.50), vec3(0.02, 0.04, 0.15));
-      vec3 milieu = cielMilieu(tt, vec3(1.00, 0.76, 0.66), vec3(0.58, 0.78, 0.96),
-                               vec3(1.00, 0.52, 0.40), vec3(0.08, 0.11, 0.28));
-      vec3 bas = cielBas(tt, vec3(1.00, 0.88, 0.64), vec3(0.92, 0.92, 0.88),
-                         vec3(1.00, 0.72, 0.40), vec3(0.18, 0.18, 0.34));
-      vec3 col = cielDegrade(haut, milieu, bas, sy);
-
-      col = soleil(col, P, horizon, tt, 0.068, vec3(1.0, 0.62, 0.36), vec3(1.0, 0.98, 0.90));
-      col = etoiles(col, P, sy, tt, 0.9);
-      col = lune(col, P, tt, 0.032);
-
-      // de petits nuages blancs, loin
-      float n = nuages(u, sy, flow, 3.2, 0.60);
-      vec3 cNuage = mix(vec3(1.0, 0.99, 0.97), vec3(0.22, 0.24, 0.38), nuit);
-      col = mix(col, cNuage, n * 0.55);
-
-      // les montagnes bleues, au loin
-      {
-        float sc = u - flow * 0.008;
-        float crete = horizon + 0.085 + (peakProfile(sc * 9.0 + 0.4, u_sharp) +
-                       noise(vec2(sc * 8.0, 4.0)) * 0.5 - 0.25) * 0.055 * (1.0 + u_chain * 0.6);
-        if (y < crete) {
-          vec3 c = mix(vec3(0.52, 0.60, 0.82), vec3(0.40, 0.50, 0.74),
-                       clamp((crete - y) / 0.10, 0.0, 1.0));
-          col = mix(c, c * vec3(0.22, 0.26, 0.46), nuit);
+      if (sy > 0.10) {
+        vec3 haut = couleurHeure(tt, vec3(0.42, 0.48, 0.76), vec3(0.12, 0.42, 0.84), vec3(0.30, 0.21, 0.52), vec3(0.02, 0.04, 0.15));
+        vec3 milieu = couleurHeure(tt, vec3(1.00, 0.78, 0.70), vec3(0.42, 0.71, 0.95), vec3(1.00, 0.52, 0.42), vec3(0.07, 0.10, 0.27));
+        col = cielDegrade(haut, milieu, bas, sy);
+        col = etoiles(col, P, sy, tt, 0.8);
+        col = soleil(col, P, horizon, tt, 0.056, vec3(1.0, 0.60, 0.32), vec3(1.0, 0.97, 0.82));
+        col = lune(col, P, tt, 0.032, 0.16);
+        float n = nuages(u, sy, flow, 3.2, 0.58);
+        col = mix(col, teinteNuage(tt, vec3(1.0), bas, vec3(0.16, 0.18, 0.34)), n * 0.70);
+        col = couvrir(col, sy, vec3(0.70, 0.78, 0.86) * lum);
+        float fete = heureFete(tt);
+        if (fete > 0.0) col += (bouquet(P, horizon, 0.0) + bouquet(P, horizon, 1.0)) * fete;
+        // les mouettes, les jours secs
+        if (tt > 0.18 && tt < 0.44 && gCouvert <= 0.0) {
+          float k = (tt - 0.18) / 0.26;
+          vec2 vol = vec2(0.5 + (k - 0.5) * (aspect + 0.5), horizon + 0.26 + 0.02 * sin(k * 11.0));
+          if (abs(P.x - vol.x + 0.02) < 0.06 && abs(P.y - vol.y) < 0.05) {
+            float m = 0.0;
+            for (int i = 0; i < 5; i++) {
+              float fi = float(i);
+              float rang = floor((fi + 1.0) / 2.0);
+              vec2 p = P - vol - vec2(-0.020 * rang, 0.012 * rang * (mod(fi, 2.0) < 0.5 ? 1.0 : -1.0));
+              // deux ailes en arc
+              float bat = sin(TAU * (u_time / 300.0 * 330.0 + fi * 0.23));
+              float x = abs(p.x) / 0.010;
+              m = max(m, softEdge(0.0010 - abs(p.y - (0.0035 + 0.0030 * bat) * x * (1.6 - x)), 0.0007) * step(x, 1.0));
+            }
+            col = mix(col, vec3(1.0, 1.0, 0.98), m * 0.95);
+          }
         }
       }
-
-      // la colline en terrasses : des rangs de vigne, horizontaux
-      {
-        float sc = u - flow * 0.016;
-        float crete = horizon + 0.050 + (peakProfile(sc * 12.0 + 2.0, 0.0) +
-                       noise(vec2(sc * 8.0, 6.0)) * 0.5 - 0.25) * 0.036 * (1.0 + u_chain * 0.6);
-        if (y < crete) {
-          vec3 c = mix(vec3(0.36, 0.54, 0.30), vec3(0.26, 0.42, 0.26),
-                       clamp((crete - y) / 0.08, 0.0, 1.0));
-          float rang = step(0.5, fract((y - horizon) * 190.0 + sc * 3.0));
-          c *= 0.90 + 0.10 * rang;
-          col = mix(c, c * vec3(0.22, 0.28, 0.44), nuit);
-        }
-      }
+      col = relief(col, u, y, horizon, flow, lum, bas, lampes);
 
       // le rivage : des rochers, des cypres, des maisons
-      float scRive = u - flow * 0.034;
-      float creteRive = SOL(scRive);
-      if (y < creteRive) {
-        vec3 c = mix(vec3(0.62, 0.56, 0.46), vec3(0.46, 0.42, 0.36),
-                     clamp((creteRive - y) / 0.02, 0.0, 1.0));
-        col = mix(c, c * vec3(0.24, 0.28, 0.44), nuit);
+      float sc = u - flow * 0.034;
+      float rive = SOL(sc);
+      if (y < rive + 0.002) {
+        vec3 c = mix(vec3(0.80, 0.73, 0.58), vec3(0.50, 0.45, 0.39), clamp((rive - y) / 0.012, 0.0, 1.0));
+        col = mix(col, c * (0.88 + 0.20 * brise(sc * 130.0, 4.0)) * lum, bord(rive - y));
       }
-      RANGEE(scRive, 18.0, 0.45, 0.075, aspect, u, y, vec3(0.10, 0.24, 0.16), vec3(0.03, 0.07, 0.08), SOL, ARBRE)
-      float hCover = 0.0;
-      float hKind = 0.0;
-      HAMEAU(scRive, 5.0, 0.55, 0.034, aspect, u, y)
+      vec3 part;
+      ARBRES(sc, 18.0, 0.70, 0.072, 0.34, aspect, y, SOL, FORME)
+      col = mix(col, vec3(0.36, 0.26, 0.20) * lum, part.x);
+      col = mix(col, mix(vec3(0.09, 0.23, 0.15), vec3(0.24, 0.41, 0.21), part.z) * lum, part.y);
+      float hCover = 0.0, hKind = 0.0;
+      vec2 hP = vec2(0.0);
+      HAMEAU(sc, 5.0, 0.55, 0.034, aspect, u, y)
       if (hCover > 0.0) {
-        vec3 c = hKind < 0.58 ? (hKind < 0.22 ? vec3(0.96, 0.94, 0.90) :
-                                (hKind < 0.42 ? vec3(0.92, 0.74, 0.46) : vec3(0.90, 0.62, 0.56))) :
-                 (hKind < 0.78 ? vec3(0.88, 0.80, 0.66) : vec3(0.97, 0.95, 0.92));
-        c = mix(c, c * vec3(0.28, 0.30, 0.46), nuit);
+        vec3 tuile = vec3(0.79, 0.39, 0.25);
+        vec3 c;
+        if (hKind < 0.60) c = facade(hP, hKind < 0.24 ? vec3(0.98, 0.96, 0.92) : (hKind < 0.42 ? vec3(0.95, 0.77, 0.49) : vec3(0.93, 0.65, 0.57)), tuile, 0.57, lum, lampes);
+        else if (hKind < 0.78) {
+          c = mix(vec3(0.93, 0.85, 0.71), tuile, softEdge(hP.y - 1.04, 0.02)) * (1.0 - 0.16 * softEdge(hP.x, 0.04)) * lum;
+          c = mix(c, mix(c * 0.4, vec3(1.0, 0.80, 0.46), lampes), fenetre(hP, vec2(0.0, 0.86), vec2(0.055, 0.11)));
+        } else c = facade(hP, vec3(0.98, 0.96, 0.93), tuile, abs(hP.x + 0.22) < 0.14 ? 0.91 : 0.45, lum, lampes);
         col = mix(col, c, hCover);
       }
-
-      // la brume de chaleur, sur la ligne d'eau
-      vec3 chaud = mix(bas, vec3(1.0, 0.96, 0.88), 0.25);
-      col = mix(col, chaud, smoothstep(horizon + 0.05, horizon, y) * 0.32 * (1.0 - nuit));
-      return col;
+      col = mix(col, bas, smoothstep(horizon + 0.03, horizon, y) * 0.12);
+      return col + balayage(u);
     }
 
     // --- l'eau : la mer --------------------------------------------------
 
     vec3 decorWater(vec2 P, float u, float y, float horizon, float flow, float aspect) {
       float tt = dayPhase();
-      float nuit = nightK(tt);
       float yw = y / horizon;
-      float depth = 1.0 - yw;
-      float yScale = mix(2.5, 12.0, smoothstep(0.0, 1.0, yw));
-      vec2 q = vec2((u - flow) * 4.0, yw * yScale);
-      float waves = vaguesEau(q, flow);
+      gCouvert = meteo(tt, 0.26, 0.42, 0.60) * 0.25;
+      float waves = vaguesEau(u, yw, flow);
+      vec3 lum = eclairage(tt, NUIT);
+      vec3 bas = basMed(tt);
 
-      // profonde, tres bleue, plus claire vers le rivage
-      vec3 proche = mix(vec3(0.03, 0.16, 0.34), vec3(0.01, 0.05, 0.13), nuit);
-      vec3 moyen = mix(vec3(0.07, 0.32, 0.58), vec3(0.03, 0.10, 0.22), nuit);
-      vec3 loin = mix(vec3(0.38, 0.66, 0.82), vec3(0.10, 0.20, 0.32), nuit);
-      vec3 base = mix(proche, moyen, smoothstep(0.0, 0.6, yw));
-      base = mix(base, loin, smoothstep(0.7, 1.0, yw));
-
-      // la chaine creuse la mer
-      float crest = pow(waves, mix(1.5, 3.5, depth));
-      vec3 col = base + vec3(0.26, 0.34, 0.40) * crest * mix(0.3, 1.0, depth) *
-                 (1.0 - nuit * 0.6) * (1.0 + u_chain * 0.9);
-
-      // le soleil fait etinceler la mer
-      vec2 glintG = vec2((u - flow) * 90.0, yw * 70.0);
-      vec2 glintF = fract(glintG) - 0.5;
-      float glintH = hash(floor(glintG) + 5.0);
-      vec2 glintPos = (vec2(fract(glintH * 31.0), fract(glintH * 57.0)) - 0.5) * 0.6;
-      float glintTw = 0.5 + 0.5 * sin(TAU * (u_time / 300.0 * (150.0 + floor(glintH * 150.0)) + glintH * 9.0));
-      float sparkle = smoothstep(0.22, 0.02, length((glintF - glintPos) * vec2(1.0, 2.4))) *
-                      step(0.78, glintH) * glintTw * depth;
-      col += mix(vec3(1.0, 0.99, 0.94), vec3(0.85, 0.92, 1.0), nuit) * sparkle * 1.0;
-
-      float h = sunHeightNow(tt);
-      float visible = smoothstep(horizon + 0.12, horizon + 0.22, horizon + 0.05 + max(h, -0.3) * 0.40);
-      if (visible > 0.01) {
-        float f = refletAstre(P, yw, mod(0.30 + tt * 0.6, 1.0), 0.14) *
-                  smoothstep(0.3, 0.7, waves) * visible;
-        col = mix(col, vec3(1.0, 0.96, 0.84), f * 0.75);
+      vec3 col = fondEau(vec3(0.02, 0.17, 0.38), vec3(0.04, 0.34, 0.62), vec3(0.16, 0.58, 0.76), lum, bas, yw, 0.24);
+      vec2 m = pointMiroir(u, y, horizon, waves, 1.7);
+      col = mix(col, relief(col, m.x, m.y, horizon, flow, lum, bas, 0.0), 0.38 * smoothstep(0.55, 0.95, yw));
+      float fete = heureFete(tt);
+      if (fete > 0.0) {
+        vec2 q = vec2(P.x + (waves - 0.5) * 0.09, m.y);
+        col += (bouquet(q, horizon, 0.0) + bouquet(q, horizon, 1.0)) * fete * 0.55 * smoothstep(0.10, 0.60, yw);
       }
-      float mt = moonTime(tt);
-      if (mt > 0.0 && mt < 1.0) {
-        float mv = smoothstep(0.40, 0.75, sin(mt * 3.14159265));
-        float f = refletAstre(P, yw, moonPos(mt).x, 0.07) * smoothstep(0.3, 0.7, waves) * mv;
-        col = mix(col, vec3(0.88, 0.94, 1.0), f * 0.40);
+      col = eclatEau(col, P, u, yw, horizon, flow, waves, tt, vec3(0.22, 0.32, 0.38) * (1.0 + u_chain * 0.6), vec3(1.0, 0.95, 0.80), 0.20);
+
+      // les voiliers, au large
+      float g = (u - flow * 0.055) * 2.3;
+      float id = floor(g);
+      float hb = hash(vec2(id, 33.0));
+      if (hb > 0.35 && yw > 0.84) {
+        vec2 p = vec2((g - id - 0.5 - (hb - 0.65) * 0.8) / 2.3 * aspect, y - horizon * 0.925) / 0.040;
+        if (abs(p.x) < 0.6 && p.y > -0.2) {
+          float coque = softEdge(0.34 - abs(p.x) - max(0.0, -p.y) * 1.2, 0.03) * softEdge(0.065 - abs(p.y), 0.03);
+          float voile = max(softEdge(p.x - 0.03, 0.03) * softEdge(0.34 * (1.18 - p.y) - p.x, 0.03),
+                            softEdge(-p.x + 0.0, 0.03) * softEdge(0.24 * (0.98 - p.y) + p.x, 0.03)) * softEdge(p.y - 0.13, 0.03);
+          col = mix(col, vec3(0.99, 0.97, 0.94) * lum, max(coque, voile));
+        }
       }
 
-      // l'ecume, au bord
-      float ecume = smoothstep(0.93, 1.0, yw + 0.02 * sin((u - flow * 0.5) * 40.0 + u_time * 0.8));
-      col = mix(col, vec3(0.98, 1.0, 1.0), ecume * 0.50 * (1.0 - nuit * 0.5));
-      return col;
+      // l'ecume, contre les rochers
+      float bordM = 0.012 * sin((u - flow * 0.034) * 60.0 + horloge() * 0.9) + 0.009 * sin((u - flow * 0.034) * 27.0);
+      return mix(col, vec3(0.97, 1.0, 1.0) * lum, smoothstep(0.968, 0.992, yw + bordM) * 0.65);
     }
 
-    // --- devant le bateau : les mouettes ----------------------------------
+    // --- devant le bateau : l'ondee d'ete ---------------------------------
 
     vec3 decorOver(vec3 col, vec2 P, float u, float y, float horizon, float flow) {
       float tt = dayPhase();
-      // un vol de mouettes traverse le ciel, le jour
-      if (tt > 0.20 && tt < 0.45) {
-        float bt = (tt - 0.20) / 0.25;
-        vec2 vol = vec2(0.5 + (bt - 0.5) * 2.6, horizon + 0.26 + 0.02 * sin(bt * 11.0));
-        float masque = 0.0;
-        for (int i = 0; i < 5; i++) {
-          float fi = float(i);
-          float rang = floor((fi + 1.0) / 2.0);
-          float cote = mod(fi, 2.0) < 0.5 ? 1.0 : -1.0;
-          vec2 p = vol + vec2(-0.024 * rang, 0.013 * rang * cote);
-          float battement = sin(TAU * (u_time / 300.0 * 500.0 + fi * 0.23));
-          float aile = 0.002 + 0.004 * battement;
-          float d = min(sdSegment(P, p, p + vec2(-0.009, aile)), sdSegment(P, p, p + vec2(0.009, aile)));
-          masque = max(masque, smoothstep(0.0020, 0.0008, d));
-        }
-        col = mix(col, vec3(0.97, 0.97, 0.95), masque * 0.85);
-      }
-      return col;
+      col = arcEnCiel(col, P, horizon, tt, meteo(tt, 0.28, 0.48, 0.60));
+      return pluie(col, P, horizon, meteo(tt, 0.26, 0.42, 0.60) * 0.55, -0.12, 0.90, 7.0, vec3(1.0, 0.96, 0.84));
     }

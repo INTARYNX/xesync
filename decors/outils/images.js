@@ -1,9 +1,9 @@
 'use strict';
 // =====================================================================
-// images.js - trois images fixes par decor, pour iterer vite.
+// images.js - quatre images fixes par decor, pour iterer vite.
 //
-// Une seule image PNG par decor : les trois moments de la journee
-// empiles (plein jour, crepuscule, nuit), avec le decor, le rameur qui
+// Une seule image PNG par decor : les quatre moments
+// empiles (plein jour, mauvais temps, crepuscule, nuit), avec le decor, le rameur qui
 // rame et, la nuit, la carpe.
 //
 //   node decors/outils/images.js                    # tous les decors
@@ -16,7 +16,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('@playwright/test');
 const { assembler, listerDecors, expliquerErreur, DOSSIER } = require('./assembler');
-const { UNIFORMS, installerPage, planVideo, MOMENTS } = require('./scene');
+const { UNIFORMS, installerPage, planVideo, MOMENTS, SAISONS } = require('./scene');
 
 const LARGEUR = 844;
 const HAUTEUR = 390;
@@ -39,10 +39,17 @@ function nomDuDecor(fichier) {
   await page.goto('about:blank');
   await page.evaluate(installerPage, { uniforms: UNIFORMS });
 
-  let echecs = 0;
-  for (const fichier of decors) {
+  // Un decor qui suit les saisons (la ligne "// SAISONS" en tete du
+  // fichier) est rendu quatre fois, une par saison.
+  const rendus = decors.flatMap((fichier) => {
     const nom = nomDuDecor(fichier);
     const base = fichier.replace(/\.glsl$/, '');
+    const saisons = /^\/\/ SAISONS/m.test(fs.readFileSync(path.join(DOSSIER, fichier), 'utf8'));
+    if (!saisons) return [{ fichier, nom, base }];
+    return Object.keys(SAISONS).map((s) => ({ fichier, saison: s, nom: nom + ' - ' + SAISONS[s], base: base + '-' + SAISONS[s] }));
+  });
+  let echecs = 0;
+  for (const { fichier, saison, nom, base } of rendus) {
     const res = assembler(fichier);
     try {
       await page.evaluate(({ vs, fs, W, H }) => window.__scene.compiler(vs, fs, W, H),
@@ -52,7 +59,7 @@ function nomDuDecor(fichier) {
       console.log('ECHEC  ' + fichier + '\n' + expliquerErreur(String(e.message || e), res));
       continue;
     }
-    const images = planVideo(nom, LARGEUR / HAUTEUR, FPS);
+    const images = planVideo(nom, LARGEUR / HAUTEUR, FPS, saison);
     let k = 0;
     const choix = [];
     for (const m of MOMENTS) {
@@ -81,7 +88,7 @@ function nomDuDecor(fichier) {
     }, { liste: choix, W: LARGEUR, H: HAUTEUR });
     const sortie = path.join(SORTIE, base + '.png');
     fs.writeFileSync(sortie, Buffer.from(url.split(',')[1], 'base64'));
-    console.log('ok     ' + fichier + ' -> ' + path.relative(process.cwd(), sortie));
+    console.log('ok     ' + base + ' -> ' + path.relative(process.cwd(), sortie));
   }
 
   await browser.close();
