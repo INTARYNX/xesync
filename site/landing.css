@@ -25,25 +25,30 @@ html:has(.landing) { background: #10123a; scroll-padding-top: 84px; }
 
 /* ── The water: live scene, logo, headline, controls ─────────── */
 .water { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: max(100svh, 780px); isolation: isolate; }
-.view { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: #1b1c4a; }
+.view { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(#0d0c2c, #2a2350 40%, #1f2558); }
 .view::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(to bottom, transparent 62%, rgb(16 18 58 / .72) 78%, var(--bg) 100%);
 }
-.poster, #scene { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.poster, #loop, #scene { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* The logo first, alone on the night; then the scene comes up behind it. */
+.js .poster { opacity: 0; transition: opacity .7s ease; }
+.js.logo-up .poster { opacity: 1; }
 #scene { opacity: 0; transition: opacity 1.2s ease; }
 #scene.on { opacity: 1; }
 .landing canvas#bg { z-index: 1; }
 .view .brand { position: absolute; top: 120px; width: 100%; font-size: clamp(44px, 9vw, 96px); }
 
 .bank { width: 100%; max-width: 1304px; margin-inline: auto; padding: 0 32px 28px; }
-.pitch { display: grid; grid-template-columns: 1.15fr 1fr; gap: 24px 64px; align-items: end; }
-.pitch h1 { font-size: clamp(32px, 3.1vw, 46px); font-weight: 600; line-height: 1.05; letter-spacing: -.025em; }
+.pitch { display: grid; grid-template-columns: 1.3fr 1fr; gap: 24px 64px; align-items: end; }
+.pitch h1 { font-size: clamp(32px, 3.1vw, 44px); font-weight: 600; line-height: 1.05; letter-spacing: -.025em; }
 .get > p:first-child { font-size: 17px; max-width: 46ch; }
 .store { display: flex; align-items: center; gap: 18px; margin-top: 14px; font-size: 14px; color: var(--muted); }
 .landing .google-play-badge img { height: 54px; width: auto; }
 .helm { display: flex; justify-content: space-between; align-items: center; gap: 12px 32px; flex-wrap: wrap; margin-top: 20px; }
-.helm[hidden] { display: flex; visibility: hidden; }
+.helm[hidden] { visibility: hidden; }
+#loop { opacity: 0; }
+#loop.on { opacity: 1; }
 .hours { display: flex; flex-wrap: wrap; gap: 4px; margin-left: -14px; }
 .hours button { min-height: 44px; padding: 0 14px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font: 500 15px var(--font-sans); cursor: pointer; }
 .hours button:hover { color: var(--fg); }
@@ -59,6 +64,20 @@ html:has(.landing) { background: #10123a; scroll-padding-top: 84px; }
 .waters button[aria-pressed=true] img { outline-color: var(--accent); }
 .waters .waiting img { animation: wait 1s ease-in-out infinite alternate; }
 @keyframes wait { to { opacity: .45; } }
+
+/* A scenery on its way: a thin ring, and its name. */
+.loading {
+  position: absolute; z-index: 2; left: 50%; top: 40%; transform: translate(-50%, -50%);
+  display: flex; align-items: center; gap: 14px; padding: 9px 22px 9px 10px; border-radius: 99px;
+  background: rgb(11 13 43 / .72); color: var(--fg); font-size: 16px; font-weight: 500; white-space: nowrap;
+  opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s .25s;
+}
+.loading.on { opacity: 1; visibility: visible; transition: opacity .25s ease .15s, visibility 0s .15s; }
+.loading svg { width: 34px; height: 34px; fill: none; stroke: rgb(255 255 255 / .16); stroke-width: 3; }
+.loading .arc { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 28 72; transform-origin: 24px 24px; }
+.loading.on .arc { animation: turn 1.1s linear infinite, stretch 1.8s ease-in-out infinite alternate; }
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes stretch { from { stroke-dasharray: 10 90; } to { stroke-dasharray: 62 38; } }
 
 /* ── Sections ────────────────────────────────────────────────── */
 #main > section:not(.strips, .maker, .closing) { padding-block: clamp(56px, 8vw, 112px); }
@@ -136,7 +155,6 @@ html:has(.landing) { background: #10123a; scroll-padding-top: 84px; }
   .bank { display: flex; flex-direction: column; padding-bottom: 0; }
   .waters { order: -1; margin-top: 4px; }
   .helm { order: 2; margin-top: 24px; }
-  .helm[hidden] { display: none; }
   .pitch { grid-template-columns: 1fr; margin-top: 18px; gap: 16px; }
   .pitch h1 { font-size: clamp(29px, 8.4vw, 40px); }
   .landing .rate { width: 100%; }

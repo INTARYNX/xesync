@@ -32,6 +32,7 @@ test('every picture of the home page is there', () => {
     for (const s of d.seasons ? ['-spring', '-summer', '-autumn', '-winter'] : ['']) {
       wanted.add('scene/' + d.key + s + '.webp');
       wanted.add('scene/' + d.key + s + '-small.webp');
+      wanted.add('scene/' + d.key + s + '.mp4');
     }
   }
   for (const f of wanted) assert.ok(fs.existsSync(path.join(site, f)), f);

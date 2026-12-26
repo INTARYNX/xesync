@@ -4,14 +4,15 @@
 //
 //   node decors/outils/vers-site.js            # ecrit site/scene/*.json
 //   node decors/outils/vers-site.js --images   # et les images du site
-//                                    --seul=fjord : seulement celles-la
+//   node decors/outils/vers-site.js --boucles  # et les petits films du haut
+//                            --seul=fjord : seulement ceux-la
 //
 // A relancer apres chaque modification d'un .glsl ou du shader de l'app.
 // tests/site_scene.test.js echoue si site/scene/ n'est plus a jour.
 //
-// Le site dessine la meme scene que l'app, en trois passes au lieu d'une :
-// le decor, puis le bateau, puis ce qui passe devant (meteo, brume). Sous
-// Windows, le navigateur prepare trois petits shaders bien plus vite qu'un
+// Le site dessine la meme scene que l'app, en quatre passes au lieu d'une :
+// le ciel, l'eau, le bateau, puis ce qui passe devant (meteo, brume). Sous
+// Windows, le navigateur prepare quatre petits shaders bien plus vite qu'un
 // gros, et changer de decor ne refait pas le bateau. La carpe et le fantome
 // ne sont pas sur la page d'accueil : ils sont retires.
 // =====================================================================
@@ -50,16 +51,23 @@ function commun() {
   let bateau = alleger(m.boat);
   bateau = retirer(bateau, 'if (u_koiOn > 0.5) {');
   bateau = retirer(bateau, 'if (u_ghostOn > 0.002) {');
-  const prelude = alleger(m.prelude);
+  let prelude = alleger(m.prelude);
+  // Ce qui ne bouge jamais sur le site : le shader se prepare plus vite quand
+  // il le sait d'avance.
+  for (const [nom, v] of [['u_chain', '0.0'], ['u_sharp', '0.0'], ['u_livery', '0.0'], ['u_scale', '0.6']]) {
+    const avant = 'uniform float ' + nom + ';';
+    if (!prelude.includes(avant)) throw new Error('uniform introuvable : ' + nom);
+    prelude = prelude.replace(avant, 'const float ' + nom + ' = ' + v + ';');
+  }
   const tete = alleger(m.head);
   const outils = alleger(fs.readFileSync(path.join(DOSSIER, 'communs.glsl'), 'utf8')) +
     alleger(fs.readFileSync(path.join(DOSSIER, 'aides.glsl'), 'utf8'));
   return {
     vs: alleger(m.vs),
-    // Un decor = tools + son fichier + back (ou front). Le bateau = tools + boat.
+    // Un decor = tools + son fichier + sky (ou water, front). Le bateau = tools + boat.
     tools: prelude + FOND + outils,
-    back: tete + 'if (y > horizon) { col = decorSky(P, u, y, horizon, flow, aspect); }\n' +
-      'else { col = decorWater(P, u, y, horizon, flow, aspect); }\n' + RENDRE,
+    sky: tete + 'col = decorSky(P, u, y, horizon, flow, aspect);\n' + RENDRE,
+    water: tete + 'col = decorWater(P, u, y, horizon, flow, aspect);\n' + RENDRE,
     boat: tete + REPRENDRE + bateau + RENDRE,
     front: tete + REPRENDRE + 'col = decorOver(col, P, u, y, horizon, flow);\n' + RENDRE
   };
@@ -89,8 +97,73 @@ function generer() {
   return f;
 }
 
+// Ce que montre la page d'accueil, t secondes apres le debut de sa boucle.
+const Vivant = require('../../site/scene.js');
+function etatBoucle(m, aspect, saison) {
+  const { etatDefaut } = require('./scene');
+  const e = Object.assign(etatDefaut(aspect), {
+    time: m.clock, day: m.day, phase: m.pose(), flow: m.flow, speed: m.speed(), spm: m.shown
+  });
+  return saison ? habiller(e, saison) : e;
+}
+const debutBoucle = (aspect, saison) => etatBoucle(Vivant.motion(), aspect, saison);
+
+// Les boucles : dix secondes, quatre coups de rame. La derniere seconde se
+// fond dans celle qui precede la premiere, le rameur au meme point du geste.
+async function boucles() {
+  const { chromium } = require('@playwright/test');
+  const { spawn } = require('node:child_process');
+  const { UNIFORMS, installerPage } = require('./scene');
+  const W = 1600, H = 720, FPS = Vivant.LOOP_FPS, N = 10 * FPS;
+  const seul = process.argv.find((a) => a.startsWith('--seul='));
+  const browser = await chromium.launch({
+    channel: 'chromium', args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=vulkan']
+  });
+  const page = await browser.newPage();
+  await page.goto('about:blank');
+  await page.evaluate(installerPage, { uniforms: UNIFORMS });
+  for (const d of Decors.LIST) {
+    for (const s of d.seasons ? Object.keys(SAISONS) : [null]) {
+      const nom = d.key + (s ? '-' + s : '');
+      if (seul && !nom.startsWith(seul.slice(7))) continue;
+      const { vs, fs: src } = assembler(d.file + '.glsl');
+      await page.evaluate(({ vs, src, W, H }) => window.__scene.compiler(vs, src, W, H), { vs, src, W, H });
+      const m = Vivant.motion().startAt(-1);
+      const etats = [];
+      for (let i = 0; i < N + FPS; i++) { etats.push(etatBoucle(m, W / H, s)); m.advance(1 / FPS); }
+      const sortie = path.join(SORTIE, nom + '.mp4');
+      const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
+        '-an', '-c:v', 'libx264', '-preset', 'slow', '-crf', '26', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', sortie],
+        { stdio: ['pipe', 'inherit', 'inherit'] });
+      const fini = new Promise((ok, non) => ff.on('close', (c) => (c === 0 ? ok() : non(new Error('ffmpeg : ' + c)))));
+      for (let i = 0; i < N; i += FPS) {
+        // etats[0] est la seconde d'avant ; l'image i de la boucle est etats[i + FPS]
+        const lot = [];
+        for (let k = i; k < i + FPS; k++) {
+          lot.push({ e: etats[k + FPS], f: k >= N - FPS ? etats[k + FPS - N] : null, a: (k - (N - FPS) + 1) / (FPS + 1) });
+        }
+        const images = await page.evaluate(({ lot, W, H }) => {
+          const c = window.__c || (window.__c = document.createElement('canvas'));
+          c.width = W; c.height = H;
+          const x = c.getContext('2d');
+          return lot.map(({ e, f, a }) => {
+            x.globalAlpha = 1;
+            x.drawImage(window.__scene.dessin(e), 0, 0);
+            if (f) { x.globalAlpha = a; x.drawImage(window.__scene.dessin(f), 0, 0); }
+            return c.toDataURL('image/jpeg', 0.95);
+          });
+        }, { lot, W, H });
+        for (const u of images) ff.stdin.write(Buffer.from(u.split(',')[1], 'base64'));
+      }
+      ff.stdin.end();
+      await fini;
+      console.log('ok     site/scene/' + nom + '.mp4  ' + Math.round(fs.statSync(sortie).size / 1024) + ' Ko');
+    }
+  }
+  await browser.close();
+}
+
 // Les images du site, dessinees par le meme shader, sans etiquette.
-const NUIT = 212;             // l'heure ou la page d'accueil commence (site/landing.js)
 async function images() {
   const { chromium } = require('@playwright/test');
   const { UNIFORMS, MOMENTS, etatDefaut, carpe, installerPage } = require('./scene');
@@ -136,7 +209,7 @@ async function images() {
     for (const s of d.seasons ? Object.keys(SAISONS) : [null]) {
       const nom = d.key + (s ? '-' + s : '');
       if (!voulu(nom)) continue;
-      await image(nom + '.webp', d.key, 2000, 900, [etat(2000 / 900, NUIT, 3, s)]);
+      await image(nom + '.webp', d.key, 2000, 900, [debutBoucle(2000 / 900, s)]);
       await image(nom + '-small.webp', d.key, 844, 390, [etat(844 / 390, 75, sec, s, { flow: -1.8 })],
         { w: 264, h: 122, q: 0.8 });
     }
@@ -172,5 +245,6 @@ if (require.main === module) {
   const f = generer();
   for (const n of Object.keys(f)) fs.writeFileSync(path.join(SORTIE, n), f[n]);
   console.log('ok     site/scene/ (' + Object.keys(f).length + ' fichiers)');
-  if (process.argv.includes('--images')) images().catch((e) => { console.error(e.message); process.exit(1); });
+  const suite = process.argv.includes('--images') ? images() : Promise.resolve();
+  suite.then(() => process.argv.includes('--boucles') && boucles()).catch((e) => { console.error(e.message); process.exit(1); });
 }

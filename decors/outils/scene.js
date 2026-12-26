@@ -290,6 +290,9 @@ function installerPage(opts) {
     return cible.toDataURL(format || 'image/jpeg', qualite || 0.92);
   };
 
+  // Le canvas, dessine : pour le recopier sans passer par un fichier.
+  S.dessin = function (e) { dessiner(e); return canvas; };
+
   S.rendreLot = function (liste, format, qualite) {
     return liste.map((e) => S.rendre(e, format, qualite));
   };

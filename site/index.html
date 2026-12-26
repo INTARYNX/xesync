@@ -19,10 +19,13 @@
 <meta name="twitter:image" content="https://xesync.intarynx.com/og-image.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
+<link rel="preload" as="script" href="logo.js?v=7" fetchpriority="high">
+<script>document.documentElement.className = "js";</script>
 <meta name="theme-color" content="#10123a">
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="landing.css">
+<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="landing.css?v=7">
 <link rel="shortcut icon" href="favicon/favicon.ico" type="image/x-icon">
 <link rel="icon" type="image/png" sizes="16x16" href="favicon/favicon-16x16.png">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon/favicon-32x32.png">
@@ -136,13 +139,15 @@
 <nav class="nav" aria-label="Main navigation">
   <a href="engineering.html">Engineering</a><a href="login.html">Login</a><a class="primary" href="https://play.google.com/store/apps/details?id=appinventor.ai_intarynx.XEsync&amp;hl=en" target="_blank" rel="noopener noreferrer" data-umami-event="play-store" data-umami-event-from="home">Get the app</a>
 </nav>
-<span class="font-preload" aria-hidden="true">XEsync Rowing</span>
 <main id="main">
 <header class="water" id="top">
   <div class="view">
-    <img class="poster" id="poster" src="scene/seasons-winter.webp" alt="A rower on a calm river at night, with lit houses on the bank" width="2000" height="900" fetchpriority="high">
-    <canvas id="scene" aria-hidden="true"></canvas>
     <canvas id="bg" data-plain aria-hidden="true"></canvas>
+    <script src="logo.js?v=7"></script>
+    <img class="poster" id="poster" src="scene/seasons-winter.webp" alt="A rower on a calm river at night, with lit houses on the bank" width="2000" height="900">
+    <video id="loop" muted loop playsinline aria-hidden="true" tabindex="-1"></video>
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <p class="loading" id="loading" role="status"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><circle class="arc" cx="24" cy="24" r="21" pathLength="100"/></svg><span></span></p>
     <noscript><p class="brand"><span class="xe">XE</span><span class="sync">sync</span><span class="rowing">Rowing</span></p></noscript>
   </div>
   <div class="bank">
@@ -287,5 +292,5 @@
 </section>
 <div class="band foot"><footer class="footer"><span>© 2026 <a href="https://www.intarynx.com" target="_blank" rel="noopener noreferrer">INTARYNX</a></span><a href="xebex-rower-app.html">App for XEBEX rowers</a><a href="connect-xebex-rower-bluetooth.html">Connect guide</a><a href="engineering.html">Engineering</a><a href="apple.html">iPhone?</a><a href="confidentiality.html">Privacy Policy</a><span>By <a href="https://www.fournier-digital.ch" target="_blank" rel="noopener noreferrer">Fournier Digital Services</a></span></footer></div>
 </main>
-<script src="site.js"></script><script src="scene.js"></script><script src="landing.js"></script>
+<script src="site.js?v=7"></script><script src="scene.js?v=7"></script><script src="landing.js?v=7"></script>
 </body></html>
